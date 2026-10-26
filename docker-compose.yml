@@ -1,0 +1,4 @@
+# Intentionally minimal scaffold. Add concrete service definitions after choosing
+# local development ports, database ownership, secrets, and health-check policies.
+name: generic-cmms
+services: {}

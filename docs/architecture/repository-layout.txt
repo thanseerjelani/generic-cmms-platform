@@ -1,0 +1,18 @@
+generic-cmms/
+├── web-frontend/              # React + TypeScript web application
+├── mobile-frontend/           # React Native + Expo mobile app
+├── main-backend/              # Core Domain + Identity & Access
+├── notification-service/      # Notifications + escalation
+├── pm-scheduler/              # Preventive maintenance scheduling
+├── cbm-service/               # Condition-based monitoring
+├── pdm-service/               # Predictive maintenance / inference
+├── api-contracts/              # Versioned API and event contracts
+├── infrastructure/            # Nginx, database, storage, monitoring
+├── deployments/               # Local/customer deployment bundles
+├── docs/                      # Architecture, ERD, ADRs, runbooks
+├── scripts/                   # Repo-wide automation
+├── .github/workflows/         # CI workflows
+├── .env.example
+├── docker-compose.yml
+├── Makefile
+└── README.md

@@ -1,0 +1,4 @@
+# TODO: Define local service builds, PostgreSQL, selected object storage, and optional Redis.
+# Keep this separate from production/customer overlays and use synthetic development credentials.
+name: generic-cmms-local
+services: {}

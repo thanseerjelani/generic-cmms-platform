@@ -1,0 +1,3 @@
+# TODO: Add per-service Ruff, type-check, Pytest and migration-validation jobs.
+# Avoid running all service commands from an assumed shared virtual environment;
+# each service owns its dependency manifest.

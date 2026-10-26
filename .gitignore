@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# JavaScript / TypeScript
+node_modules/
+dist/
+coverage/
+.vite/
+.expo/
+.expo-shared/
+.next/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Editors / operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local database, telemetry and object-storage data
+*.sqlite3
+*.db
+postgres-data/
+timescale-data/
+object-storage-data/
+minio-data/
+
+# Generated artifacts
+*.log
+*.tmp

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Generic CMMS",
+    "slug": "generic-cmms",
+    "scheme": "genericcmms",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true }
+  }
+}
