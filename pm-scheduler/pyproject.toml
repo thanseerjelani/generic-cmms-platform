@@ -2,11 +2,16 @@
 requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*", "migrations*"]
+
+
 [project]
 name = "pm_scheduler"
 version = "0.1.0"
 description = "CMMS PM Scheduler scaffold"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",

@@ -1,0 +1,1217 @@
+[
+  {
+    "file": "docs\\api\\SWAGGER_ENDPOINT_TESTING_GUIDE.md",
+    "line": 620,
+    "text": "- **Description:** Assigns an additional role to a user. Managers can only assign `SUPERVISOR` or `OPERATOR_TECHNICIAN`."
+  },
+  {
+    "file": "docs\\api\\SWAGGER_ENDPOINT_TESTING_GUIDE.md",
+    "line": 838,
+    "text": "- **Description:** Lists all 4 built-in system roles (`ADMIN`, `MANAGER`, `SUPERVISOR`, `OPERATOR_TECHNICIAN`)."
+  },
+  {
+    "file": "docs\\architecture\\CMMS_Identity_Organization_Schema_Reference_V1.1_Updated.sql",
+    "line": 257,
+    "text": "('OPERATOR_TECHNICIAN', 'Operator/Technician', 'Performs assigned operational and maintenance work.', TRUE)"
+  },
+  {
+    "file": "docs\\architecture\\CMMS_Work_Order_Workflows_Node_Based_Design_V1.1_Updated.md",
+    "line": 3,
+    "text": "> **V1.1 role update:** Built-in roles are Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. Admin owns organization/system configuration; Manager owns day-to-day operations. Permissions do not inherit automatically. V1 uses local email/password only; Google signup/OAuth is out of scope."
+  },
+  {
+    "file": "docs\\architecture\\CMMS_Work_Order_Workflows_Node_Based_Design_V1.1_Updated.md",
+    "line": 23,
+    "text": "- **Operator/Technician:** raises requests and performs assigned execution work."
+  },
+  {
+    "file": "docs\\architecture\\CMMS_Work_Order_Workflows_Node_Based_Design_V1.1_Updated.md",
+    "line": 109,
+    "text": "A[Operator / Technician Raises Work Request] --> B[Request Saved]"
+  },
+  {
+    "file": "docs\\architecture\\CMMS_Work_Order_Workflows_Node_Based_Design_V1.1_Updated.md",
+    "line": 385,
+    "text": "\u2514\u2500\u2500 Operator/Technician (execution)"
+  },
+  {
+    "file": "docs\\architecture\\CMMS_Work_Order_Workflows_Node_Based_Design_V1.1_Updated.md",
+    "line": 388,
+    "text": "This represents responsibility, not automatic permission inheritance. Admin manages organization settings and workflow/node configuration; Manager owns day-to-day operational maintenance; Supervisor coordinates/reviews; Operator/Technician executes assigned work. A workflow does not have to pass through every role."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Checklists_V1.1_Updated.md",
+    "line": 669,
+    "text": "Permission checks are separate from module entitlements and data scope. A user with execution permission may still be limited to assigned WOs/assets/sites. Manager owns maintenance-domain checklist administration in V1, including creating/maintaining master templates, assigning them to compatible assets, and maintaining custom asset-specific checklists when permitted. Supervisor uses operational checklists and may perform limited asset-specific adjustments only with the relevant permission. Operator/Technician executes assigned checklist instances and cannot configure/publish templates by default. Admin owns organization/system configuration, workflow/node definitions, RBAC configuration and module entitlements, but not routine checklist administration by default. Critical item policies cannot be weakened by an ordinary local override."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 4,
+    "text": "**Revision:** V1.3 \u2014 Web UI design and Operator/Technician mobile milestone added"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 22,
+    "text": "4. **A dedicated Operator/Technician mobile app is added as M14**, after the Core Work Order engine provides the workflows needed by the mobile experience."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 65,
+    "text": "| M14 | Operator/Technician mobile app | **New; pending Core Work Order workflows** |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 112,
+    "text": "- **`mobile-frontend`:** React Native + Expo; dedicated Operator/Technician app is M14."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 130,
+    "text": "4. `OPERATOR_TECHNICIAN`"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 132,
+    "text": "The organizational hierarchy is Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. **This hierarchy does not itself grant inherited permissions.** Effective access depends on explicit grants, account status, module availability, resource scope and business policy."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 139,
+    "text": "- **Operator/Technician:** submit Work Requests and execute assigned maintenance work, procedures and checklists within scope. The mobile app is the primary planned experience for this role."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 206,
+    "text": "- Idempotent seed of `ADMIN`, `MANAGER`, `SUPERVISOR`, `OPERATOR_TECHNICIAN` and the product-controlled permission catalogue."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 323,
+    "text": "- Admin is configuration-focused; Manager is operational management; Supervisor coordinates within permission/scope; Operator/Technician focuses on assigned work."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 446,
+    "text": "### M14 \u2014 Operator/Technician mobile app (React Native + Expo)"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 470,
+    "text": "#### C. Operator/Technician workflows"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 506,
+    "text": "**Deliverable:** a usable Operator/Technician mobile app connected to the real Core Work Order workflows. Do not include unbuilt Inventory/PM functionality as if it exists. Extend the mobile app later when Inventory and PM APIs become available."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 616,
+    "text": "The Operator/Technician mobile application is **not deferred indefinitely**; it is explicitly scheduled as M14 after Core Work Orders and before Inventory/PM. Inventory/PM mobile extensions should be added only after those APIs exist."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Development_Roadmap_V1.1.md",
+    "line": 683,
+    "text": "8. Start M14 Operator/Technician mobile only after the relevant Work Order API contracts and lifecycle are stable."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 11,
+    "text": "**Built-in roles:** Admin, Manager, Supervisor, Operator/Technician"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 29,
+    "text": "7. \u00a0After setup completes, public self-registration is disabled. An authorized Admin provisions Manager accounts; Managers provision Supervisor, Operator/Technician, and only those operational custom roles they are permitted to assign. Invitees never choose their own roles."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 35,
+    "text": "10. \u00a0The built-in responsibility hierarchy is Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. This is an organizational responsibility hierarchy, not implicit permission inheritance; the backend still evaluates explicit role-permission grants and data scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 43,
+    "text": "The organizational responsibility order is **Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician**. This expresses decision-making responsibility; it does not mean the roles automatically inherit every permission from the role above or below them. All access is implemented with explicit permission grants and resource-scope checks."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 50,
+    "text": "| `OPERATOR_TECHNICIAN` | Front-line execution | Perform assigned work, complete procedures/checklists, record readings/evidence, and submit Work Requests. Cannot manage roles, users, teams, or configuration unless a specific additional permission is intentionally granted. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 394,
+    "text": "Role options depend on actor: Admin can provision Manager; Manager can assign Supervisor, Operator/Technician, and allowed operational custom roles"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 446,
+    "text": "The inviter chooses only from roles they are authorized to assign. Admin can provision Manager as the bootstrap exception. Manager may assign Supervisor, Operator/Technician and permitted operational custom roles, but cannot assign Admin or change role-permission definitions. A public registration request can never choose a role."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 634,
+    "text": "11. Admin, Manager, Supervisor, and Operator/Technician are built-in role codes; there is no separate Owner role."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Identity_Registration_Organization_Setup_V1_Updated.md",
+    "line": 1425,
+    "text": "('OPERATOR_TECHNICIAN', 'Operator/Technician', 'Performs assigned operational and maintenance work.', TRUE)"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Inventory_and_Spare_Parts_V1.1_Updated.md",
+    "line": 3,
+    "text": "> **V1.1 role update:** Built-in roles are Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. Admin owns organization/system configuration; Manager owns day-to-day operations. Permissions do not inherit automatically. V1 uses local email/password only; Google signup/OAuth is out of scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Inventory_and_Spare_Parts_V1.1_Updated.md",
+    "line": 80,
+    "text": "Built-in roles are Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. The hierarchy does not automatically inherit permissions. Admin controls organization/system settings, workflow/node configuration, role/permission configuration, security policy and module entitlements. Manager manages operational inventory and other maintenance records; Supervisor coordinates/reviews within scope; Operator/Technician interacts with parts as allowed by the Work Order and explicit permissions. Manager cannot change organization configuration or permission grants."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Inventory_and_Spare_Parts_V1.1_Updated.md",
+    "line": 545,
+    "text": "- Operator/Technician may view stock and request/reserve/consume parts only as allowed by the Work Order workflow and granted permissions."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_PM_Schedules_V1.1_Updated.md",
+    "line": 46,
+    "text": "- **Operator/Technician** executes generated WOs and provides readings/evidence; does not manage schedule definitions by default."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 6,
+    "text": "**Built-in roles:** Admin, Manager, Supervisor, Operator/Technician"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 18,
+    "text": "| Built-in roles | Admin, Manager, Supervisor, Operator/Technician |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 39,
+    "text": "| **Operator/Technician** | Submit Work Requests and execute assigned work, procedures, checklists, and evidence capture. | No organization configuration, role management, or workflow-design rights by default. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 41,
+    "text": "The first Admin is created through the existing one-time setup flow. Admin then provisions the first Manager. Manager may provision Supervisor and Operator/Technician accounts and only other specifically allowed operational roles. The role name itself never grants access; every action remains permission- and scope-checked."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 43,
+    "text": "**Important distinction:** The built-in responsibility hierarchy is **Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician**, but it does not automatically inherit permissions. Each role receives an explicit, product-reviewed permission bundle. The Work Order workflow separately defines which eligible role/person acts at each workflow step."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 138,
+    "text": "- `OPERATOR_TECHNICIAN`"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 178,
+    "text": "The permission catalogue must distinguish organization/system configuration permissions (for example, `organization.settings.manage`, `workflows.definitions.manage`, `rbac.roles.manage`, `security.policies.manage`, and `module_entitlements.manage`) from operational module permissions (for example, `work_orders.create`, `pm.schedules.manage`, `checklists.templates.manage`, and `inventory.parts.manage`). Default built-in grants must follow the responsibility boundary in Section 1: Admin receives organization/system configuration; Manager receives operational management; Supervisor receives scoped coordination/review; Operator/Technician receives execution/request permissions. Do not grant Admin operational permissions or Manager organization/system configuration permissions by default. A role's position in the hierarchy does not imply grants. The final catalogue should be checked against actual CMMS operations. Include metadata for module, resource, action, and whether a permission can be granted to custom roles. New permissions added during an upgrade must **not** be automatically granted to existing custom roles."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 285,
+    "text": "- A Manager may assign only Supervisor, Operator/Technician, and specifically permitted non-configuration custom roles. A Manager cannot assign Admin or Manager."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 444,
+    "text": "2. **Built-in role seeds:** Seed Admin, Manager, Supervisor, and Operator/Technician with reviewed, distinct permission sets matching the responsibility boundary in Section 1."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Roles_and_Permissions_Architecture_V1.1_Updated.md",
+    "line": 459,
+    "text": "**Lock RBAC + data-scope checks as the authorization foundation.** Ship four built-in roles\u2014Admin, Manager, Supervisor, and Operator/Technician\u2014with product-managed default grants. Admin manages organization/system configuration and role/permission definitions; Manager manages day-to-day operations and lower-level operational users; Supervisor coordinates and reviews; Operator/Technician executes assigned work. There is no automatic permission inheritance. Authorized Admins create custom operational roles and assign permissions from the controlled catalogue. Store definitions and grants in PostgreSQL, use a centralized backend authorization service, and let the frontend consume effective permissions for dynamic navigation and UI behavior."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 23,
+    "text": "The platform has four built-in roles following the responsibility hierarchy Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. Role hierarchy is not implicit permission inheritance; authorization remains based on explicit grants and scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 31,
+    "text": "- Operator/Technician"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 92,
+    "text": "| Operator/Technician | My Work | Assigned work, checklist/procedure execution, evidence and work-request submission. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 94,
+    "text": "The role sequence Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician is an organizational responsibility hierarchy, not an automatic grant of permissions. Every widget and data endpoint still checks explicit permissions, module availability and resource scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 247,
+    "text": "User D \u2192 Operator/Technician \u2192 My Work"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 880,
+    "text": "- Four product-managed default profiles (Admin, Manager, Supervisor, Operator/Technician)."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Role_Based_Dashboard_Architecture_V1_Updated.md",
+    "line": 1063,
+    "text": "1. Admin, Manager, Supervisor, and Operator/Technician have default dashboard profiles."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Technology_Stack_V1.1_Updated.md",
+    "line": 3,
+    "text": "> **V1.1 role update:** Built-in roles are Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. Admin owns organization/system configuration; Manager owns day-to-day operations. Permissions do not inherit automatically. V1 uses local email/password only; Google signup/OAuth is out of scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Technology_Stack_V1.1_Updated.md",
+    "line": 420,
+    "text": "| Built-in roles | Admin, Manager, Supervisor, Operator/Technician |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Technology_Stack_V1.1_Updated.md",
+    "line": 422,
+    "text": "| Responsibility split | Admin: organization/system configuration, workflows/nodes, RBAC/security configuration and module entitlements. Manager: day-to-day operations and operational user/team management. Supervisor: coordination/review. Operator/Technician: assigned execution. No implicit permission inheritance. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 21,
+    "text": "The purpose is to keep the user-creation form efficient while maintaining the information needed for safe maintenance assignments and configurable workflows. V1 uses the built-in responsibility hierarchy Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician, with configuration authority deliberately separated from operational management."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 49,
+    "text": "- A separate Operator role and Technician role; V1 uses the combined built-in role **Operator / Technician**."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 63,
+    "text": "2. **Built-in roles:** `ADMIN`, `MANAGER`, `SUPERVISOR`, `OPERATOR_TECHNICIAN`, in the organizational responsibility order Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 95,
+    "text": "The responsibility hierarchy is **Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician**. This is not automatic permission inheritance; effective access remains the result of explicit role-permission grants and data-scope rules."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 102,
+    "text": "| `OPERATOR_TECHNICIAN` | Perform assigned maintenance work, complete procedures/checklists, record evidence and submit Work Requests. | User/team/RBAC administration or configuration unless an explicit additional permission is approved. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 236,
+    "text": "| Role & Organization | Role(s) | Yes | Select roles the acting user is permitted to assign: Admin provisions Manager; Manager assigns Supervisor, Operator/Technician and approved operational custom roles. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 1180,
+    "text": "- The User Role selector only lists roles the acting user may assign: Admin can provision Manager; Manager can assign Supervisor, Operator/Technician and approved operational custom roles."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Users_and_Teams_V1_Updated.md",
+    "line": 1491,
+    "text": "- Built-in roles are Admin, Manager, Supervisor, and Operator/Technician. Admin manages custom role definitions and permission grants through Roles & Permissions; Manager assigns only authorized operational roles."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Work_Orders_and_Work_Requests_V1.1_Updated.md",
+    "line": 3,
+    "text": "> **V1.1 role update:** Built-in roles are Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician. Admin owns organization/system configuration; Manager owns day-to-day operations. Permissions do not inherit automatically. V1 uses local email/password only; Google signup/OAuth is out of scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Work_Orders_and_Work_Requests_V1.1_Updated.md",
+    "line": 34,
+    "text": "The built-in responsibility hierarchy is **Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician**. It does not automatically inherit permissions; every protected action requires an explicit permission and applicable resource scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Work_Orders_and_Work_Requests_V1.1_Updated.md",
+    "line": 39,
+    "text": "- **Operator/Technician:** submits Work Requests and executes assigned Work Orders, procedures and checklists."
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Work_Orders_and_Work_Requests_V1.1_Updated.md",
+    "line": 72,
+    "text": "| Designed to be quick for an operator/technician. | More comprehensive because planning, safety, parts, execution and review are involved. |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Work_Orders_and_Work_Requests_V1.1_Updated.md",
+    "line": 198,
+    "text": "A[Operator / Technician opens Create Work Request] --> B[Enter title, description and priority]"
+  },
+  {
+    "file": "docs\\architecture\\Generic_CMMS_Work_Orders_and_Work_Requests_V1.1_Updated.md",
+    "line": 1207,
+    "text": "1. An authorized Operator/Technician can submit a request with title, description and priority."
+  },
+  {
+    "file": "docs\\architecture\\Generic_Industrial_Maintenance_Platform_PRD_V1.1_Updated.md",
+    "line": 11,
+    "text": "The proposed product is a\u00a0**generic, sector-agnostic Industrial Maintenance Platform**\u00a0built on one shared execution core (Asset Registry and Work Order/Execution Engine with checklist, evidence, sign-off and audit trail). Three strategies plug into that core as independently licensable modules:\u00a0**Preventive Maintenance (PM)**,\u00a0**Condition-Based Maintenance (CBM)**\u00a0and\u00a0**Predictive Maintenance (PdM)**. They differ only in what generates a work order; everything after that is identical. Access is governed by role-based access control (RBAC) with four built-in roles\u2014Admin, Manager, Supervisor and Operator/Technician\u2014plus Admin-defined custom roles. Admin is responsible for organization/system configuration; Manager is responsible for day-to-day operational management."
+  },
+  {
+    "file": "docs\\architecture\\Generic_Industrial_Maintenance_Platform_PRD_V1.1_Updated.md",
+    "line": 170,
+    "text": "| AC-02  | Four built-in roles\u2014Admin, Manager, Supervisor and Operator/Technician\u2014plus Admin-defined custom roles and scope (site / asset class / all), per Section 10. | Must |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_Industrial_Maintenance_Platform_PRD_V1.1_Updated.md",
+    "line": 208,
+    "text": "| RA-01  | Role-based dashboards (Operator/Technician: assigned tasks; Supervisor: team compliance, overdue work and workload; Manager: operational KPIs and cross-team work; Admin: organization/system configuration status) with authorized drill-down. | Must |"
+  },
+  {
+    "file": "docs\\architecture\\Generic_Industrial_Maintenance_Platform_PRD_V1.1_Updated.md",
+    "line": 231,
+    "text": "The platform uses RBAC with four built-in internal roles: Admin, Manager, Supervisor and Operator/Technician. Admins can define custom roles using the product-controlled permission catalogue. The business hierarchy is **Admin \u2192 Manager \u2192 Supervisor \u2192 Operator/Technician**, but this hierarchy represents responsibility and escalation\u2014not automatic permission inheritance. Every request is authorized using explicit permission grants, module availability and data/resource scope."
+  },
+  {
+    "file": "docs\\architecture\\Generic_Industrial_Maintenance_Platform_PRD_V1.1_Updated.md",
+    "line": 240,
+    "text": "| **Operator / Technician** | Executes assigned work: opens permitted Work Orders, follows procedures/checklists, captures readings, photos and other evidence, and submits work for review. No organization/system configuration or default approval rights. |"
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 47,
+    "text": "- MANAGER role holders may assign only ``SUPERVISOR`` and ``OPERATOR_TECHNICIAN``"
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 49,
+    "text": "- Other roles (SUPERVISOR, OPERATOR_TECHNICIAN) may not assign any roles."
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 78,
+    "text": "if target_role_code not in {\"SUPERVISOR\", \"OPERATOR_TECHNICIAN\"}:"
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 81,
+    "text": "\"Only Supervisor and Operator/Technician roles may be assigned by a Manager.\""
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 101,
+    "text": "- MANAGER role holders may revoke only ``SUPERVISOR`` and ``OPERATOR_TECHNICIAN``"
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 103,
+    "text": "- Other roles (SUPERVISOR, OPERATOR_TECHNICIAN) may not revoke any roles."
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 132,
+    "text": "if target_role_code not in {\"SUPERVISOR\", \"OPERATOR_TECHNICIAN\"}:"
+  },
+  {
+    "file": "main-backend\\app\\modules\\access_control\\policy_engine.py",
+    "line": 135,
+    "text": "\"Only Supervisor and Operator/Technician roles may be revoked by a Manager.\""
+  },
+  {
+    "file": "main-backend\\migrations\\versions\\0002_seed_roles_permissions.py",
+    "line": 41,
+    "text": "\"OPERATOR_TECHNICIAN\","
+  },
+  {
+    "file": "main-backend\\migrations\\versions\\0002_seed_roles_permissions.py",
+    "line": 42,
+    "text": "\"Operator/Technician\","
+  },
+  {
+    "file": "main-backend\\migrations\\versions\\0002_seed_roles_permissions.py",
+    "line": 124,
+    "text": "\"OPERATOR_TECHNICIAN\": ["
+  },
+  {
+    "file": "main-backend\\migrations\\versions\\0003_milestone8_permissions.py",
+    "line": 119,
+    "text": "\"OPERATOR_TECHNICIAN\": ["
+  },
+  {
+    "file": "main-backend\\scratch\\check_db_revision.py",
+    "line": 21,
+    "text": "roles = [\"ADMIN\", \"MANAGER\", \"SUPERVISOR\", \"OPERATOR_TECHNICIAN\"]"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_access_control.py",
+    "line": 54,
+    "text": "\"\"\"Helper: create an active Operator/Technician user in DB and return (User, token).\"\"\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_access_control.py",
+    "line": 74,
+    "text": "role_res = await session.execute(select(Role).where(Role.code == \"OPERATOR_TECHNICIAN\"))"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_access_control.py",
+    "line": 100,
+    "text": "assert role_codes == {\"ADMIN\", \"MANAGER\", \"SUPERVISOR\", \"OPERATOR_TECHNICIAN\"}"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_access_control.py",
+    "line": 111,
+    "text": "# Operator/Technician cannot assign any role"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 152,
+    "text": "# 4. Admin A assigns an additional non-ADMIN role (e.g. OPERATOR_TECHNICIAN) to themselves"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 156,
+    "text": "json={\"role_code\": \"OPERATOR_TECHNICIAN\"},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 160,
+    "text": "# 5. Admin A CAN self-revoke the non-ADMIN role OPERATOR_TECHNICIAN"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 162,
+    "text": "f\"/api/v1/users/{admin_a['id']}/roles/OPERATOR_TECHNICIAN\","
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 168,
+    "text": "assert \"OPERATOR_TECHNICIAN\" not in roles_after"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 491,
+    "text": "# 4. Create an ordinary user (operator/technician) in the organization"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 498,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 532,
+    "text": "# 7. Revoke the built-in OPERATOR_TECHNICIAN role from the technician:"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 535,
+    "text": "f\"/api/v1/users/{tech_user_id}/roles/OPERATOR_TECHNICIAN\","
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_admin_protection_and_last_admin.py",
+    "line": 539,
+    "text": "assert \"OPERATOR_TECHNICIAN\" not in [r[\"code\"] for r in revoke_tech_op.json()[\"roles\"]]"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_authorization_matrix.py",
+    "line": 55,
+    "text": "real_db_client, admin[\"token\"], \"Field Tech\", \"tech.auth@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_authorization_matrix.py",
+    "line": 82,
+    "text": "real_db_client, admin[\"token\"], \"Tech Dept\", \"tech.dept@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_authorization_matrix.py",
+    "line": 131,
+    "text": "real_db_client, admin[\"token\"], \"Tech Shift\", \"tech.shift@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_authorization_matrix.py",
+    "line": 184,
+    "text": "real_db_client, admin[\"token\"], \"Tech User\", \"tech.user@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_authorization_matrix.py",
+    "line": 210,
+    "text": "json={\"full_name\": \"New Tech\", \"email\": \"new.tech@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_authorization_matrix.py",
+    "line": 218,
+    "text": "json={\"full_name\": \"New Tech\", \"email\": \"new.tech@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_custom_roles.py",
+    "line": 149,
+    "text": "assert role_codes2 == {\"ADMIN\", \"MANAGER\", \"SUPERVISOR\", \"OPERATOR_TECHNICIAN\"}"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_custom_roles.py",
+    "line": 387,
+    "text": "real_db_client, admin[\"token\"], \"Cal Tech User\", \"cal.tech@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_custom_roles.py",
+    "line": 478,
+    "text": "real_db_client, admin1[\"token\"], \"Plant Tech\", \"tech.assign@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_custom_roles.py",
+    "line": 509,
+    "text": "json={\"role_code\": \"OPERATOR_TECHNICIAN\"},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_m7_security_regressions.py",
+    "line": 267,
+    "text": "json={\"full_name\": \"Suspended Tech\", \"email\": \"susp.user@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_m7_security_regressions.py",
+    "line": 355,
+    "text": "json={\"full_name\": \"Disabled Operator\", \"email\": \"disabled.user@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_m7_security_regressions.py",
+    "line": 521,
+    "text": "json={\"full_name\": \"Expired Invite User\", \"email\": \"exp.invite@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_m7_security_regressions.py",
+    "line": 595,
+    "text": "json={\"full_name\": \"Audit Tech\", \"email\": \"audit.tech@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 5,
+    "text": "- Accessible to all roles (ADMIN, MANAGER, SUPERVISOR, OPERATOR_TECHNICIAN, CUSTOM)."
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 89,
+    "text": "real_db_client, admin[\"token\"], \"Operator Person\", \"op.edit@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 146,
+    "text": "real_db_client, admin[\"token\"], \"Standard Tech\", \"tech.readonly@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 192,
+    "text": "real_db_client, admin[\"token\"], \"Target Worker\", \"worker.edit@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 223,
+    "text": "real_db_client, admin[\"token\"], \"Second Worker\", \"worker2.edit@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 248,
+    "text": "real_db_client, admin[\"token\"], \"Email Target\", \"target.init@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 288,
+    "text": "real_db_client, admin[\"token\"], \"User Two\", \"user2.email@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 339,
+    "text": "real_db_client, admin[\"token\"], \"Resend Target\", \"resend.test@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 389,
+    "text": "real_db_client, admin1[\"token\"], \"Org1 Worker\", \"worker.org1@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 394,
+    "text": "real_db_client, admin2[\"token\"], \"Org2 Worker\", \"worker.org2@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 470,
+    "text": "real_db_client, admin[\"token\"], \"Lifecycle User\", \"lifecycle.old@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_editing_and_verification.py",
+    "line": 517,
+    "text": "real_db_client, admin[\"token\"], \"Audit Subject\", \"audit.subject@test.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 4,
+    "text": "- All four built-in roles (ADMIN, MANAGER, SUPERVISOR, OPERATOR_TECHNICIAN) can access self-profile."
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 68,
+    "text": "\"\"\"Every authenticated role (ADMIN, MANAGER, SUPERVISOR, OPERATOR_TECHNICIAN) can access their profile.\"\"\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 78,
+    "text": "real_db_client, admin[\"token\"], \"Technician Charlie\", \"charlie.tech@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 85,
+    "text": "(\"OPERATOR_TECHNICIAN\", tech[\"token\"]),"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 250,
+    "text": "# Invite user with built-in OPERATOR_TECHNICIAN (which also grants work_orders.read)"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 252,
+    "text": "real_db_client, admin[\"token\"], \"Dual Role User\", \"dual.role@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 274,
+    "text": "assert \"OPERATOR_TECHNICIAN\" in granting_role_codes"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 285,
+    "text": "real_db_client, admin[\"token\"], \"Plain Tech\", \"plain.tech@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 377,
+    "text": "real_db_client, admin[\"token\"], \"Field Tech\", \"field.tech@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 420,
+    "text": "json={\"full_name\": \"Unauthorized Invite\", \"email\": \"unauth@plant.com\", \"role_codes\": [\"OPERATOR_TECHNICIAN\"]},"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 431,
+    "text": "assert system_role_codes == {\"ADMIN\", \"MANAGER\", \"SUPERVISOR\", \"OPERATOR_TECHNICIAN\"}"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 451,
+    "text": "real_db_client, admin[\"token\"], \"Worker Alpha\", \"worker.a@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_profile_endpoints.py",
+    "line": 454,
+    "text": "real_db_client, admin[\"token\"], \"Worker Beta\", \"worker.b@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_stage_d_custom_role_invitations.py",
+    "line": 83,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_stage_d_custom_role_invitations.py",
+    "line": 122,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_stage_d_custom_role_invitations.py",
+    "line": 144,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_stage_d_custom_role_invitations.py",
+    "line": 289,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_teams.py",
+    "line": 146,
+    "text": "real_db_client, admin[\"token\"], \"Alice Spark\", \"alice@elec.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_teams.py",
+    "line": 149,
+    "text": "real_db_client, admin[\"token\"], \"Bob Volt\", \"bob@elec.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_teams.py",
+    "line": 210,
+    "text": "real_db_client, admin[\"token\"], \"Carol Outside\", \"carol@outsider.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_teams.py",
+    "line": 240,
+    "text": "\"\"\"Manager can create teams; Admin and Operator/Technician are denied team creation.\"\"\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_teams.py",
+    "line": 248,
+    "text": "real_db_client, admin[\"token\"], \"Team Op\", \"op@teams.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 71,
+    "text": "real_db_client, admin[\"token\"], \"Tech One\", \"tech1@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 74,
+    "text": "real_db_client, admin[\"token\"], \"Tech Two\", \"tech2@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 119,
+    "text": "# 4. Operator/Technician cannot create a team -> 403 Forbidden"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 142,
+    "text": "real_db_client, admin[\"token\"], \"Mechanic A\", \"mech.a@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 145,
+    "text": "real_db_client, admin[\"token\"], \"Mechanic B\", \"mech.b@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 245,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 257,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 317,
+    "text": "real_db_client, admin[\"token\"], \"Active Tech\", \"act.tech@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 355,
+    "text": "real_db_client, admin[\"token\"], \"Inactive Tech\", \"inact@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_team_enhancements_and_admin_invitations.py",
+    "line": 416,
+    "text": "real_db_client, admin[\"token\"], \"Split Tech\", \"tech_split@plant.com\", \"OPERATOR_TECHNICIAN\""
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 162,
+    "text": "# Manager cannot invite OPERATOR_TECHNICIAN -> Forbidden (403)"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 169,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 199,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 213,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 257,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 292,
+    "text": "\"role_codes\": [\"OPERATOR_TECHNICIAN\"],"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 394,
+    "text": "1. Authorized Managers can assign and revoke SUPERVISOR and OPERATOR_TECHNICIAN."
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 396,
+    "text": "3. Unauthorized callers (e.g. OPERATOR_TECHNICIAN) are denied role assignment/revocation."
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 410,
+    "text": "\"OPERATOR_TECHNICIAN\","
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 428,
+    "text": "assert \"OPERATOR_TECHNICIAN\" in roles"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 454,
+    "text": "assert \"OPERATOR_TECHNICIAN\" in roles_after"
+  },
+  {
+    "file": "main-backend\\tests\\api\\test_users_and_invitations.py",
+    "line": 479,
+    "text": "f\"/api/v1/users/{tech['id']}/roles/OPERATOR_TECHNICIAN\","
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 27,
+    "text": "check_role_assignability({\"ADMIN\"}, \"OPERATOR_TECHNICIAN\")"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 48,
+    "text": "# Manager can assign Supervisor and Operator/Technician"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 51,
+    "text": "{\"MANAGER\"}, \"OPERATOR_TECHNICIAN\", actor_permissions=manager_perms"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 76,
+    "text": "# Manager can revoke Supervisor and Operator/Technician"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 78,
+    "text": "check_role_revocability({\"MANAGER\"}, \"OPERATOR_TECHNICIAN\", actor_permissions=manager_perms)"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 103,
+    "text": "check_role_revocability({\"ADMIN\"}, \"OPERATOR_TECHNICIAN\")"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 114,
+    "text": "check_role_assignability({\"SUPERVISOR\"}, \"OPERATOR_TECHNICIAN\")"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 117,
+    "text": "check_role_assignability({\"OPERATOR_TECHNICIAN\"}, \"OPERATOR_TECHNICIAN\")"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 121,
+    "text": "check_role_revocability({\"SUPERVISOR\"}, \"OPERATOR_TECHNICIAN\")"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 124,
+    "text": "check_role_revocability({\"OPERATOR_TECHNICIAN\"}, \"OPERATOR_TECHNICIAN\")"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 132,
+    "text": "assert is_role_assignable({\"ADMIN\"}, \"OPERATOR_TECHNICIAN\", actor_permissions=admin_perms) is True"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 134,
+    "text": "# Manager with users.assign_roles can assign Supervisor and Operator/Technician, NOT Admin or Manager"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 137,
+    "text": "assert is_role_assignable({\"MANAGER\"}, \"OPERATOR_TECHNICIAN\", actor_permissions=mgr_perms) is True"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 145,
+    "text": "assert is_role_assignable({\"OPERATOR_TECHNICIAN\"}, \"OPERATOR_TECHNICIAN\") is False"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 146,
+    "text": "assert is_role_assignable({\"SUPERVISOR\"}, \"OPERATOR_TECHNICIAN\") is False"
+  },
+  {
+    "file": "main-backend\\tests\\unit\\test_policy_engine.py",
+    "line": 175,
+    "text": "check_role_revocability({\"OPERATOR_TECHNICIAN\"}, \"CUSTOM_ROLE\", target_is_custom=True)"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 185,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 237,
+    "text": "roles: ['MANAGER', 'SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 248,
+    "text": "roles: ['MANAGER', 'SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 268,
+    "text": "roles: ['MANAGER', 'SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 279,
+    "text": "roles: ['MANAGER', 'SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 299,
+    "text": "roles: ['MANAGER', 'SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\config\\navigation.ts",
+    "line": 310,
+    "text": "roles: ['MANAGER', 'SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\src\\features\\dashboard\\pages\\DashboardPage.tsx",
+    "line": 57,
+    "text": "const isOperator = roles.includes('OPERATOR_TECHNICIAN');"
+  },
+  {
+    "file": "web-frontend\\src\\features\\roles\\utils\\role-sorting.ts",
+    "line": 7,
+    "text": "OPERATOR_TECHNICIAN: 4,"
+  },
+  {
+    "file": "web-frontend\\src\\features\\roles\\utils\\role-sorting.ts",
+    "line": 16,
+    "text": "* 4. OPERATOR_TECHNICIAN"
+  },
+  {
+    "file": "web-frontend\\src\\features\\users\\pages\\InvitationsPage.tsx",
+    "line": 51,
+    "text": "role_code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\src\\lib\\utils.ts",
+    "line": 22,
+    "text": "* 'OPERATOR_TECHNICIAN' -> 'Operator / Technician'"
+  },
+  {
+    "file": "web-frontend\\src\\lib\\utils.ts",
+    "line": 31,
+    "text": "OPERATOR_TECHNICIAN: 'Operator / Technician',"
+  },
+  {
+    "file": "web-frontend\\tests\\integration\\CrossScreenFlows.test.tsx",
+    "line": 83,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\integration\\CrossScreenFlows.test.tsx",
+    "line": 260,
+    "text": "{ id: 'r2', code: 'OPERATOR_TECHNICIAN', name: 'Technician', description: '', is_system: true },"
+  },
+  {
+    "file": "web-frontend\\tests\\integration\\CrossScreenFlows.test.tsx",
+    "line": 296,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\AdminAccountProtection.test.tsx",
+    "line": 65,
+    "text": "code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\AdminAccountProtection.test.tsx",
+    "line": 66,
+    "text": "name: 'Operator / Technician',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\AdminAccountProtection.test.tsx",
+    "line": 143,
+    "text": "// For the other role (OPERATOR_TECHNICIAN): Revoke Role button is still present"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\AppShell.test.tsx",
+    "line": 59,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\AuthStorePermissions.test.ts",
+    "line": 58,
+    "text": "// User holding both SUPERVISOR and OPERATOR_TECHNICIAN"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\AuthStorePermissions.test.ts",
+    "line": 66,
+    "text": "roles: ['SUPERVISOR', 'OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\FormStandardization.test.tsx",
+    "line": 102,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\InvitationsPage.test.tsx",
+    "line": 37,
+    "text": "code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\InvitationsPage.test.tsx",
+    "line": 167,
+    "text": "role_codes: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\NavigationRegistry.test.ts",
+    "line": 89,
+    "text": "it('renders OPERATOR_TECHNICIAN taxonomy with team directory and planned workstation entries', () => {"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\NavigationRegistry.test.ts",
+    "line": 93,
+    "text": "const groups = getVisibleNavigation(['OPERATOR_TECHNICIAN'], hasPerm);"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 70,
+    "text": "code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 71,
+    "text": "name: 'Operator / Technician',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 94,
+    "text": "code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 95,
+    "text": "name: 'Operator / Technician',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 121,
+    "text": "code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 122,
+    "text": "name: 'Operator / Technician',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 170,
+    "text": "roles: ['OPERATOR_TECHNICIAN', 'CALIBRATION_SPECIALIST'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 255,
+    "text": "expect(woRow).toHaveTextContent('Operator / Technician');"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProfilePage.test.tsx",
+    "line": 343,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProtectedRoute.test.tsx",
+    "line": 56,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\ProtectedRoute.test.tsx",
+    "line": 85,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\RolesAndPermissions.test.tsx",
+    "line": 168,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\RolesAndPermissions.test.tsx",
+    "line": 263,
+    "text": "{ id: '1', code: 'OPERATOR_TECHNICIAN', name: 'Technician', is_system: true, description: null },"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\RolesAndPermissions.test.tsx",
+    "line": 276,
+    "text": "'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\RolesAndPermissions.test.tsx",
+    "line": 549,
+    "text": "expect(formatRoleName('OPERATOR_TECHNICIAN')).toBe('Operator / Technician');"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\SessionLifecycle.test.ts",
+    "line": 29,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\TeamAndUserManagementEnhancements.test.tsx",
+    "line": 75,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\TeamAndUserManagementEnhancements.test.tsx",
+    "line": 89,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\TeamAndUserManagementEnhancements.test.tsx",
+    "line": 143,
+    "text": "code: 'OPERATOR_TECHNICIAN',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\TeamAndUserManagementEnhancements.test.tsx",
+    "line": 144,
+    "text": "name: 'Operator/Technician',"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\TeamAndUserManagementEnhancements.test.tsx",
+    "line": 227,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserAndRoleAssignability.test.tsx",
+    "line": 48,
+    "text": "{ id: '4', code: 'OPERATOR_TECHNICIAN', name: 'Operator/Technician', description: 'Technician', is_system: true, is_assignable: true },"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserAndRoleAssignability.test.tsx",
+    "line": 63,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserAndRoleAssignability.test.tsx",
+    "line": 85,
+    "text": "{ id: '4', code: 'OPERATOR_TECHNICIAN', name: 'Operator/Technician', description: '', is_system: true },"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserAndRoleAssignability.test.tsx",
+    "line": 192,
+    "text": "{ id: '4', code: 'OPERATOR_TECHNICIAN', name: 'Operator/Technician', description: '', is_system: true, is_assignable: true },"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserAndRoleAssignability.test.tsx",
+    "line": 227,
+    "text": "// Manager can only assign SUPERVISOR (since Bob already has OPERATOR_TECHNICIAN)"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserAndRoleAssignability.test.tsx",
+    "line": 231,
+    "text": "expect(options).not.toContain('OPERATOR_TECHNICIAN'); // Already assigned"
+  },
+  {
+    "file": "web-frontend\\tests\\unit\\UserDetailsPage.test.tsx",
+    "line": 288,
+    "text": "roles: ['OPERATOR_TECHNICIAN'],"
+  }
+]

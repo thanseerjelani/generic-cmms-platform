@@ -1,0 +1,702 @@
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Crown, Edit2, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { z } from 'zod';
+
+import { Alert } from '@/components/feedback/Alert';
+import { SelectField, TextField, TextareaField } from '@/components/forms';
+import { Button } from '@/components/ui/Button';
+import { departmentsApi } from '@/lib/api/departments.api';
+import { teamsApi } from '@/lib/api/teams.api';
+import { usersApi } from '@/lib/api/users.api';
+import { useAuthStore } from '@/store/auth.store';
+import type { Department, Team, TeamMember, UserListItem } from '@/types/api';
+
+const teamSchema = z.object({
+  team_code: z.string().min(1, 'Team code is required').max(40),
+  name: z.string().min(2, 'Team name is required').max(120),
+  description: z.string().optional(),
+  department_id: z.string().optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED']).default('ACTIVE'),
+});
+
+type TeamFormData = z.infer<typeof teamSchema>;
+
+export function TeamsPage() {
+  const { hasPermission } = useAuthStore();
+  const canCreate = hasPermission('teams.create');
+  const canUpdate = hasPermission('teams.update');
+  const canManageMembers = hasPermission('teams.manage_members');
+
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [allUsers, setAllUsers] = useState<UserListItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Team Create / Edit Modal
+  const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
+  const [isSubmittingTeam, setIsSubmittingTeam] = useState(false);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [selectedLeadId, setSelectedLeadId] = useState<string>('');
+  const [candidateUserIdToAdd, setCandidateUserIdToAdd] = useState<string>('');
+
+  // Members Drawer / Modal
+  const [selectedTeam, setSelectedTeam] = useState<(Team & { members: TeamMember[] }) | null>(null);
+  const [membersDrawerOpen, setMembersDrawerOpen] = useState(false);
+  const [selectedUserIdToAdd, setSelectedUserIdToAdd] = useState('');
+  const [selectedRoleToAdd, setSelectedRoleToAdd] = useState<'LEAD' | 'SUPERVISOR' | 'MEMBER'>('MEMBER');
+  const [isAddingMember, setIsAddingMember] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<TeamFormData>({
+    resolver: zodResolver(teamSchema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
+    defaultValues: {
+      team_code: '',
+      name: '',
+      description: '',
+      department_id: '',
+      status: 'ACTIVE',
+    },
+  });
+
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const [teamsData, deptsData, usersData] = await Promise.all([
+        teamsApi.listTeams(),
+        departmentsApi.listDepartments().catch(() => []),
+        usersApi.listUsers({ limit: 100 }).catch(() => ({ items: [] })),
+      ]);
+      setTeams(teamsData);
+      setDepartments(deptsData);
+      setAllUsers(usersData.items || []);
+    } catch {
+      setError('Unable to load operational teams.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const openCreateTeamModal = () => {
+    setEditingTeam(null);
+    setSelectedMemberIds([]);
+    setSelectedLeadId('');
+    setCandidateUserIdToAdd('');
+    reset({
+      team_code: '',
+      name: '',
+      description: '',
+      department_id: '',
+      status: 'ACTIVE',
+    });
+    setTeamModalOpen(true);
+  };
+
+  const openEditTeamModal = (team: Team) => {
+    setEditingTeam(team);
+    reset({
+      team_code: team.team_code,
+      name: team.name,
+      description: team.description || '',
+      department_id: team.department_id || '',
+      status: team.status,
+    });
+    setTeamModalOpen(true);
+  };
+
+  const onTeamSubmit = async (data: TeamFormData) => {
+    setIsSubmittingTeam(true);
+    setError(null);
+
+    try {
+      if (editingTeam) {
+        await teamsApi.updateTeam(editingTeam.id, {
+          name: data.name,
+          description: data.description || null,
+          department_id: data.department_id || null,
+        });
+      } else {
+        await teamsApi.createTeam({
+          team_code: data.team_code.toUpperCase(),
+          name: data.name,
+          description: data.description || null,
+          department_id: data.department_id || null,
+          status: data.status,
+          member_user_ids: canManageMembers && selectedMemberIds.length > 0 ? selectedMemberIds : undefined,
+          lead_user_id: canManageMembers && selectedLeadId ? selectedLeadId : null,
+        });
+      }
+      setTeamModalOpen(false);
+      await loadData();
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } } };
+      setError(errorObj.response?.data?.message || 'Team operation failed.');
+    } finally {
+      setIsSubmittingTeam(false);
+    }
+  };
+
+  const openMembersDrawer = async (team: Team) => {
+    try {
+      const full = await teamsApi.getTeam(team.id);
+      setSelectedTeam(full);
+      setMembersDrawerOpen(true);
+    } catch {
+      setError('Failed to load team roster.');
+    }
+  };
+
+  const handleAddMember = async () => {
+    if (!selectedTeam || !selectedUserIdToAdd) return;
+    setIsAddingMember(true);
+    try {
+      await teamsApi.addMember(selectedTeam.id, {
+        user_id: selectedUserIdToAdd,
+        membership_role: selectedRoleToAdd,
+      });
+      // Refresh team details
+      const updated = await teamsApi.getTeam(selectedTeam.id);
+      setSelectedTeam(updated);
+      setSelectedUserIdToAdd('');
+      await loadData();
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } } };
+      setError(errorObj.response?.data?.message || 'Failed to add member.');
+    } finally {
+      setIsAddingMember(false);
+    }
+  };
+
+  const handleRemoveMember = async (userId: string) => {
+    if (!selectedTeam || !window.confirm('Remove this member from the team?')) return;
+    try {
+      await teamsApi.removeMember(selectedTeam.id, userId);
+      const updated = await teamsApi.getTeam(selectedTeam.id);
+      setSelectedTeam(updated);
+      await loadData();
+    } catch {
+      setError('Failed to remove team member.');
+    }
+  };
+
+  const handleSetLead = async (userId: string | null) => {
+    if (!selectedTeam) return;
+    try {
+      await teamsApi.setTeamLead(selectedTeam.id, userId);
+      const updated = await teamsApi.getTeam(selectedTeam.id);
+      setSelectedTeam(updated);
+      await loadData();
+    } catch {
+      setError('Failed to update team lead.');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
+        <div>
+          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Maintenance Teams
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Manage multi-disciplinary maintenance crews, team leads, and technician rosters.
+          </p>
+        </div>
+
+        {canCreate && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={openCreateTeamModal}
+            leftIcon={<Plus className="h-4 w-4" />}
+          >
+            Create Team
+          </Button>
+        )}
+      </div>
+
+      {error && (
+        <Alert type="error" title="Team Operation Alert">
+          {error}
+        </Alert>
+      )}
+
+      {/* Teams Grid / Table */}
+      <div className="rounded-md border border-border bg-card overflow-hidden">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
+            <tr>
+              <th className="px-4 py-3">Team Code</th>
+              <th className="px-4 py-3">Name</th>
+              <th className="px-4 py-3">Team Lead</th>
+              <th className="px-4 py-3">Roster Count</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {isLoading ? (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  <div className="inline-flex items-center gap-2">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    Loading maintenance teams...
+                  </div>
+                </td>
+              </tr>
+            ) : teams.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  No maintenance teams defined. Click &quot;Create Team&quot; to form an operational crew.
+                </td>
+              </tr>
+            ) : (
+              teams.map((team) => (
+                <tr key={team.id} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 font-mono font-semibold text-foreground">
+                    {team.team_code}
+                  </td>
+                  <td className="px-4 py-3 font-medium text-foreground">
+                    <div>{team.name}</div>
+                    {team.description && (
+                      <div className="text-[11px] text-muted-foreground truncate max-w-xs">
+                        {team.description}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {team.team_lead_name ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                        <Crown className="h-3 w-3 text-warning" />
+                        {team.team_lead_name}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground italic">No Lead Assigned</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-mono">
+                    <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-bold text-foreground">
+                      {team.member_count} {team.member_count === 1 ? 'member' : 'members'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        team.status === 'ACTIVE'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {team.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openMembersDrawer(team)}
+                      leftIcon={<Users className="h-3.5 w-3.5" />}
+                    >
+                      Roster
+                    </Button>
+                    {canUpdate && (
+                      <button
+                        type="button"
+                        onClick={() => openEditTeamModal(team)}
+                        aria-label="Edit team details"
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* ── Create / Edit Team Modal ────────────────────────────────────────── */}
+      {teamModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setTeamModalOpen(false)} />
+          <div className="relative w-full max-w-lg rounded-lg border border-border bg-card p-6 shadow-lg z-10 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h2 className="font-display text-base font-bold text-foreground">
+                {editingTeam ? 'Edit Team Details' : 'Create Operational Team'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setTeamModalOpen(false)}
+                className="rounded p-1 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit(onTeamSubmit)} className="space-y-4" noValidate>
+              <TextField
+                id="team_code"
+                label="Team Code"
+                required
+                disabled={!!editingTeam}
+                placeholder="e.g. TEAM-HYD-01"
+                error={errors.team_code?.message}
+                {...register('team_code')}
+              />
+
+              <TextField
+                id="name"
+                label="Team Name"
+                required
+                placeholder="e.g. Hydraulic Line Response Team"
+                error={errors.name?.message}
+                {...register('name')}
+              />
+
+              <SelectField
+                id="department_id"
+                label="Associated Department"
+                placeholder="Select department (optional)"
+                options={departments.map((d) => ({
+                  value: d.id,
+                  label: `${d.name} (${d.department_code})`,
+                }))}
+                error={errors.department_id?.message}
+                {...register('department_id')}
+              />
+
+              <TextareaField
+                id="description"
+                label="Team Scope &amp; Responsibilities"
+                placeholder="Specializations, equipment areas..."
+                error={errors.description?.message}
+                {...register('description')}
+              />
+
+              {!editingTeam && canManageMembers && (
+                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono font-semibold uppercase text-muted-foreground">
+                      Initial Team Members ({selectedMemberIds.length})
+                    </span>
+                    <Users className="h-3.5 w-3.5 text-primary" />
+                  </div>
+
+                  {/* Selector to add member */}
+                  <div className="flex gap-2">
+                    <select
+                      id="initial-member-select"
+                      aria-label="Select initial member"
+                      className="flex-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      value={candidateUserIdToAdd}
+                      onChange={(e) => setCandidateUserIdToAdd(e.target.value)}
+                    >
+                      <option value="">Select active employee...</option>
+                      {allUsers
+                        .filter((u) => u.status === 'ACTIVE' && !selectedMemberIds.includes(u.id))
+                        .map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.full_name} ({u.email}){u.employee_id ? ` · ${u.employee_id}` : ''}
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!candidateUserIdToAdd}
+                      onClick={() => {
+                        if (candidateUserIdToAdd) {
+                          setSelectedMemberIds((prev) => [...prev, candidateUserIdToAdd]);
+                          setCandidateUserIdToAdd('');
+                        }
+                      }}
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    >
+                      Add
+                    </Button>
+                  </div>
+
+                  {/* Selected Members List */}
+                  {selectedMemberIds.length === 0 ? (
+                    <div className="rounded border border-dashed border-border py-2 text-center text-[11px] text-muted-foreground">
+                      No initial members selected. You can select members from the organization now or add them later.
+                    </div>
+                  ) : (
+                    <div className="max-h-32 overflow-y-auto space-y-1 rounded border border-border bg-card p-1.5">
+                      {selectedMemberIds.map((uid) => {
+                        const userObj = allUsers.find((u) => u.id === uid);
+                        const isLead = selectedLeadId === uid;
+                        return (
+                          <div
+                            key={uid}
+                            className="flex items-center justify-between rounded bg-muted/50 px-2 py-1 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 truncate">
+                              <span className="font-medium text-foreground truncate">
+                                {userObj?.full_name || uid}
+                              </span>
+                              {userObj?.email && (
+                                <span className="text-[10px] text-muted-foreground truncate">
+                                  ({userObj.email})
+                                </span>
+                              )}
+                              {isLead && (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-warning/10 px-1 py-0.2 font-mono text-[9px] font-bold text-warning uppercase">
+                                  <Crown className="h-2.5 w-2.5" /> LEAD
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {!isLead && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedLeadId(uid)}
+                                  className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/10"
+                                >
+                                  Set Lead
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedMemberIds((prev) => prev.filter((id) => id !== uid));
+                                  if (selectedLeadId === uid) {
+                                    setSelectedLeadId('');
+                                  }
+                                }}
+                                aria-label={`Remove ${userObj?.full_name || 'member'}`}
+                                className="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Team Lead Selector */}
+                  {selectedMemberIds.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      <label htmlFor="team-lead-select" className="text-[11px] font-medium text-foreground">
+                        Designated Team Lead (Optional)
+                      </label>
+                      <select
+                        id="team-lead-select"
+                        className="w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        value={selectedLeadId}
+                        onChange={(e) => setSelectedLeadId(e.target.value)}
+                      >
+                        <option value="">No lead designated yet</option>
+                        {selectedMemberIds.map((uid) => {
+                          const u = allUsers.find((user) => user.id === uid);
+                          return (
+                            <option key={uid} value={uid}>
+                              {u?.full_name || uid}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTeamModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" isLoading={isSubmittingTeam}>
+                  {editingTeam ? 'Save Team' : 'Create Team'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Team Members / Roster Modal ────────────────────────────────────── */}
+      {membersDrawerOpen && selectedTeam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
+            onClick={() => setMembersDrawerOpen(false)}
+          />
+          <div className="relative w-full max-w-2xl rounded-lg border border-border bg-card p-6 shadow-xl z-10 space-y-5 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 className="font-display text-base font-bold text-foreground">
+                  Team Roster: {selectedTeam.name}
+                </h2>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {selectedTeam.team_code}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMembersDrawerOpen(false)}
+                className="rounded p-1 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Add Member Bar */}
+            {canManageMembers && (
+              <div className="rounded-md border border-border bg-muted/20 p-3 space-y-3">
+                <span className="text-[11px] font-mono font-semibold uppercase text-muted-foreground">
+                  Add User to Team Roster
+                </span>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    className="flex-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    value={selectedUserIdToAdd}
+                    onChange={(e) => setSelectedUserIdToAdd(e.target.value)}
+                  >
+                    <option value="">Select available user...</option>
+                    {allUsers
+                      .filter((u) => !selectedTeam.members.some((m) => m.user_id === u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name} ({u.email}) — {u.roles.join(', ')}
+                        </option>
+                      ))}
+                  </select>
+
+                  <select
+                    className="rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    value={selectedRoleToAdd}
+                    onChange={(e) =>
+                      setSelectedRoleToAdd(e.target.value as 'LEAD' | 'SUPERVISOR' | 'MEMBER')
+                    }
+                  >
+                    <option value="MEMBER">Member</option>
+                    <option value="SUPERVISOR">Supervisor</option>
+                    <option value="LEAD">Team Lead</option>
+                  </select>
+
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={!selectedUserIdToAdd}
+                    isLoading={isAddingMember}
+                    onClick={handleAddMember}
+                    leftIcon={<UserPlus className="h-3.5 w-3.5" />}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Members List */}
+            <div className="flex-1 overflow-y-auto rounded-md border border-border">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
+                  <tr>
+                    <th className="px-3 py-2.5">User</th>
+                    <th className="px-3 py-2.5">Email</th>
+                    <th className="px-3 py-2.5">Role in Team</th>
+                    {canManageMembers && <th className="px-3 py-2.5 text-right">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {selectedTeam.members.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6 text-center text-muted-foreground">
+                        No technicians or supervisors assigned to this team yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    selectedTeam.members.map((member) => (
+                      <tr key={member.user_id} className="hover:bg-muted/30">
+                        <td className="px-3 py-2.5 font-medium text-foreground">
+                          {member.full_name}
+                          {member.is_lead && (
+                            <span className="ml-2 inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.2 font-mono text-[9px] font-bold text-warning uppercase">
+                              <Crown className="h-2.5 w-2.5" /> LEAD
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-muted-foreground font-mono">
+                          {member.email}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-[10px] uppercase font-bold text-muted-foreground">
+                          {member.membership_role}
+                        </td>
+                        {canManageMembers && (
+                          <td className="px-3 py-2.5 text-right space-x-2">
+                            {!member.is_lead ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSetLead(member.user_id)}
+                                title="Promote to Team Lead"
+                                className="rounded px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/10"
+                              >
+                                Set Lead
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleSetLead(null)}
+                                title="Clear Team Lead"
+                                className="rounded px-2 py-1 text-[10px] font-semibold text-muted-foreground hover:bg-muted"
+                              >
+                                Clear Lead
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveMember(member.user_id)}
+                              aria-label="Remove member"
+                              className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-border">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMembersDrawerOpen(false)}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,17 @@
-// TODO: Compose the root application shell and router.
+/**
+ * Root application component.
+ *
+ * Composes AppProviders (global context) and AppRouter (page routing).
+ * Keep this file thin — configuration and context belong in providers.tsx
+ * and router.tsx respectively.
+ */
+import { AppProviders } from './providers';
+import { AppRouter } from './router';
+
 export function App() {
-  return null;
+  return (
+    <AppProviders>
+      <AppRouter />
+    </AppProviders>
+  );
 }

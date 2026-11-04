@@ -1,4 +1,92 @@
-# TODO: Define local service builds, PostgreSQL, selected object storage, and optional Redis.
-# Keep this separate from production/customer overlays and use synthetic development credentials.
-name: generic-cmms-local
-services: {}
+services:
+  # ── PostgreSQL ───────────────────────────────────────────────────────────────
+  # This container is the development/testing database only.
+  # If you have an existing local PostgreSQL instance, set POSTGRES_HOST in your
+  # .env to point to it and comment out this service. Do NOT use this container
+  # against a production or shared database.
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
+      POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
+      # Apply locale settings for consistent string sorting
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    ports:
+      # Expose on localhost only — do not expose 0.0.0.0 in production.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Mount schema-init scripts here if needed before Alembic runs.
+      # - ./infrastructure/database/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cmms_app} -d ${POSTGRES_DB:-cmms_core}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── main-backend ─────────────────────────────────────────────────────────────
+  main-backend:
+    build:
+      context: ../../main-backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: postgres          # Service name resolves via Docker DNS
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
+      POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── pm-scheduler ─────────────────────────────────────────────────────────────
+  pm-scheduler:
+    build:
+      context: ../../pm-scheduler
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
+      POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  postgres_data:
+    # Named volume persists data across container restarts.
+    # Run `docker compose down -v` to wipe the local development database.
+
+# ── Usage ──────────────────────────────────────────────────────────────────────
+# 1. Copy ../../.env.example to ../../.env and set POSTGRES_PASSWORD.
+# 2. docker compose up -d postgres       # Start only the database
+# 3. cd ../../main-backend && alembic upgrade head   # Run migrations
+# 4. docker compose up -d                # Start all services
+# 5. curl http://localhost:8000/health/live

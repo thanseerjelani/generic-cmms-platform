@@ -1,1 +1,392 @@
-/* TODO: Tailwind CSS v3 directives and global design tokens. */
+/* ──────────────────────────────────────────────────────────────────────────────
+   CMMS Platform — Global styles
+   Tailwind CSS v3 directives + CSS custom property design tokens.
+
+   Font imports (Inter, Manrope, JetBrains Mono) are configured in
+   tailwind.config.js and should be loaded via a <link> in index.html or
+   through a @import url() if preferred.
+   ────────────────────────────────────────────────────────────────────────────── */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Manrope:wght@200..800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── shadcn/ui CSS variable token system ───────────────────────────────────── */
+@layer base {
+  :root {
+    /* ── Industrial Volt — Light theme ────────────────────────────────────── */
+    --background: 220 18% 96%;
+    /* #F2F4F8 Cool canvas */
+    --foreground: 222 28% 12%;
+    /* #16202E Deep navy text */
+
+    --card: 0 0% 100%;
+    /* #FFFFFF Surface */
+    --card-foreground: 222 28% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 28% 12%;
+
+    --primary: 217 91% 54%;
+    /* #2563EB Electric blue */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 14% 46%;
+    /* #64748B Slate */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 220 16% 92%;
+    /* #E8EBF0 */
+    --muted-foreground: 220 14% 42%;
+    /* #5E6D82 High-contrast readable slate */
+
+    --accent: 199 89% 48%;
+    /* #06B6D4 Cyan accent */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 57%;
+    /* #EF4444 */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 15% 87%;
+    /* #D4D9E3 */
+    --input: 220 15% 87%;
+    --ring: 217 91% 54%;
+
+    --radius: 0.625rem;
+    /* 10px */
+
+    /* Semantic tokens */
+    --success: 158 64% 38%;
+    /* #16A34A */
+    --warning: 38 92% 50%;
+    /* #F59E0B */
+    --info: 217 91% 54%;
+
+    /* Glow tokens */
+    --glow-primary: 217 91% 54%;
+    --glow-accent: 199 89% 48%;
+    --sidebar-bg: 222 28% 9%;
+    --sidebar-fg: 220 18% 80%;
+    --sidebar-border: 220 14% 16%;
+    --sidebar-item-hover: 220 18% 14%;
+    --sidebar-item-active-bg: 217 91% 20%;
+    --sidebar-item-active-fg: 217 91% 82%;
+    --sidebar-muted: 220 14% 50%;
+  }
+
+  .dark {
+    /* ── Industrial Volt — Dark theme (primary experience) ─────────────────── */
+    --background: 222 28% 7%;
+    /* #0C1016 Deep space */
+    --foreground: 214 25% 90%;
+    /* #DDE4EE Primary text */
+
+    --card: 222 26% 10%;
+    /* #121A24 Primary surface */
+    --card-foreground: 214 25% 90%;
+
+    --popover: 222 26% 13%;
+    /* #182230 Elevated surface */
+    --popover-foreground: 214 25% 90%;
+
+    --primary: 217 91% 60%;
+    /* #3B82F6 Primary blue */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 215 20% 55%;
+    /* #7A90AA */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 222 22% 14%;
+    /* #1B2434 */
+    --muted-foreground: 215 18% 58%;
+    /* #7E9AB8 */
+
+    --accent: 199 89% 56%;
+    /* #22D3EE Cyan accent */
+    --accent-foreground: 222 28% 7%;
+
+    --destructive: 0 84% 65%;
+    /* #F87171 */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 222 20% 18%;
+    /* #222D3D */
+    --input: 222 20% 18%;
+    --ring: 217 91% 60%;
+
+    /* Semantic tokens */
+    --success: 158 64% 52%;
+    /* #34D399 */
+    --warning: 38 92% 58%;
+    /* #FCD34D */
+    --info: 217 91% 60%;
+
+    /* Glow tokens */
+    --glow-primary: 217 91% 60%;
+    --glow-accent: 199 89% 56%;
+    --sidebar-bg: 222 28% 6%;
+    --sidebar-fg: 214 20% 75%;
+    --sidebar-border: 222 22% 13%;
+    --sidebar-item-hover: 222 22% 12%;
+    --sidebar-item-active-bg: 217 80% 18%;
+    --sidebar-item-active-fg: 217 85% 76%;
+    --sidebar-muted: 215 18% 45%;
+  }
+}
+
+/* ── Global base styles ────────────────────────────────────────────────────── */
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+    font-feature-settings: 'rlig' 1, 'calt' 1, 'ss01' 1;
+  }
+
+  /* Premium scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-border;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/40;
+  }
+}
+
+/* ── Design System Utilities ───────────────────────────────────────────────── */
+@layer utilities {
+
+  /* Glass morphism surface */
+  .glass {
+    background: hsl(var(--card) / 0.7);
+    backdrop-filter: blur(12px) saturate(1.6);
+    -webkit-backdrop-filter: blur(12px) saturate(1.6);
+    border: 1px solid hsl(var(--border) / 0.6);
+  }
+
+  .glass-strong {
+    background: hsl(var(--card) / 0.85);
+    backdrop-filter: blur(20px) saturate(1.8);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    border: 1px solid hsl(var(--border) / 0.7);
+  }
+
+  /* Glow effects */
+  .glow-primary {
+    box-shadow: 0 0 20px hsl(var(--glow-primary) / 0.25),
+      0 0 40px hsl(var(--glow-primary) / 0.1);
+  }
+
+  .glow-primary-sm {
+    box-shadow: 0 0 12px hsl(var(--glow-primary) / 0.2);
+  }
+
+  .glow-accent {
+    box-shadow: 0 0 20px hsl(var(--glow-accent) / 0.25);
+  }
+
+  /* Gradient text */
+  .text-gradient-primary {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Animated gradient border */
+  .border-gradient {
+    position: relative;
+  }
+
+  .border-gradient::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, hsl(var(--primary) / 0.5), hsl(var(--accent) / 0.5));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Dot grid texture */
+  .bg-grid {
+    background-image: radial-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Mesh gradient background */
+  .bg-mesh {
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 20%, hsl(var(--primary) / 0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, hsl(var(--accent) / 0.05) 0%, transparent 50%),
+      hsl(var(--background));
+  }
+
+  /* Sidebar surface */
+  .sidebar-surface {
+    background: hsl(var(--sidebar-bg));
+    border-right: 1px solid hsl(var(--sidebar-border));
+  }
+
+  /* Status dot pulse */
+  .status-pulse {
+    position: relative;
+  }
+
+  .status-pulse::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    background: inherit;
+    opacity: 0.4;
+    animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /* Hover lift effect */
+  .hover-lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px hsl(var(--foreground) / 0.08);
+  }
+
+  /* Metric card shimmer */
+  .metric-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-shimmer::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg,
+        transparent,
+        hsl(var(--foreground) / 0.04),
+        transparent);
+    transform: skewX(-20deg);
+    animation: shimmer 2.5s infinite;
+  }
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────────────────── */
+@keyframes shimmer {
+  0% {
+    left: -100%;
+  }
+
+  100% {
+    left: 200%;
+  }
+}
+
+@keyframes pulse-ring {
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+
+  50% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes slide-in-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes count-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
+}

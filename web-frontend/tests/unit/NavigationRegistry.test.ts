@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { getVisibleNavigation } from '@/config/navigation';
+
+describe('Navigation Registry & Role Taxonomies', () => {
+  it('renders ADMIN taxonomy with system governance and separated coming soon roadmap', () => {
+    const adminPermissions = [
+      'organization.profile.read',
+      'organization.settings.manage',
+      'rbac.permissions.read',
+      'users.read',
+      'users.invite',
+      'departments.read',
+      'shifts.read',
+    ];
+    const hasPerm = (p: string) => adminPermissions.includes(p);
+
+    const groups = getVisibleNavigation(['ADMIN'], hasPerm);
+    const groupTitles = groups.map((g) => g.group);
+
+    expect(groupTitles).toContain('DASHBOARD');
+    expect(groupTitles).toContain('PEOPLE & ACCESS');
+    expect(groupTitles).toContain('SETTINGS');
+    expect(groupTitles).toContain('COMING SOON');
+
+    // Single settings entry
+    const settingsGroup = groups.find((g) => g.group === 'SETTINGS');
+    expect(settingsGroup?.items).toHaveLength(1);
+    expect(settingsGroup?.items[0].title).toBe('Settings');
+    expect(settingsGroup?.items[0].path).toBe('/settings');
+
+    // Coming soon has Locations & Sites with V1.3 badge M9
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    const locItem = comingSoon?.items.find((i) => i.title === 'Locations & Sites');
+    expect(locItem).toBeDefined();
+    expect(locItem?.status).toBe('planned');
+    expect(locItem?.badge).toBe('M9');
+  });
+
+  it('renders MANAGER taxonomy with active resources and V1.3 milestone badges', () => {
+    const managerPermissions = [
+      'organization.profile.read',
+      'teams.read',
+      'departments.read',
+      'shifts.read',
+    ];
+    const hasPerm = (p: string) => managerPermissions.includes(p);
+
+    const groups = getVisibleNavigation(['MANAGER'], hasPerm);
+    const groupTitles = groups.map((g) => g.group);
+
+    expect(groupTitles).toContain('DASHBOARD');
+    expect(groupTitles).toContain('RESOURCES');
+    expect(groupTitles).toContain('SETTINGS');
+    expect(groupTitles).toContain('COMING SOON');
+
+    // Resources group contains permitted Teams and Departments
+    const resGroup = groups.find((g) => g.group === 'RESOURCES');
+    expect(resGroup?.items.some((i) => i.title === 'Teams & Members' && i.status === 'active')).toBe(true);
+
+    // V1.3 Milestone Badges in Coming Soon
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    const woItem = comingSoon?.items.find((i) => i.title === 'Work Orders');
+    expect(woItem?.status).toBe('planned');
+    expect(woItem?.badge).toBe('M13'); // V1.3 Core Work Order Engine
+
+    const pmItem = comingSoon?.items.find((i) => i.title === 'Preventive Maintenance');
+    expect(pmItem?.badge).toBe('M16'); // V1.3 PM Schedule Management
+
+    const partsItem = comingSoon?.items.find((i) => i.title === 'Parts Inventory');
+    expect(partsItem?.badge).toBe('M15'); // V1.3 Inventory
+  });
+
+  it('renders SUPERVISOR taxonomy with team management and coming soon items', () => {
+    const supervisorPermissions = ['teams.read', 'departments.read', 'shifts.read'];
+    const hasPerm = (p: string) => supervisorPermissions.includes(p);
+
+    const groups = getVisibleNavigation(['SUPERVISOR'], hasPerm);
+    const groupTitles = groups.map((g) => g.group);
+
+    expect(groupTitles).toContain('DASHBOARD');
+    expect(groupTitles).toContain('TEAM');
+    expect(groupTitles).toContain('SETTINGS');
+    expect(groupTitles).toContain('COMING SOON');
+
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    expect(comingSoon?.items.some((i) => i.title === 'Reviews / Approvals')).toBe(true);
+  });
+
+  it('renders TECHNICIAN taxonomy with team directory and planned workstation entries', () => {
+    const operatorPermissions = ['teams.read'];
+    const hasPerm = (p: string) => operatorPermissions.includes(p);
+
+    const groups = getVisibleNavigation(['TECHNICIAN'], hasPerm);
+    const groupTitles = groups.map((g) => g.group);
+
+    expect(groupTitles).toContain('DASHBOARD');
+    expect(groupTitles).toContain('TEAM');
+    expect(groupTitles).toContain('SETTINGS');
+    expect(groupTitles).toContain('COMING SOON');
+
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    const wo = comingSoon?.items.find((i) => i.title === 'Work Orders');
+    expect(wo?.badge).toBe('M13');
+  });
+
+  it('does not grant active built-in role navigation for deprecated OPERATOR_TECHNICIAN role code', () => {
+    const hasPerm = (p: string) => ['teams.read'].includes(p);
+    const groups = getVisibleNavigation(['OPERATOR_TECHNICIAN'], hasPerm);
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    // Deprecated role code should not match any TECHNICIAN-scoped planned modules
+    expect(comingSoon).toBeUndefined();
+  });
+
+  it('hides planned entries when showPlannedModules config flag is false', () => {
+    const managerPermissions = ['teams.read', 'departments.read', 'shifts.read'];
+    const hasPerm = (p: string) => managerPermissions.includes(p);
+
+    // Turn off planned modules
+    const groups = getVisibleNavigation(['MANAGER'], hasPerm, { showPlannedModules: false });
+    const groupTitles = groups.map((g) => g.group);
+
+    expect(groupTitles).toContain('DASHBOARD');
+    expect(groupTitles).toContain('RESOURCES');
+    expect(groupTitles).toContain('SETTINGS');
+    expect(groupTitles).not.toContain('COMING SOON');
+
+    // No planned items anywhere in the navigation
+    const allItems = groups.flatMap((g) => g.items);
+    expect(allItems.every((i) => i.status === 'active')).toBe(true);
+  });
+
+  it('hides active items when caller lacks required permissions', () => {
+    const hasPerm = (p: string) => p === 'teams.read';
+
+    const groups = getVisibleNavigation(['MANAGER'], hasPerm, { showPlannedModules: false });
+    const resGroup = groups.find((g) => g.group === 'RESOURCES');
+
+    expect(resGroup?.items.some((i) => i.title === 'Teams & Members')).toBe(true);
+    expect(resGroup?.items.some((i) => i.title === 'Departments')).toBe(false);
+  });
+
+  it('renders the union of active navigation entries for multi-role users', () => {
+    const multiRolePermissions = [
+      'organization.profile.read',
+      'organization.settings.manage',
+      'teams.read',
+      'departments.read',
+      'users.read',
+    ];
+    const hasPerm = (p: string) => multiRolePermissions.includes(p);
+
+    // User is both ADMIN and MANAGER
+    const groups = getVisibleNavigation(['ADMIN', 'MANAGER'], hasPerm);
+    const groupTitles = groups.map((g) => g.group);
+
+    // Has both Admin and Manager active groups
+    expect(groupTitles).toContain('PEOPLE & ACCESS');
+    expect(groupTitles).toContain('RESOURCES');
+    expect(groupTitles).toContain('SETTINGS');
+  });
+
+  it('omits groups that contain zero visible items', () => {
+    const groups = getVisibleNavigation([], () => false, { showPlannedModules: false });
+    const groupTitles = groups.map((g) => g.group);
+
+    expect(groupTitles).toEqual(['DASHBOARD', 'SETTINGS']);
+    expect(groupTitles).not.toContain('PEOPLE & ACCESS');
+    expect(groupTitles).not.toContain('RESOURCES');
+    expect(groupTitles).not.toContain('COMING SOON');
+  });
+});

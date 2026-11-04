@@ -1,2 +1,104 @@
-"""Typed runtime configuration. Add settings here; inject secrets at deployment time."""
-# TODO: Define pydantic-settings BaseSettings, environment prefix, and validation.
+"""Typed runtime configuration.
+
+All secrets and connection strings are read from environment variables and are
+never logged. Access ``settings.safe_db_repr()`` for a loggable database target.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings resolved from environment variables.
+
+    Prefix rules:
+    - No prefix: env var name matches the field name (case-insensitive).
+    - ``postgres_password`` → ``POSTGRES_PASSWORD`` env var.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # ── Application ───────────────────────────────────────────────────────────
+    app_env: Literal["local", "staging", "production"] = "local"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    cmms_public_url: str = "http://localhost"
+    core_api_base_url: str = "http://localhost/api/v1"
+    api_prefix: str = "/api/v1"
+
+    # ── PostgreSQL ─────────────────────────────────────────────────────────────
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = "cmms_core"
+    postgres_user: str = "cmms_app"
+    # ``repr=False`` prevents the value from appearing in Settings.__repr__.
+    postgres_password: str = Field(repr=False)
+
+    # ── Connection pool ────────────────────────────────────────────────────────
+    db_pool_size: int = Field(default=10, ge=1, le=100)
+    db_max_overflow: int = Field(default=20, ge=0, le=100)
+    db_pool_timeout: int = Field(default=30, ge=5)
+    # Emit SQL to stdout; keep False in non-local environments.
+    db_echo: bool = False
+
+    # ── JWT (Milestone 1) ─────────────────────────────────────────────────────
+    jwt_secret: str = Field(repr=False)
+    jwt_issuer: str = "generic-cmms"
+    jwt_access_ttl_minutes: int = Field(
+        default=15,
+        ge=1,
+        le=1440,
+        validation_alias=AliasChoices("jwt_access_ttl_minutes", "jwt_access_token_minutes"),
+    )
+    jwt_refresh_ttl_days: int = Field(default=7, ge=1, le=90)
+    setup_token_ttl_minutes: int = Field(default=60, ge=5, le=1440)
+    invitation_token_ttl_days: int = Field(default=7, ge=1, le=90)
+    expose_invitation_tokens_in_dev: bool = True
+
+    # ── Properties (not env vars) ──────────────────────────────────────────────
+
+    @property
+    def async_database_url(self) -> str:
+        """Async Psycopg 3 DSN for the SQLAlchemy async engine.
+
+        **Never log this value** — it contains the database password.
+        """
+        return (
+            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+    @property
+    def sync_database_url(self) -> str:
+        """Synchronous Psycopg 3 DSN for Alembic migration tooling.
+
+        **Never log this value** — it contains the database password.
+        """
+        return (
+            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
+    def safe_db_repr(self) -> str:
+        """Return a credential-free description of the database target for logging."""
+        return f"{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the cached application settings singleton.
+
+    In tests, call ``get_settings.cache_clear()`` after monkeypatching env vars
+    to force re-evaluation. FastAPI dependency overrides are the recommended
+    approach for request-scoped test configuration.
+    """
+    return Settings()  # type: ignore[call-arg]

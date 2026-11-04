@@ -1,3 +1,169 @@
-# TODO: Add per-service Ruff, type-check, Pytest and migration-validation jobs.
-# Avoid running all service commands from an assumed shared virtual environment;
-# each service owns its dependency manifest.
+name: Python CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'main-backend/**'
+      - 'pm-scheduler/**'
+      - '.github/workflows/ci-python.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'main-backend/**'
+      - 'pm-scheduler/**'
+      - '.github/workflows/ci-python.yml'
+
+env:
+  PYTHON_VERSION: "3.10"
+
+jobs:
+  # ── main-backend lint + type check + unit tests ─────────────────────────────
+  main-backend-lint:
+    name: main-backend / Ruff + mypy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: main-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: main-backend/pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Ruff — lint
+        run: ruff check app tests
+
+      - name: Ruff — format check
+        run: ruff format --check app tests
+
+      - name: mypy — type check
+        run: mypy app
+
+  main-backend-tests:
+    name: main-backend / Pytest (unit + API)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: main-backend
+    env:
+      # Settings required by pydantic-settings for test execution.
+      # Use a non-existent host so DB-dependent tests fail loudly
+      # rather than accidentally connecting to a real database.
+      POSTGRES_HOST: "127.0.0.1"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "cmms_test"
+      POSTGRES_USER: "cmms_test"
+      POSTGRES_PASSWORD: "ci-test-password"
+      APP_ENV: "local"
+      LOG_LEVEL: "WARNING"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: main-backend/pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Pytest — unit and API tests (no real DB required)
+        run: pytest tests/unit tests/api -v
+
+  main-backend-migration-check:
+    name: main-backend / Alembic migration config
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: main-backend
+    env:
+      POSTGRES_HOST: "127.0.0.1"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "cmms_test"
+      POSTGRES_USER: "cmms_test"
+      POSTGRES_PASSWORD: "ci-test-password"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: main-backend/pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Verify env.py is importable and Alembic config is parseable
+        run: python -c "from migrations.env import target_metadata; print('metadata ok')"
+
+      - name: Generate offline SQL (validates env.py without a DB connection)
+        run: alembic upgrade head --sql > /dev/null
+        # This runs migrations in offline mode producing SQL without a DB.
+        # An empty output is expected since no migration files exist yet.
+        # The goal is to confirm env.py parses without error.
+
+  # ── pm-scheduler lint + migration check ─────────────────────────────────────
+  pm-scheduler-lint:
+    name: pm-scheduler / Ruff
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pm-scheduler
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pm-scheduler/pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Ruff — lint
+        run: ruff check app tests
+
+  pm-scheduler-migration-check:
+    name: pm-scheduler / Alembic migration config
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pm-scheduler
+    env:
+      POSTGRES_HOST: "127.0.0.1"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "cmms_test"
+      POSTGRES_USER: "cmms_test"
+      POSTGRES_PASSWORD: "ci-test-password"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pm-scheduler/pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Verify pm-scheduler env.py is importable
+        run: python -c "from migrations.env import target_metadata; print('pm metadata ok')"
+
+      - name: Generate offline SQL (validates env.py without a DB connection)
+        run: alembic upgrade head --sql > /dev/null

@@ -25,3 +25,15 @@ Owns core CMMS business capabilities and identity/access. It is the authoritativ
 3. Event handling must be idempotent and observable.
 4. Keep route handlers thin; place business rules in `services/` and data access in `repositories/`.
 5. The scaffold is not production-ready until configuration, authentication, readiness checks, migrations, monitoring and tests are implemented.
+
+
+.\.venv\Scripts\python.exe -c "from app.main import app; print('Swagger URL:', app.docs_url); print('ReDoc URL:', app.redoc_url); print('OpenAPI URL:', app.openapi_url); print('Registered routes:'); [print(r.path) for r in app.routes if hasattr(r, 'path')]"
+
+Swagger URL: /api/docs
+ReDoc URL: /api/redoc
+OpenAPI URL: /api/openapi.json
+Registered routes:
+/api/openapi.json
+/api/docs
+/docs/oauth2-redirect
+/api/redoc

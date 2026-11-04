@@ -2,7 +2,10 @@
 
 ## Purpose
 
-This repository is a **structural scaffold** for the Generic Industrial Maintenance Platform. It establishes a consistent folder convention for the web application, mobile application, and five backend service boundaries. It is not a complete or production-ready implementation; placeholder files and minimal health endpoints exist only to make the structure easy to start from.
+This repository is a **structural scaffold** and working implementation for the Generic Industrial Maintenance Platform.
+
+> **Quick Start:** For step-by-step local developer setup instructions (cloning, backend & frontend dependencies, database setup, and running tests), see [SETUP_GUIDE.md](file:///d:/Thanseer/generic-cmms-platform/SETUP_GUIDE.md).
+
 
 ## Architecture baseline
 
