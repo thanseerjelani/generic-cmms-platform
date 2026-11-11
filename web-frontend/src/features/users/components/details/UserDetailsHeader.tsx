@@ -113,7 +113,7 @@ export const UserDetailsHeader: React.FC<UserDetailsHeaderProps> = ({
       <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-white font-extrabold text-xl shadow-md">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent text-white font-extrabold text-xl shadow-md">
               {userInitial}
             </div>
 

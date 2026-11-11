@@ -74,9 +74,8 @@ export function UserProfileMenu({ user, onLogout }: UserProfileMenuProps) {
           </div>
         </div>
         <ChevronDown
-          className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
+          className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''
+            }`}
         />
       </button>
 
@@ -85,7 +84,7 @@ export function UserProfileMenu({ user, onLogout }: UserProfileMenuProps) {
         <div
           role="menu"
           aria-label="User profile options"
-          className="absolute right-0 top-full mt-2 w-72 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl p-3 shadow-card-elevated z-50 focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150"
+          className="absolute right-0 top-full mt-2 w-72 rounded-xl border border-border/80 bg-card/95 backdrop-blur-xl p-3 shadow-card-elevated z-50 focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150"
         >
           {/* Identity details */}
           <div className="border-b border-border/70 pb-3 px-2 pt-1">

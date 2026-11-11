@@ -31,7 +31,7 @@ export function SupervisorDashboardSection({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="relative group overflow-hidden rounded-2xl border border-border/80 bg-card p-6 space-y-3 shadow-card hover-lift transition-all">
+        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Supervised Teams
@@ -56,7 +56,7 @@ export function SupervisorDashboardSection({
         </div>
 
         {/* Planned Review & Workload Skeletons */}
-        <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
+        <div className="rounded-lg border border-dashed border-border bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">Pending Verifications</span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
@@ -67,7 +67,7 @@ export function SupervisorDashboardSection({
           <p className="text-[11px] text-muted-foreground leading-relaxed">Sign-off queue for completed work orders</p>
         </div>
 
-        <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
+        <div className="rounded-lg border border-dashed border-border bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">Shift Inspection Tasks</span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
@@ -81,13 +81,13 @@ export function SupervisorDashboardSection({
 
       {canViewTeams && (
         <div className="flex items-center gap-2.5">
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/teams">
               <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
               Open Team Directory
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/shifts">
               <Clock className="mr-1.5 h-3.5 w-3.5 text-warning" />
               View Shift Windows

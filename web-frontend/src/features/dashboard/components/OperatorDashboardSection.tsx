@@ -26,7 +26,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {/* Planned My Work Orders */}
-        <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
+        <div className="rounded-lg border border-dashed border-border bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">Assigned Work Orders</span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
@@ -38,7 +38,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
         </div>
 
         {/* Planned Daily Schedule */}
-        <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
+        <div className="rounded-lg border border-dashed border-border bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">Today's Schedule</span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
@@ -50,7 +50,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
         </div>
 
         {/* Planned Mobile QR / Tool */}
-        <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
+        <div className="rounded-lg border border-dashed border-border bg-muted/15 p-6 space-y-3 hover:bg-muted/25 transition-colors">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider">Asset QR Lookup</span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
@@ -64,7 +64,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
 
       <div className="flex items-center gap-2.5">
         {canViewTeams && (
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/teams">
               <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
               View Team Directory

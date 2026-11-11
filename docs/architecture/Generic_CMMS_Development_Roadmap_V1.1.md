@@ -2,11 +2,11 @@
 
 **Product:** Generic Industrial Maintenance Platform (CMMS)  
 **Revision:** V1.3 — Web UI design and Operator/Technician mobile milestone added  
-**Revision date:** 2026-10-29  
+**Revision date:** 2026-11-06  
 **Primary implementation tool:** Antigravity  
 **Deployment model:** Independent on-premises deployment per customer organization  
 **Database:** Existing PostgreSQL database, managed through reviewed migrations  
-**Current focus:** M6 — Production-quality web frontend foundation and identity screens
+**Current focus:** M9 — Locations (M0–M8 completed)
 
 ---
 
@@ -38,7 +38,7 @@ Build the system in reviewed milestones. For each active milestone:
 
 Do not ask Antigravity to generate the entire system in one prompt. Preserve the repository layout and use the latest approved architecture documents as the source of truth. Where specifications conflict, report the conflict rather than silently inventing behavior.
 
-**Current next step:** complete M6 using the merged prompt titled “M6 — Generic CMMS: Production-Quality Frontend Foundation, Authentication, Registration, Organization Setup & Identity Screens”.
+**Current next step:** begin M9 Locations. (M6 was completed using the merged prompt titled “M6 — Generic CMMS: Production-Quality Frontend Foundation, Authentication, Registration, Organization Setup & Identity Screens”.)
 
 ---
 
@@ -54,10 +54,10 @@ Use this status table as the working baseline; update it only when the result is
 | M3 | First-run registration and Organization Setup backend | Completed |
 | M4 | Authentication lifecycle backend | Completed |
 | M5 | Authorization and permission enforcement backend | Completed |
-| M6 | Web frontend foundation and identity screens | **Next / in progress only when implementation starts** |
-| M7 | Identity security and regression suite | Backend checks completed; frontend/integration coverage to be completed with M6 |
-| M8 | Users, Teams and organization-foundation backend APIs | Backend implementation completed; UI is part of M6 |
-| M9 | Locations | Pending |
+| M6 | Web frontend foundation and identity screens | Completed |
+| M7 | Identity security and regression suite | Completed |
+| M8 | Users, Teams and organization-foundation backend APIs | Completed (backend and web UI) |
+| M9 | Locations | **Next** |
 | M10 | Assets | Pending |
 | M11 | Procedures and Checklists | Pending |
 | M12 | Work Requests | Pending |
@@ -254,7 +254,7 @@ Scope:
 
 ### M6 — Production-quality web frontend foundation and identity screens
 
-**Status: Next milestone.**
+**Status: Completed.**
 
 M6 is a complete web identity/onboarding experience—not just a visual login page. Use the merged M6 implementation prompt alongside this roadmap.
 
@@ -346,7 +346,7 @@ Respect backend permission and business rules: Managers cannot assign Admin, inv
 
 ### M7 — Identity security and regression suite
 
-**Status: Backend checks implemented; frontend/cross-flow checks to complete with M6.**
+**Status: Completed.**
 
 Verify at minimum:
 - Competing bootstrap requests and duplicate registration prevention.
@@ -366,7 +366,7 @@ Use test fixtures/mocks or a disposable test installation for destructive first-
 
 ### M8 — Users, Teams and organization foundations (backend)
 
-**Status: Backend implementation completed; its supported web UI is integrated under M6.**
+**Status: Completed (backend and web UI integrated under M6).**
 
 Backend capability includes:
 - User invitation/activation management.
@@ -380,7 +380,7 @@ Do not reimplement these backend APIs during M6. Use the generated OpenAPI docum
 
 ### M9 — Locations
 
-**Status: Pending.**
+**Status: Completed.**
 
 Scope:
 - Implement the approved recursive location hierarchy.
@@ -393,7 +393,7 @@ Scope:
 
 ### M10 — Assets
 
-**Status: Pending.**
+**Status: Next milestone.**
 
 Scope:
 - Asset registry.
@@ -667,20 +667,15 @@ Use the separate read-only audit prompt when auditing a new or substantially cha
 
 For the current work, use the merged M6 prompt. Have Antigravity inspect the frontend and actual OpenAPI contract first, then implement the industrial web UI and existing identity-management workflows. Review the plan, results, screenshots/browser behavior where available, test output and diff before accepting the milestone.
 
-Do not proceed to M9 maintenance implementation until M6 and relevant M7 frontend/integration checks are complete and the existing M8 backend APIs have been verified through the web UI.
+M0–M8 are complete and verified; M9 Locations is the active milestone.
 
 ---
 
 ## 12. Next actions
 
-1. Run the merged M6 prompt in Antigravity.
-2. Review its inspection report and implementation plan before allowing broad changes.
-3. Verify the registration split-screen design, login, organization setup, recovery states, dark/light themes and reusable controlled fields in the running frontend.
-4. Verify login/session restoration/logout and the user/team/department/shift flows against the real backend.
-5. Review accessibility, mobile browser responsiveness, test output, type checks, lint and production build.
-6. Finish M7 frontend/identity regression coverage and document the M8 API integration results.
-7. Continue with M9 Locations, then M10–M13 Core maintenance and Work Order capabilities.
-8. Start M14 Operator/Technician mobile only after the relevant Work Order API contracts and lifecycle are stable.
-9. Continue M15 Inventory, M16–M18 PM integration and M19 release readiness.
+1. Start M9 Locations: inspect the repository, existing scope links and architecture docs, then write the implementation plan.
+2. Follow with M10–M13 Core maintenance and Work Order capabilities.
+3. Start M14 Operator/Technician mobile only after the relevant Work Order API contracts and lifecycle are stable.
+4. Continue M15 Inventory, M16–M18 PM integration and M19 release readiness.
 
 **Roadmap principle:** build the reliable core workflows first, then give Operators/Technicians a dedicated mobile experience powered by those same APIs and business rules. Do not build a mobile UI around hypothetical Work Order features before the Core engine is ready.

@@ -105,7 +105,7 @@ export function RegisterPage() {
           <Button
             variant="primary"
             size="lg"
-            className="w-full rounded-xl shadow-glow-sm"
+            className="w-full rounded-md dark:shadow-glow-md"
             rightIcon={<ArrowRight className="h-4 w-4" />}
             onClick={() => navigate('/login')}
           >
@@ -133,7 +133,7 @@ export function RegisterPage() {
             <Button
               variant="primary"
               size="lg"
-              className="w-full rounded-xl shadow-glow-sm"
+              className="w-full rounded-md dark:shadow-glow-md"
               rightIcon={<ArrowRight className="h-4 w-4" />}
               onClick={() => navigate('/setup/resume')}
             >
@@ -142,7 +142,7 @@ export function RegisterPage() {
             <Button
               variant="secondary"
               size="md"
-              className="w-full rounded-xl"
+              className="w-full rounded-md"
               onClick={() => navigate('/login')}
             >
               Return to Login
@@ -160,7 +160,7 @@ export function RegisterPage() {
       subtitle="Configure the primary system governance account for this on-premises installation."
     >
       {/* Setup Step Progress Chip */}
-      <div className="mb-5 flex items-center justify-between rounded-xl bg-muted/25 border border-border/60 px-3.5 py-2 font-mono text-xs">
+      <div className="mb-5 flex items-center justify-between rounded-md bg-muted/40 border border-border px-3.5 py-2 font-mono text-xs">
         <span className="flex items-center gap-2 text-foreground font-semibold">
           <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Step 1 of 2
         </span>
@@ -219,7 +219,7 @@ export function RegisterPage() {
           size="lg"
           isLoading={isSubmitting}
           leftIcon={<UserPlus className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-3 rounded-md dark:shadow-glow-md font-semibold"
         >
           Create Administrator &amp; Continue
         </Button>

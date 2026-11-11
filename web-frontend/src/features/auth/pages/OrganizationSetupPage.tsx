@@ -94,7 +94,7 @@ export function OrganizationSetupPage() {
       subtitle="Establish operating enterprise identity, timezones, and maintenance policies."
     >
       {/* Setup Step Progress Chip */}
-      <div className="mb-5 flex items-center justify-between rounded-xl bg-muted/25 border border-border/60 px-3.5 py-2 font-mono text-xs">
+      <div className="mb-5 flex items-center justify-between rounded-md bg-muted/40 border border-border px-3.5 py-2 font-mono text-xs">
         <span className="flex items-center gap-2 text-foreground font-semibold">
           <Sparkles className="h-3.5 w-3.5 text-accent" /> Step 2 of 2
         </span>
@@ -227,7 +227,7 @@ export function OrganizationSetupPage() {
           isLoading={isSubmitting}
           disabled={!setupToken}
           leftIcon={<Rocket className="h-4 w-4" />}
-          className="w-full mt-4 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-4 rounded-md dark:shadow-glow-md font-semibold"
         >
           Finalize Setup &amp; Launch Cockpit
         </Button>

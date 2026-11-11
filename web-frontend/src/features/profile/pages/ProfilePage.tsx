@@ -336,7 +336,7 @@ export function ProfilePage() {
     return (
       <SubPageContainer data-testid="profile-page" className="max-w-6xl">
         <div className="space-y-6 animate-pulse">
-          <div className="h-28 rounded-2xl border border-border bg-card p-6" />
+          <div className="h-28 rounded-lg border border-border bg-card p-6" />
           <div className="h-10 w-80 rounded-lg bg-muted" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="h-64 rounded-xl border border-border bg-card p-6" />
@@ -421,10 +421,10 @@ export function ProfilePage() {
       )}
 
       {/* ── Page Header / Identity Card ─────────────────────────────────── */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent font-display text-2xl font-bold text-white shadow-md">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent font-display text-2xl font-bold text-white shadow-md">
               {initials}
             </div>
 

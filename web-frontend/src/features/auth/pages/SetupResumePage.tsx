@@ -93,7 +93,7 @@ export function SetupResumePage() {
           isLoading={isSubmitting}
           leftIcon={<RotateCcw className="h-4 w-4" />}
           rightIcon={<ArrowRight className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-3 rounded-md dark:shadow-glow-md font-semibold"
         >
           Resume &amp; Continue Setup
         </Button>

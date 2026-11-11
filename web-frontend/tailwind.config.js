@@ -84,18 +84,18 @@ export default {
       },
       // ── Typography ──────────────────────────────────────────────────────────
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
-        display: ['Manrope', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['Space Grotesk', 'Manrope', 'sans-serif'],
       },
       // ── Shadows ─────────────────────────────────────────────────────────────
       boxShadow: {
-        'glow-sm': '0 0 12px hsl(var(--glow-primary) / 0.2)',
+        'glow-sm': '0 0 12px -2px hsl(var(--glow-primary) / 0.2)',
         'glow-md': '0 0 20px hsl(var(--glow-primary) / 0.25), 0 0 40px hsl(var(--glow-primary) / 0.1)',
         'glow-lg': '0 0 30px hsl(var(--glow-primary) / 0.3), 0 0 60px hsl(var(--glow-primary) / 0.15)',
-        'card': '0 1px 3px hsl(var(--foreground) / 0.04), 0 2px 8px hsl(var(--foreground) / 0.04)',
-        'card-hover': '0 4px 16px hsl(var(--foreground) / 0.08), 0 1px 3px hsl(var(--foreground) / 0.06)',
-        'card-elevated': '0 8px 32px hsl(var(--foreground) / 0.1)',
+        'card': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+        'card-hover': '0 4px 12px -2px rgba(0, 0, 0, 0.12)',
+        'card-elevated': '0 12px 24px -4px rgba(0, 0, 0, 0.24)',
         'inner-glow': 'inset 0 1px 0 hsl(var(--foreground) / 0.05)',
       },
       // ── Animations ─────────────────────────────────────────────────────────

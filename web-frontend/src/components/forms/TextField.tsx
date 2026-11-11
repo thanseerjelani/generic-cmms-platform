@@ -62,11 +62,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                     ? `${id}-desc`
                     : undefined
             }
-            className={`h-11 w-full rounded-md border bg-card px-3 py-2 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 read-only:bg-muted/40 read-only:cursor-default ${
-              leftIcon ? 'pl-9' : ''
-            } ${rightIcon ? 'pr-9' : ''} ${
-              error ? 'border-destructive focus-visible:ring-destructive' : 'border-border'
-            }`}
+            className={`h-9 w-full rounded border bg-muted/60 px-3 py-2 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 read-only:bg-muted/40 read-only:cursor-default ${leftIcon ? 'pl-9' : ''
+              } ${rightIcon ? 'pr-9' : ''} ${error ? 'border-destructive focus-visible:ring-destructive' : 'border-border'
+              }`}
             {...props}
           />
           {rightIcon && (

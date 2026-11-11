@@ -1,6 +1,7 @@
-import React from 'react';
-import { Activity, CheckCircle2, Cpu, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { Activity, CalendarCheck, Wrench } from 'lucide-react';
 
+import { CmtiLogo, MaintOpsLogo } from '@/components/branding';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 
 interface AuthLayoutProps {
@@ -9,151 +10,290 @@ interface AuthLayoutProps {
   children: React.ReactNode;
 }
 
-export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
-  return (
-    <div className="relative min-h-screen w-full bg-background flex flex-col justify-between overflow-hidden">
-      {/* ── Ambient Radial Glows (Reactbits / Modern Industrial aesthetic) ─────── */}
-      <div className="pointer-events-none absolute top-[-15%] left-[-10%] h-[550px] w-[550px] rounded-full bg-primary/10 blur-[130px] dark:bg-primary/15" />
-      <div className="pointer-events-none absolute bottom-[-15%] right-[-10%] h-[500px] w-[500px] rounded-full bg-accent/10 blur-[140px] dark:bg-accent/15" />
+const CAPABILITIES = [
+  { icon: Wrench, label: ['Work Orders &', 'Execution'] },
+  { icon: CalendarCheck, label: ['Preventive', 'Maintenance'] },
+  { icon: Activity, label: ['Condition &', 'Monitoring'] },
+];
 
-      {/* Technical dot-grid pattern overlay */}
+/**
+ * Decorative, cursor-reactive backdrop.
+ *
+ * - Light theme: soft filled waves in the bottom-left corner.
+ * - Dark theme: glowing wave lines and a sweeping arc.
+ *
+ * The wave layer drifts gently toward the pointer and a soft spotlight
+ * follows it. Updates run through requestAnimationFrame and write straight to the DOM,
+ * so React does not re-render on pointer movement and foreground text never moves.
+ * Respects `prefers-reduced-motion`.
+ */
+function AuthBackdrop() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const wavesRef = useRef<HTMLDivElement>(null);
+  const spotRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const page = root?.parentElement;
+    if (!root || !page) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const MAX_SHIFT = 24;
+    const EASE = 0.08;
+    const target = { x: 0.5, y: 0.5, o: 0 };
+    const current = { x: 0.5, y: 0.5, o: 0 };
+    let frame = 0;
+
+    const tick = () => {
+      current.x += (target.x - current.x) * EASE;
+      current.y += (target.y - current.y) * EASE;
+      current.o += (target.o - current.o) * EASE;
+
+      const { width, height } = page.getBoundingClientRect();
+      const dx = (current.x - 0.5) * MAX_SHIFT;
+      const dy = (current.y - 0.5) * MAX_SHIFT;
+
+      if (wavesRef.current) {
+        wavesRef.current.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      }
+      if (spotRef.current) {
+        spotRef.current.style.transform = `translate3d(${current.x * width - 300}px, ${
+          current.y * height - 300
+        }px, 0)`;
+        spotRef.current.style.opacity = String(current.o);
+      }
+
+      const settled =
+        Math.abs(target.x - current.x) < 0.0005 &&
+        Math.abs(target.y - current.y) < 0.0005 &&
+        Math.abs(target.o - current.o) < 0.005;
+      frame = settled ? 0 : requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+
+    const onMove = (e: MouseEvent) => {
+      const rect = page.getBoundingClientRect();
+      target.x = (e.clientX - rect.left) / rect.width;
+      target.y = (e.clientY - rect.top) / rect.height;
+      target.o = 1;
+      start();
+    };
+
+    const onLeave = () => {
+      target.x = 0.5;
+      target.y = 0.5;
+      target.o = 0;
+      start();
+    };
+
+    page.addEventListener('mousemove', onMove);
+    page.addEventListener('mouseleave', onLeave);
+    return () => {
+      page.removeEventListener('mousemove', onMove);
+      page.removeEventListener('mouseleave', onLeave);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <div ref={rootRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      {/* Base tint — airy blue-white (light) / deep navy (dark) */}
+      <div className="absolute inset-0 bg-gradient-to-br from-card via-background to-primary/[0.06] dark:from-primary/[0.14] dark:via-background dark:to-primary/[0.10]" />
+      <div className="absolute -top-40 left-1/3 h-[520px] w-[720px] rounded-full bg-primary/[0.05] blur-3xl dark:bg-primary/[0.12]" />
+
+      {/* Cursor spotlight */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.06]"
+        ref={spotRef}
+        className="absolute left-0 top-0 h-[600px] w-[600px] rounded-full opacity-0 will-change-transform"
         style={{
-          backgroundImage: `radial-gradient(currentColor 1.2px, transparent 1.2px)`,
-          backgroundSize: '24px 24px',
+          background:
+            'radial-gradient(circle, hsl(var(--primary) / 0.10) 0%, hsl(var(--primary) / 0.04) 35%, transparent 65%)',
         }}
       />
 
-      {/* ── Top Navigation Bar ────────────────────────────────────────────── */}
-      <header className="relative z-10 flex h-16 w-full items-center justify-between px-6 sm:px-10 lg:px-14 border-b border-border/40 backdrop-blur-md bg-background/60">
-        <div className="flex items-center gap-3">
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-glow-sm text-primary-foreground font-bold">
-            <Wrench className="h-4 w-4" />
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent border-2 border-background" />
-          </div>
-          <div>
-            <div className="font-display text-sm font-extrabold tracking-tight text-foreground flex items-center gap-2">
-              <span>GENERIC CMMS</span>
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/25 px-2 py-0.5 font-mono text-[9px] text-primary font-bold uppercase tracking-wider">
-                <Sparkles className="h-2.5 w-2.5" /> Enterprise
-              </span>
-            </div>
-            <div className="text-[10px] font-mono tracking-widest text-muted-foreground uppercase">
-              Industrial Maintenance Platform
-            </div>
-          </div>
-        </div>
+      {/* Wave layer — oversized so edges never show while drifting */}
+      <div ref={wavesRef} className="absolute -inset-8 text-primary will-change-transform">
+        <svg
+          className="h-full w-full"
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          fill="none"
+        >
+          <defs>
+            <filter id="auth-wave-glow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="7" />
+            </filter>
+          </defs>
 
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
-            Single-Tenant Instance
+          {/* Filled waves (both themes) */}
+          <path
+            d="M0 600 C 220 540, 430 590, 620 690 S 960 880, 1120 900 L0 900 Z"
+            fill="currentColor"
+            className="opacity-[0.07] dark:opacity-[0.10]"
+          />
+          <path
+            d="M0 700 C 200 640, 400 680, 560 760 S 820 900, 920 900 L0 900 Z"
+            fill="currentColor"
+            className="opacity-[0.06] dark:opacity-[0.12]"
+          />
+
+          {/* Light: soft upper sweep near the top-left */}
+          <path
+            d="M0 140 C 260 60, 520 40, 820 0 L0 0 Z"
+            fill="currentColor"
+            className="opacity-[0.035] dark:opacity-0"
+          />
+
+          {/* Dark: glowing wave lines */}
+          <g className="opacity-0 dark:opacity-100">
+            <path
+              d="M0 660 C 240 580, 460 630, 640 730 S 960 890, 1100 900"
+              stroke="currentColor"
+              strokeWidth="10"
+              filter="url(#auth-wave-glow)"
+              className="opacity-50"
+            />
+            <path
+              d="M0 660 C 240 580, 460 630, 640 730 S 960 890, 1100 900"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            />
+            <path
+              d="M0 740 C 220 680, 420 720, 580 800 S 840 900, 940 900"
+              stroke="hsl(var(--accent))"
+              strokeWidth="1.5"
+              className="opacity-60"
+            />
+            {/* Sweeping arc behind the card */}
+            <path
+              d="M760 0 C 940 140, 1060 330, 1110 560"
+              stroke="currentColor"
+              strokeWidth="8"
+              filter="url(#auth-wave-glow)"
+              className="opacity-40"
+            />
+            <path
+              d="M760 0 C 940 140, 1060 330, 1110 560"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="opacity-80"
+            />
+          </g>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Authentication & onboarding shell (Login, Register, Org Setup, Resume,
+ * Accept Invitation, Verify Email).
+ *
+ * Single full-bleed canvas: brand narrative on the left, form card on the
+ * right, utility row top-right and a three-part institutional footer.
+ */
+export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
+  const year = new Date().getFullYear();
+
+  return (
+    <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-background">
+      <AuthBackdrop />
+
+      {/* ── Top utility row ───────────────────────────────────────────────── */}
+      <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 xl:px-12 2xl:px-16 pt-5">
+        <div className="lg:hidden">
+          <MaintOpsLogo variant="compact" size="sm" onDark={false} />
+        </div>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="hidden sm:inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground shadow-card">
+            <span className="h-2 w-2 rounded-full bg-success" />
+            On-Premises Deployment
           </span>
           <ThemeToggle />
         </div>
       </header>
 
-      {/* ── Main Workspace Area (Unified 2-Column Desktop Grid) ───────────── */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-10 sm:px-10 lg:px-14">
-        <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
-          {/* Left Narrative & Engineering Overview (5 cols) */}
-          <div className="hidden lg:flex lg:col-span-5 flex-col space-y-6 select-none animate-fade-in">
-            <div className="space-y-3.5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-primary uppercase shadow-sm">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Industrial Precision · Core Systems</span>
-              </div>
-              <h1 className="font-display text-3xl xl:text-4xl font-extrabold tracking-tight text-foreground leading-tight">
-                Maintenance work, <br />
-                <span className="text-gradient-primary">engineered with control.</span>
-              </h1>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Next-generation CMMS platform unifying industrial assets, preventive routines, shifts,
-                and maintenance teams into a single high-performance cockpit.
-              </p>
-            </div>
+      {/* ── Main canvas ───────────────────────────────────────────────────── */}
+      <main className="relative z-10 flex flex-1 items-center px-6 sm:px-10 xl:px-12 2xl:px-16 py-6">
+        <div className="mx-auto grid w-full max-w-[1520px] grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] xl:gap-24">
+          {/* Brand narrative (desktop) */}
+          <section className="hidden lg:block animate-fade-in">
+            <MaintOpsLogo variant="hero" />
 
-            {/* Technical schematic telemetric status box */}
-            <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-md p-4 space-y-3 font-mono text-xs shadow-card">
-              <div className="flex items-center justify-between text-muted-foreground pb-2.5 border-b border-border/50">
-                <span className="flex items-center gap-2 text-foreground font-semibold tracking-wide">
-                  <Activity className="h-3.5 w-3.5 text-primary" />
-                  SYSTEM INVARIANTS
-                </span>
-                <span className="text-[10px] text-success flex items-center gap-1.5 font-bold tracking-wider uppercase">
-                  <span className="h-2 w-2 rounded-full bg-success animate-ping" />
-                  OPERATIONAL
-                </span>
-              </div>
+            <div aria-hidden="true" className="mt-8 h-1 w-14 rounded-full bg-primary dark:bg-accent" />
 
-              <div className="grid grid-cols-2 gap-3 pt-1 text-[11px]">
-                <div className="space-y-0.5 rounded-lg bg-muted/30 p-2 border border-border/40">
-                  <div className="text-muted-foreground text-[9px] uppercase tracking-wider flex items-center gap-1">
-                    <Cpu className="h-2.5 w-2.5" /> DEPLOYMENT
-                  </div>
-                  <div className="text-foreground font-semibold font-mono">ON-PREM V1.3</div>
-                </div>
-                <div className="space-y-0.5 rounded-lg bg-muted/30 p-2 border border-border/40">
-                  <div className="text-muted-foreground text-[9px] uppercase tracking-wider flex items-center gap-1">
-                    <ShieldCheck className="h-2.5 w-2.5" /> SECURITY
-                  </div>
-                  <div className="text-foreground font-semibold font-mono">ARGON2ID / RBAC</div>
-                </div>
-              </div>
-            </div>
+            <h1 className="mt-7 font-display text-[3rem] xl:text-[3.4rem] 2xl:text-[3.6rem] font-extrabold tracking-tight leading-[1.08] text-foreground">
+              Maintenance, Managed.
+              <br />
+              <span className="text-primary dark:text-accent">Operations, Optimised.</span>
+            </h1>
 
-            {/* Value Propositions */}
-            <ul className="space-y-3 text-xs text-muted-foreground">
-              <li className="flex items-start gap-2.5 group">
-                <div className="flex h-5 w-5 rounded-full items-center justify-center bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5 transition-transform group-hover:scale-110">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                </div>
-                <span className="leading-relaxed">Keep maintenance records, equipment, and assets strictly organized.</span>
-              </li>
-              <li className="flex items-start gap-2.5 group">
-                <div className="flex h-5 w-5 rounded-full items-center justify-center bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5 transition-transform group-hover:scale-110">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                </div>
-                <span className="leading-relaxed">Establish clear accountability across shifts, technicians, and managers.</span>
-              </li>
-              <li className="flex items-start gap-2.5 group">
-                <div className="flex h-5 w-5 rounded-full items-center justify-center bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5 transition-transform group-hover:scale-110">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                </div>
-                <span className="leading-relaxed">Reliable high-throughput foundation for continuous plant operations.</span>
-              </li>
+            <p className="mt-5 max-w-xl text-lg xl:text-[19px] leading-relaxed text-muted-foreground">
+              Unify industrial assets, maintenance routines, shifts and teams into a single,
+              high-performance operations platform.
+            </p>
+
+            <ul className="mt-10 grid max-w-xl grid-cols-3 divide-x divide-border">
+              {CAPABILITIES.map(({ icon: Icon, label }) => (
+                <li key={label.join(' ')} className="flex flex-col items-center gap-3 px-5 text-center">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary dark:border-primary/40 dark:bg-primary/15 dark:shadow-glow-sm">
+                    <Icon className="h-6 w-6" />
+                  </span>
+                  <span className="text-[15px] font-semibold leading-snug text-foreground">
+                    {label[0]}
+                    <br />
+                    {label[1]}
+                  </span>
+                </li>
+              ))}
             </ul>
-          </div>
+          </section>
 
-          {/* Right Form Container (7 cols on desktop, centered) */}
-          <div className="lg:col-span-7 flex justify-center lg:justify-end animate-fade-in">
-            <div className="relative w-full max-w-lg">
-              {/* Subtle card glow border background */}
-              <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-primary/30 via-accent/20 to-primary/30 opacity-70 blur-sm pointer-events-none" />
-              
-              <div className="relative w-full rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl p-6 sm:p-9 shadow-card-elevated">
-                <div className="mb-6 space-y-1.5 text-left border-b border-border/60 pb-4">
-                  <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+          {/* Form card */}
+          <section className="mx-auto w-full max-w-[500px] animate-fade-in">
+            <div className="relative overflow-hidden rounded-xl border border-border bg-card shadow-[0_24px_60px_-28px_hsl(var(--primary)/0.30)] dark:border-primary/25 dark:shadow-[0_0_0_1px_hsl(var(--primary)/0.08),0_24px_60px_-20px_hsl(var(--primary)/0.35)]">
+              {/* Dark-theme gradient top edge */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-primary via-accent to-primary opacity-0 dark:opacity-100"
+              />
+              <div className="p-8 sm:p-10 [&_input]:h-12 [&_input]:rounded-md [&_select]:h-12 [&_select]:rounded-md">
+                <div className="mb-6 space-y-1.5">
+                  <h2 className="font-display text-[26px] font-bold tracking-tight text-foreground">
                     {title}
                   </h2>
-                  {subtitle && <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{subtitle}</p>}
+                  {subtitle && (
+                    <p className="text-[15px] leading-relaxed text-muted-foreground">{subtitle}</p>
+                  )}
                 </div>
 
                 {children}
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </main>
 
-      {/* ── Footer ───────────────────────────────────────────────────────── */}
-      <footer className="relative z-10 flex flex-col sm:flex-row items-center justify-between px-6 sm:px-10 lg:px-14 py-4 text-[11px] text-muted-foreground border-t border-border/40 backdrop-blur-md bg-background/40 gap-2">
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-          &copy; {new Date().getFullYear()} Generic Industrial Maintenance Platform
-        </span>
-        <span className="font-mono text-[10px]">Independent Enterprise Deployment · Strictly Confidential</span>
+      {/* ── Footer ────────────────────────────────────────────────────────── */}
+      <footer className="relative z-10 border-t border-border">
+        <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-3 px-6 sm:px-10 xl:px-12 2xl:px-16 py-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
+          <span className="flex items-center gap-2 font-medium text-foreground/80">
+            <span className="h-2 w-2 rounded-full bg-success" />
+            System Operational
+          </span>
+
+          <span className="flex items-center gap-2.5 select-none">
+            <span className="font-medium text-foreground/80">Developed &amp; Managed by</span>
+            <CmtiLogo variant="auto" height="h-6" />
+          </span>
+
+          <span className="text-center md:text-right">
+            &copy; {year} Central Manufacturing Technology Institute (CMTI). All rights reserved.
+          </span>
+        </div>
       </footer>
     </div>
   );

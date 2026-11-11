@@ -34,7 +34,7 @@ export function ManagerDashboardSection({
 
       {/* Active Operational Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <div className="relative group overflow-hidden rounded-2xl border border-border/80 bg-card p-6 space-y-3 shadow-card hover-lift transition-all">
+        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Maintenance Teams
@@ -58,7 +58,7 @@ export function ManagerDashboardSection({
           </div>
         </div>
 
-        <div className="relative group overflow-hidden rounded-2xl border border-border/80 bg-card p-6 space-y-3 shadow-card hover-lift transition-all">
+        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Operational Personnel
@@ -84,7 +84,7 @@ export function ManagerDashboardSection({
       </div>
 
       {/* Work Queue & Execution Skeleton */}
-      <div className="rounded-2xl border border-border/80 bg-card/90 backdrop-blur-sm p-6 space-y-5 shadow-card">
+      <div className="rounded-lg border border-border bg-card p-6 space-y-5 shadow-card">
         <div className="flex items-center justify-between">
           <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -123,14 +123,14 @@ export function ManagerDashboardSection({
 
         <div className="flex items-center gap-3 pt-2">
           {canCreateTeam && (
-            <Button variant="primary" size="sm" asChild className="rounded-xl shadow-glow-sm">
+            <Button variant="primary" size="sm" asChild className="rounded-md shadow-glow-sm">
               <Link to="/teams">
                 <Wrench className="mr-1.5 h-3.5 w-3.5" />
                 Configure Team
               </Link>
             </Button>
           )}
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/teams">View Teams Directory</Link>
           </Button>
         </div>

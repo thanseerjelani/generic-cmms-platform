@@ -13,7 +13,7 @@ export function NotFoundPage() {
         Page Not Found
       </h1>
       <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        The requested URL was not found in the CMMS platform.
+        The requested URL was not found in the MaintOps platform.
       </p>
       <div className="mt-6">
         <Button variant="primary" size="md" asChild>

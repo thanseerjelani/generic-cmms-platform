@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LogOut, Settings, Wrench } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 
+import { InstitutionalAttribution, MaintOpsLogo } from '@/components/branding';
 import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { GlobalHeader } from '@/components/navigation/GlobalHeader';
 import { MobileNavigation } from '@/components/navigation/MobileNavigation';
@@ -52,34 +53,25 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
-      {/* ── Sidebar (Desktop: Permanent High-Performance Dark Slate Finish) ── */}
+      {/* ── Sidebar (Desktop: Permanent Dark Navigation Rail) ────────────── */}
       <aside
-        className={`hidden lg:flex flex-col h-full bg-[#0c121d] border-r border-[#1e293b] text-slate-100 transition-all duration-300 ease-in-out select-none shrink-0 ${
+        className={`hidden lg:flex flex-col h-full bg-sidebar-bg border-r border-sidebar-border text-slate-100 transition-all duration-300 ease-in-out select-none shrink-0 ${
           sidebarOpen ? 'w-64' : 'w-[68px]'
         }`}
       >
         {/* Brand header */}
         <div
-          className={`flex h-16 items-center border-b border-[#1e293b] shrink-0 ${
-            sidebarOpen ? 'px-4 justify-between' : 'px-[18px] justify-center'
+          className={`flex h-16 items-center border-b border-sidebar-border shrink-0 ${
+            sidebarOpen ? 'px-4 justify-between' : 'px-[14px] justify-center'
           }`}
         >
           <Link to="/" className="flex items-center gap-3 overflow-hidden min-w-0">
-            {/* Logo mark */}
-            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary shadow-glow-sm text-white">
-              <Wrench className="h-4.5 w-4.5" />
-              <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-accent border-2 border-[#0c121d]" />
-            </div>
-
-            {sidebarOpen && (
-              <div className="overflow-hidden min-w-0 animate-fade-in-fast">
-                <div className="font-display text-base font-extrabold tracking-tight text-white truncate leading-tight">
-                  GENERIC CMMS
-                </div>
-                <div className="text-xs font-mono tracking-[0.14em] text-slate-400 uppercase truncate">
-                  Industrial Platform
-                </div>
+            {sidebarOpen ? (
+              <div className="animate-fade-in-fast">
+                <MaintOpsLogo variant="compact" size="md" onDark />
               </div>
+            ) : (
+              <MaintOpsLogo variant="icon" size="md" />
             )}
           </Link>
 
@@ -111,22 +103,15 @@ export function AppShell() {
         {/* Declarative modular navigation links */}
         <SidebarNavigation groups={navigationGroups} sidebarOpen={sidebarOpen} />
 
-        {/* Settings shortcut at bottom */}
-        <div className="border-t border-[#1e293b] px-3 py-2.5">
-          <Link
-            to="/settings"
-            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800/80 hover:text-white transition-colors ${
-              !sidebarOpen ? 'justify-center px-2' : ''
-            }`}
-            title={!sidebarOpen ? 'Settings' : undefined}
-          >
-            <Settings className="h-4.5 w-4.5 shrink-0 text-slate-400" />
-            {sidebarOpen && <span>Settings</span>}
-          </Link>
-        </div>
+        {/* CMTI attribution */}
+        {sidebarOpen && (
+          <div className="px-4 py-2.5">
+            <InstitutionalAttribution variant="sidebar" />
+          </div>
+        )}
 
         {/* User profile footer in sidebar */}
-        <div className="border-t border-[#1e293b] p-3">
+        <div className="border-t border-sidebar-border p-3">
           {sidebarOpen ? (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 overflow-hidden min-w-0">
@@ -135,7 +120,7 @@ export function AppShell() {
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-white font-bold text-xs shadow-sm">
                     {userInitial}
                   </div>
-                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success border-2 border-[#0c121d]" />
+                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success border-2 border-sidebar-bg" />
                 </div>
                 <div className="overflow-hidden min-w-0">
                   <div className="text-sm font-semibold text-white truncate">
@@ -164,7 +149,7 @@ export function AppShell() {
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-white font-bold text-xs shadow-sm">
                   {userInitial}
                 </div>
-                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success border-2 border-[#0c121d]" />
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success border-2 border-sidebar-bg" />
               </div>
               <button
                 type="button"
@@ -202,7 +187,7 @@ export function AppShell() {
         />
 
         {/* Page Content Viewport with Breadcrumbs and FeatureErrorBoundary */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden bg-mesh">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden bg-background">
           <div className="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
             <Breadcrumbs />
             <FeatureErrorBoundary>

@@ -68,7 +68,7 @@ export function AcceptInvitationPage() {
             Your user credentials are confirmed and your account status is active.
           </Alert>
 
-          <Button variant="primary" size="lg" className="w-full rounded-xl shadow-glow-sm" asChild>
+          <Button variant="primary" size="lg" className="w-full rounded-md dark:shadow-glow-md" asChild>
             <Link to="/login">Sign In with Your Credentials</Link>
           </Button>
         </div>
@@ -122,7 +122,7 @@ export function AcceptInvitationPage() {
           size="lg"
           isLoading={isSubmitting}
           leftIcon={<UserCheck className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-3 rounded-md dark:shadow-glow-md font-semibold"
         >
           Activate Account &amp; Proceed
         </Button>

@@ -63,7 +63,7 @@ export function VerifyEmailPage() {
 
         {isSuccess && (
           <div className="space-y-6 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-success/10 text-success border border-success/20">
               <CheckCircle2 className="h-8 w-8" />
             </div>
 

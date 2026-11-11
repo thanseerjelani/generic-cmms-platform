@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, LogIn, Sparkles } from 'lucide-react';
+import { ArrowRight, LogIn, Settings } from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, PasswordField } from '@/components/forms';
@@ -103,34 +103,38 @@ export function LoginPage() {
           size="lg"
           isLoading={isLoading}
           leftIcon={<LogIn className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full !h-12 mt-2 rounded-md font-semibold dark:shadow-glow-md"
         >
           Sign in
         </Button>
       </form>
 
-      <div className="mt-8 border-t border-border/70 pt-5 text-center text-xs text-muted-foreground space-y-3">
-        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/20 border border-border/50 text-left">
-          <div>
-            <div className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3 text-primary" /> Initial Deployment?
+      <div className="mt-6 border-t border-border pt-6 space-y-4">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Settings className="h-5 w-5 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-foreground">Initial Deployment?</div>
+              <div className="text-xs text-muted-foreground">Setup primary admin &amp; facility</div>
             </div>
-            <div className="text-[11px] text-muted-foreground">Setup primary admin &amp; facility</div>
           </div>
           <Link
             to="/register"
-            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary transition-colors hover:bg-primary/15"
           >
-            Setup <ArrowRight className="h-3 w-3" />
+            Setup <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
-        <div className="text-[11px]">
+        <p className="text-center text-xs text-muted-foreground">
           Interrupted setup session?{' '}
-          <Link to="/setup/resume" className="text-muted-foreground hover:text-foreground font-medium underline underline-offset-4">
+          <Link
+            to="/setup/resume"
+            className="font-semibold text-primary underline underline-offset-4 hover:text-primary/80 dark:text-accent"
+          >
             Resume Organization Setup
           </Link>
-        </div>
+        </p>
       </div>
     </AuthLayout>
   );
