@@ -354,17 +354,17 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     // Open menu
     fireEvent.click(screen.getByLabelText(/user account menu/i));
 
-    // "My Profile" must be present and link to /profile
-    const myProfileLink = screen.getByRole('link', { name: /my profile/i });
+    expect(screen.getByText('My Account')).toBeInTheDocument();
+    expect(screen.getByText('tech@plant.com')).toBeInTheDocument();
+    expect(screen.getByText('Technician')).toBeInTheDocument();
+
+    const myProfileLink = screen.getByRole('menuitem', { name: /my profile/i });
     expect(myProfileLink).toBeInTheDocument();
     expect(myProfileLink).toHaveAttribute('href', '/profile');
-
-    // User lacks organization.profile.read -> Organization Settings link must NOT be visible
-    expect(screen.queryByRole('link', { name: /organization settings/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument();
   });
 
-  it('UserProfileMenu includes Organization Settings only for authorized users', () => {
-    // Elevate user with organization.profile.read
+  it('UserProfileMenu My Profile remains available for authorized admins', () => {
     useAuthStore.getState().setSession(
       {
         id: 'usr-admin-1',
@@ -388,9 +388,11 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
 
     fireEvent.click(screen.getByLabelText(/user account menu/i));
 
-    // Both My Profile and Organization Settings are visible
-    expect(screen.getByRole('link', { name: /my profile/i })).toHaveAttribute('href', '/profile');
-    expect(screen.getByRole('link', { name: /organization settings/i })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('menuitem', { name: /my profile/i })).toHaveAttribute(
+      'href',
+      '/profile',
+    );
+    expect(screen.getByText('Admin')).toBeInTheDocument();
   });
 
   it('redirects unauthenticated users attempting to access /profile to /login', () => {

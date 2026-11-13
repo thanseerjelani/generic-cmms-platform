@@ -7,6 +7,35 @@
  */
 import '@testing-library/jest-dom';
 
+const memoryStore = new Map<string, string>();
+
+const localStorageMock: Storage = {
+  get length() {
+    return memoryStore.size;
+  },
+  clear: () => memoryStore.clear(),
+  getItem: (key: string) => memoryStore.get(key) ?? null,
+  key: (index: number) => Array.from(memoryStore.keys())[index] ?? null,
+  removeItem: (key: string) => {
+    memoryStore.delete(key);
+  },
+  setItem: (key: string, value: string) => {
+    memoryStore.set(key, String(value));
+  },
+};
+
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  writable: true,
+  value: localStorageMock,
+});
+
+Object.defineProperty(window, 'localStorage', {
+  configurable: true,
+  writable: true,
+  value: localStorageMock,
+});
+
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
@@ -20,3 +49,22 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => true,
   }),
 });
+
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+Object.defineProperty(globalThis, 'ResizeObserver', {
+  configurable: true,
+  writable: true,
+  value: ResizeObserverMock,
+});
+
+Object.defineProperty(window, 'ResizeObserver', {
+  configurable: true,
+  writable: true,
+  value: ResizeObserverMock,
+});
+

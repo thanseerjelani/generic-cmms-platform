@@ -72,7 +72,7 @@ export function SetupResumePage() {
           id="email"
           label="Administrator Email"
           required
-          placeholder="admin@plant.acme.com"
+          placeholder="Enter Email"
           error={errors.email?.message}
           {...register('email')}
         />
@@ -81,7 +81,7 @@ export function SetupResumePage() {
           id="password"
           label="Administrator Password"
           required
-          placeholder="••••••••"
+          placeholder="Enter Password"
           error={errors.password?.message}
           {...register('password')}
         />
@@ -93,7 +93,7 @@ export function SetupResumePage() {
           isLoading={isSubmitting}
           leftIcon={<RotateCcw className="h-4 w-4" />}
           rightIcon={<ArrowRight className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-3 rounded-md dark:shadow-glow-md font-semibold"
         >
           Resume &amp; Continue Setup
         </Button>

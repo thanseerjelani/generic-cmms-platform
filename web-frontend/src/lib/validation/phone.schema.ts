@@ -27,7 +27,7 @@ export const SUPPORTED_COUNTRIES: CountryInfo[] = [
     digitLength: 10,
     // Must start with 6, 7, 8, or 9
     validPattern: /^[6-9]\d{9}$/,
-    placeholder: '9876543210',
+    placeholder: 'Enter Mobile Number',
     formatHint: 'Must be 10 digits starting with 6, 7, 8 or 9',
   },
   {
@@ -36,7 +36,7 @@ export const SUPPORTED_COUNTRIES: CountryInfo[] = [
     digitLength: 10,
     // Area code first digit must be 2-9; subscriber first digit must be 2-9
     validPattern: /^[2-9]\d{2}[2-9]\d{6}$/,
-    placeholder: '2025550143',
+    placeholder: 'Enter Mobile Number',
     formatHint: 'Must be 10 digits (area code cannot start with 0 or 1)',
   },
   {
@@ -45,7 +45,7 @@ export const SUPPORTED_COUNTRIES: CountryInfo[] = [
     digitLength: 10,
     // UK mobile numbers start with 7 (07xxx without the leading 0)
     validPattern: /^7\d{9}$/,
-    placeholder: '7911123456',
+    placeholder: 'Enter Mobile Number',
     formatHint: 'Must be 10 digits starting with 7 (mobile)',
   },
 ];

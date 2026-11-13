@@ -1,37 +1,51 @@
+import { Tooltip } from 'antd';
 import { Monitor, Moon, Sun } from 'lucide-react';
 
-import { useUIStore } from '@/store/ui.store';
+import { useUIStore, type Theme } from '@/store/ui.store';
 
 interface ThemeToggleProps {
   className?: string;
 }
 
+const OPTIONS: Array<{ value: Theme; label: string; icon: typeof Sun }> = [
+  { value: 'light', label: 'Light theme', icon: Sun },
+  { value: 'system', label: 'System theme', icon: Monitor },
+  { value: 'dark', label: 'Dark theme', icon: Moon },
+];
+
+/**
+ * Segmented light / system / dark theme control.
+ */
 export function ThemeToggle({ className = '' }: ThemeToggleProps) {
   const { theme, setTheme } = useUIStore();
 
-  const cycleTheme = () => {
-    if (theme === 'light') setTheme('dark');
-    else if (theme === 'dark') setTheme('system');
-    else setTheme('light');
-  };
-
-  const getLabel = () => {
-    if (theme === 'light') return 'Light theme active. Click for Dark theme.';
-    if (theme === 'dark') return 'Dark theme active. Click for System theme.';
-    return 'System theme active. Click for Light theme.';
-  };
-
   return (
-    <button
-      type="button"
-      onClick={cycleTheme}
-      aria-label={getLabel()}
-      title={getLabel()}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
-    >
-      {theme === 'light' && <Sun className="h-4 w-4 text-warning" />}
-      {theme === 'dark' && <Moon className="h-4 w-4 text-primary" />}
-      {theme === 'system' && <Monitor className="h-4 w-4 text-muted-foreground" />}
-    </button>
+    <Tooltip title="Themes" placement="bottom">
+      <div
+        role="group"
+        aria-label="Color theme"
+        className={`inline-flex items-center rounded-full border border-border/70 bg-muted/70 p-1 shadow-sm ${className}`}
+      >
+        {OPTIONS.map(({ value, label, icon: Icon }) => {
+          const isActive = theme === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTheme(value)}
+              aria-label={label}
+              aria-pressed={isActive}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
+                isActive
+                  ? 'bg-white text-foreground shadow-sm dark:bg-card'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          );
+        })}
+      </div>
+    </Tooltip>
   );
 }

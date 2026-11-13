@@ -150,7 +150,7 @@ const PhoneFieldBase = forwardRef<HTMLInputElement, PhoneFieldBaseProps>(
         className={className}
       >
         <div
-          className={`flex rounded-md border bg-card shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:border-transparent ${
+          className={`flex rounded border bg-muted/60 shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:border-primary ${
             displayError ? 'border-destructive focus-within:ring-destructive' : 'border-border'
           } ${disabled ? 'opacity-50 cursor-not-allowed bg-muted/40' : ''}`}
         >

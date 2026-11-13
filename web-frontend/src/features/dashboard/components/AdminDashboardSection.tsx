@@ -37,7 +37,7 @@ export function AdminDashboardSection({
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {/* Metric 1 */}
-        <div className="relative group overflow-hidden rounded-2xl border border-border/80 bg-card p-6 space-y-3 shadow-card hover-lift transition-all">
+        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Total User Accounts
@@ -62,7 +62,7 @@ export function AdminDashboardSection({
         </div>
 
         {/* Metric 2 */}
-        <div className="relative group overflow-hidden rounded-2xl border border-border/80 bg-card p-6 space-y-3 shadow-card hover-lift transition-all">
+        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Plant Departments
@@ -87,7 +87,7 @@ export function AdminDashboardSection({
         </div>
 
         {/* Metric 3 */}
-        <div className="relative group overflow-hidden rounded-2xl border border-border/80 bg-card p-6 space-y-3 shadow-card hover-lift transition-all">
+        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Configured Shifts
@@ -113,7 +113,7 @@ export function AdminDashboardSection({
       </div>
 
       {/* Admin Action Shortcuts */}
-      <div className="rounded-2xl border border-border/80 bg-card/90 backdrop-blur-sm p-6 space-y-4 shadow-card">
+      <div className="rounded-lg border border-border bg-card p-6 space-y-4 shadow-card">
         <div className="flex items-center justify-between">
           <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" />
@@ -123,32 +123,32 @@ export function AdminDashboardSection({
         </div>
         <div className="flex flex-wrap gap-2.5">
           {canInvite && (
-            <Button variant="primary" size="sm" asChild className="rounded-xl shadow-glow-sm">
+            <Button variant="primary" size="sm" asChild className="rounded-md shadow-glow-sm">
               <Link to="/invitations">
                 <UserCheck className="mr-1.5 h-3.5 w-3.5" />
                 Invite Employee
               </Link>
             </Button>
           )}
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/users">
               <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
               User Directory
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/departments">
               <Boxes className="mr-1.5 h-3.5 w-3.5 text-accent" />
               Manage Departments
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/shifts">
               <Clock className="mr-1.5 h-3.5 w-3.5 text-warning" />
               Manage Shifts
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-xl hover-lift">
+          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/settings">
               <KeyRound className="mr-1.5 h-3.5 w-3.5" />
               Platform Settings

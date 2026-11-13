@@ -1,160 +1,142 @@
-import React from 'react';
-import { Activity, CheckCircle2, Cpu, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { CmtiLogo, MaintOpsLogo } from '@/components/branding';
+import { FloatingLabelsProvider } from '@/components/forms';
+import RotatingText from '@/components/ui/RotatingText';
+import TextType from '@/components/ui/TextType';
+
+const HEADLINE_ROTATIONS = ['Managed.', 'Made Easy.', 'Optimised.', 'Smarter.'];
 
 interface AuthLayoutProps {
   title: string;
   subtitle?: string;
-  children: React.ReactNode;
+  eyebrow?: string;
+  children: ReactNode;
 }
 
-export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
+/**
+ * Split-screen authentication shell.
+ * Left: dark brand panel (project navy + blue accents).
+ * Right: light form panel.
+ */
+export function AuthLayout({
+  title,
+  subtitle,
+  eyebrow = 'Secure Operations Portal',
+  children,
+}: AuthLayoutProps) {
+  const year = new Date().getFullYear();
+
   return (
-    <div className="relative min-h-screen w-full bg-background flex flex-col justify-between overflow-hidden">
-      {/* ── Ambient Radial Glows (Reactbits / Modern Industrial aesthetic) ─────── */}
-      <div className="pointer-events-none absolute top-[-15%] left-[-10%] h-[550px] w-[550px] rounded-full bg-primary/10 blur-[130px] dark:bg-primary/15" />
-      <div className="pointer-events-none absolute bottom-[-15%] right-[-10%] h-[500px] w-[500px] rounded-full bg-accent/10 blur-[140px] dark:bg-accent/15" />
+    <div className="flex min-h-screen w-full bg-background">
+      {/* ── Left brand panel ─────────────────────────────────────────────── */}
+      <aside className="relative hidden w-[65%] flex-col overflow-hidden bg-[#0B1220] text-white lg:flex">
+        {/* Subtle isometric grid */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.18]"
+          style={{
+            backgroundImage: `
+              linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px)
+            `,
+            backgroundSize: '48px 48px',
+            maskImage: 'radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 top-24 h-80 w-80 rounded-full bg-primary/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-10 right-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
+        />
 
-      {/* Technical dot-grid pattern overlay */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.06]"
-        style={{
-          backgroundImage: `radial-gradient(currentColor 1.2px, transparent 1.2px)`,
-          backgroundSize: '24px 24px',
-        }}
-      />
+        <div className="relative z-10 flex h-full flex-col px-10 py-8 xl:px-14 xl:py-10 2xl:px-16">
+          <MaintOpsLogo variant="compact" size="lg" onDark className="gap-3.5" />
 
-      {/* ── Top Navigation Bar ────────────────────────────────────────────── */}
-      <header className="relative z-10 flex h-16 w-full items-center justify-between px-6 sm:px-10 lg:px-14 border-b border-border/40 backdrop-blur-md bg-background/60">
-        <div className="flex items-center gap-3">
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-glow-sm text-primary-foreground font-bold">
-            <Wrench className="h-4 w-4" />
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent border-2 border-background" />
+          <div className="flex flex-1 flex-col justify-center py-10">
+            <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.12] tracking-tight text-white xl:text-5xl 2xl:text-[3.25rem]">
+              Maintenance,
+              <br />
+              <RotatingText
+                texts={HEADLINE_ROTATIONS}
+                effect="slide"
+                direction="up"
+                highlight={false}
+                staggerFrom="first"
+                staggerDuration={0.025}
+                splitLevelClassName="overflow-hidden pb-0.5"
+                rotationInterval={2500}
+                mainClassName="inline-flex text-primary"
+              />
+              <br />
+              Built for the plant floor.
+            </h1>
+
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-300 xl:text-lg">
+              One operational system for preventive, condition-based, predictive and reactive
+              maintenance.
+            </p>
           </div>
-          <div>
-            <div className="font-display text-sm font-extrabold tracking-tight text-foreground flex items-center gap-2">
-              <span>GENERIC CMMS</span>
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/25 px-2 py-0.5 font-mono text-[9px] text-primary font-bold uppercase tracking-wider">
-                <Sparkles className="h-2.5 w-2.5" /> Enterprise
-              </span>
+
+          <div className="relative z-10 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
+            <div className="flex items-center gap-2.5 text-sm text-slate-300">
+              <span className="font-medium">Developed &amp; Managed by</span>
+              <CmtiLogo variant="white" height="h-6" />
             </div>
-            <div className="text-[10px] font-mono tracking-widest text-muted-foreground uppercase">
-              Industrial Maintenance Platform
-            </div>
+            <span className="text-xs text-slate-500">
+              &copy; {year} CMTI
+            </span>
           </div>
         </div>
+      </aside>
 
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 px-2.5 py-1 font-mono text-[11px] text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
-            Single-Tenant Instance
-          </span>
-          <ThemeToggle />
-        </div>
-      </header>
+      {/* ── Right form panel ─────────────────────────────────────────────── */}
+      <section className="relative flex w-full flex-1 flex-col bg-card lg:w-[35%]">
+        <div className="flex flex-1 flex-col justify-center px-6 py-12 sm:px-10 lg:px-10 xl:px-12">
+          <div className="mx-auto w-full max-w-[420px] animate-fade-in">
+            <div className="mb-8 lg:hidden">
+              <MaintOpsLogo variant="compact" size="md" onDark={false} />
+            </div>
 
-      {/* ── Main Workspace Area (Unified 2-Column Desktop Grid) ───────────── */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-10 sm:px-10 lg:px-14">
-        <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
-          {/* Left Narrative & Engineering Overview (5 cols) */}
-          <div className="hidden lg:flex lg:col-span-5 flex-col space-y-6 select-none animate-fade-in">
-            <div className="space-y-3.5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-primary uppercase shadow-sm">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Industrial Precision · Core Systems</span>
-              </div>
-              <h1 className="font-display text-3xl xl:text-4xl font-extrabold tracking-tight text-foreground leading-tight">
-                Maintenance work, <br />
-                <span className="text-gradient-primary">engineered with control.</span>
-              </h1>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Next-generation CMMS platform unifying industrial assets, preventive routines, shifts,
-                and maintenance teams into a single high-performance cockpit.
+            <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+              {eyebrow}
+            </p>
+
+            <TextType
+              as="h2"
+              text={title}
+              typingSpeed={55}
+              initialDelay={120}
+              pauseDuration={2000}
+              deletingSpeed={35}
+              deleteMode="backspace"
+              typeEffect="fade"
+              loop
+              showCursor
+              cursorStyle="bar"
+              cursorGlide
+              cursorColor="hsl(var(--primary))"
+              className="font-display text-[1.75rem] font-bold tracking-tight text-foreground sm:text-[2rem]"
+            />
+            {subtitle && (
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                {subtitle}
               </p>
-            </div>
+            )}
 
-            {/* Technical schematic telemetric status box */}
-            <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-md p-4 space-y-3 font-mono text-xs shadow-card">
-              <div className="flex items-center justify-between text-muted-foreground pb-2.5 border-b border-border/50">
-                <span className="flex items-center gap-2 text-foreground font-semibold tracking-wide">
-                  <Activity className="h-3.5 w-3.5 text-primary" />
-                  SYSTEM INVARIANTS
-                </span>
-                <span className="text-[10px] text-success flex items-center gap-1.5 font-bold tracking-wider uppercase">
-                  <span className="h-2 w-2 rounded-full bg-success animate-ping" />
-                  OPERATIONAL
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1 text-[11px]">
-                <div className="space-y-0.5 rounded-lg bg-muted/30 p-2 border border-border/40">
-                  <div className="text-muted-foreground text-[9px] uppercase tracking-wider flex items-center gap-1">
-                    <Cpu className="h-2.5 w-2.5" /> DEPLOYMENT
-                  </div>
-                  <div className="text-foreground font-semibold font-mono">ON-PREM V1.3</div>
-                </div>
-                <div className="space-y-0.5 rounded-lg bg-muted/30 p-2 border border-border/40">
-                  <div className="text-muted-foreground text-[9px] uppercase tracking-wider flex items-center gap-1">
-                    <ShieldCheck className="h-2.5 w-2.5" /> SECURITY
-                  </div>
-                  <div className="text-foreground font-semibold font-mono">ARGON2ID / RBAC</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Value Propositions */}
-            <ul className="space-y-3 text-xs text-muted-foreground">
-              <li className="flex items-start gap-2.5 group">
-                <div className="flex h-5 w-5 rounded-full items-center justify-center bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5 transition-transform group-hover:scale-110">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                </div>
-                <span className="leading-relaxed">Keep maintenance records, equipment, and assets strictly organized.</span>
-              </li>
-              <li className="flex items-start gap-2.5 group">
-                <div className="flex h-5 w-5 rounded-full items-center justify-center bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5 transition-transform group-hover:scale-110">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                </div>
-                <span className="leading-relaxed">Establish clear accountability across shifts, technicians, and managers.</span>
-              </li>
-              <li className="flex items-start gap-2.5 group">
-                <div className="flex h-5 w-5 rounded-full items-center justify-center bg-primary/10 border border-primary/20 text-primary shrink-0 mt-0.5 transition-transform group-hover:scale-110">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                </div>
-                <span className="leading-relaxed">Reliable high-throughput foundation for continuous plant operations.</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Right Form Container (7 cols on desktop, centered) */}
-          <div className="lg:col-span-7 flex justify-center lg:justify-end animate-fade-in">
-            <div className="relative w-full max-w-lg">
-              {/* Subtle card glow border background */}
-              <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-primary/30 via-accent/20 to-primary/30 opacity-70 blur-sm pointer-events-none" />
-              
-              <div className="relative w-full rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl p-6 sm:p-9 shadow-card-elevated">
-                <div className="mb-6 space-y-1.5 text-left border-b border-border/60 pb-4">
-                  <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                    {title}
-                  </h2>
-                  {subtitle && <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{subtitle}</p>}
-                </div>
-
-                {children}
-              </div>
+            <div className="mt-8 [&_input]:rounded-md [&_select]:rounded-md [&_textarea]:rounded-md">
+              <FloatingLabelsProvider>{children}</FloatingLabelsProvider>
             </div>
           </div>
         </div>
-      </main>
 
-      {/* ── Footer ───────────────────────────────────────────────────────── */}
-      <footer className="relative z-10 flex flex-col sm:flex-row items-center justify-between px-6 sm:px-10 lg:px-14 py-4 text-[11px] text-muted-foreground border-t border-border/40 backdrop-blur-md bg-background/40 gap-2">
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-          &copy; {new Date().getFullYear()} Generic Industrial Maintenance Platform
-        </span>
-        <span className="font-mono text-[10px]">Independent Enterprise Deployment · Strictly Confidential</span>
-      </footer>
+        <div className="border-t border-border px-6 py-4 text-center text-xs text-muted-foreground lg:hidden">
+          Developed &amp; Managed by CMTI · &copy; {year}
+        </div>
+      </section>
     </div>
   );
 }

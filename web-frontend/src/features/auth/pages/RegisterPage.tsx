@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowRight, UserPlus } from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
 import { ConfirmPasswordField, EmailField, NameField, PasswordField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { SETUP_FLOW_STEPS, SetupStepper } from '@/components/ui/SetupStepper';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { setupApi } from '@/lib/api/setup.api';
 import { registerAdminSchema, type RegisterAdminFormData } from '@/lib/validation';
@@ -94,7 +95,7 @@ export function RegisterPage() {
     return (
       <AuthLayout
         title="Installation Completed"
-        subtitle="This on-premises CMMS instance has already been initialized and configured."
+        subtitle="This CMMS instance has already been initialized and configured."
       >
         <div className="space-y-6">
           <Alert type="info" title="Bootstrap Registration Closed">
@@ -105,7 +106,7 @@ export function RegisterPage() {
           <Button
             variant="primary"
             size="lg"
-            className="w-full rounded-xl shadow-glow-sm"
+            className="w-full rounded-md dark:shadow-glow-md"
             rightIcon={<ArrowRight className="h-4 w-4" />}
             onClick={() => navigate('/login')}
           >
@@ -133,7 +134,7 @@ export function RegisterPage() {
             <Button
               variant="primary"
               size="lg"
-              className="w-full rounded-xl shadow-glow-sm"
+              className="w-full rounded-md dark:shadow-glow-md"
               rightIcon={<ArrowRight className="h-4 w-4" />}
               onClick={() => navigate('/setup/resume')}
             >
@@ -142,7 +143,7 @@ export function RegisterPage() {
             <Button
               variant="secondary"
               size="md"
-              className="w-full rounded-xl"
+              className="w-full rounded-md"
               onClick={() => navigate('/login')}
             >
               Return to Login
@@ -156,18 +157,15 @@ export function RegisterPage() {
   // Branch 3: Fresh installation (NOT_STARTED)
   return (
     <AuthLayout
-      title="Create your administrator account"
-      subtitle="Configure the primary system governance account for this on-premises installation."
+      title="Create Administrator account"
+      subtitle="Enter your details to create an administrator account."
     >
-      {/* Setup Step Progress Chip */}
-      <div className="mb-5 flex items-center justify-between rounded-xl bg-muted/25 border border-border/60 px-3.5 py-2 font-mono text-xs">
-        <span className="flex items-center gap-2 text-foreground font-semibold">
-          <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Step 1 of 2
-        </span>
-        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
-          Primary Admin Provisioning
-        </span>
-      </div>
+      <SetupStepper steps={SETUP_FLOW_STEPS} currentStep={1} className="mb-5" />
+      <p className="mb-4 text-xs text-muted-foreground">
+        Complete admin details, then organization setup in the next step. If you finish both,
+        you can sign in normally. If you leave after this step, use Resume setup on the sign-in
+        page — sign-in stays locked until organization setup is done.
+      </p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {serverError && (
@@ -180,7 +178,7 @@ export function RegisterPage() {
           id="full_name"
           label="Full Name"
           required
-          placeholder="e.g. Jane Doe"
+          placeholder="Enter Full Name"
           error={errors.full_name?.message}
           {...register('full_name')}
         />
@@ -189,7 +187,7 @@ export function RegisterPage() {
           id="email"
           label="Administrator Email"
           required
-          placeholder="admin@plant.acme.com"
+          placeholder="Enter Email"
           hint="This address will receive system notifications and audit governance alerts."
           error={errors.email?.message}
           {...register('email')}
@@ -219,14 +217,14 @@ export function RegisterPage() {
           size="lg"
           isLoading={isSubmitting}
           leftIcon={<UserPlus className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-3 rounded-md dark:shadow-glow-md font-semibold"
         >
           Create Administrator &amp; Continue
         </Button>
       </form>
 
       <div className="mt-8 border-t border-border/70 pt-4 text-center text-xs text-muted-foreground">
-        Already have configured credentials?{' '}
+        Already have an account?{' '}
         <Link to="/login" className="font-semibold text-primary hover:underline underline-offset-4">
           Sign In
         </Link>

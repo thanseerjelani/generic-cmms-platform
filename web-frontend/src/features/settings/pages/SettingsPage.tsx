@@ -13,6 +13,7 @@ import {
   TextareaField,
 } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { PagePillTabs } from '@/components/ui/PillNav';
 import { authApi } from '@/lib/api/auth.api';
 import { organizationApi } from '@/lib/api/organization.api';
 import { usersApi } from '@/lib/api/users.api';
@@ -211,9 +212,6 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-border pb-4">
-        <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          System &amp; Account Settings
-        </h1>
         <p className="text-xs text-muted-foreground">
           Configure operating enterprise identity, operational governance, and personal credentials.
         </p>
@@ -226,83 +224,61 @@ export function SettingsPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-border space-x-2 sm:space-x-4 overflow-x-auto">
-        {canReadProfile && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === 'profile'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Building2 className="h-4 w-4" />
-            Organization Profile
-          </button>
-        )}
-
-        {canManageSettings && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('policies')}
-            className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === 'policies'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Sliders className="h-4 w-4" />
-            Operating Policies
-          </button>
-        )}
-
-        {canReadPermissions && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('permissions')}
-            className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === 'permissions'
-                ? 'border-primary text-primary font-bold'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <KeyRound className="h-4 w-4" />
-            Access &amp; Permissions
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('account')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'account'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <User className="h-4 w-4" />
-          Account Profile
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('security')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'security'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Key className="h-4 w-4" />
-          Security &amp; Password
-        </button>
-      </div>
+      <PagePillTabs
+        ariaLabel="Settings sections"
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as SettingsTab)}
+        items={[
+          ...(canReadProfile
+            ? [
+                {
+                  id: 'profile',
+                  label: 'Organization Profile',
+                  icon: <Building2 className="h-4 w-4" />,
+                },
+              ]
+            : []),
+          ...(canManageSettings
+            ? [
+                {
+                  id: 'policies',
+                  label: 'Operating Policies',
+                  icon: <Sliders className="h-4 w-4" />,
+                },
+              ]
+            : []),
+          ...(canReadPermissions
+            ? [
+                {
+                  id: 'permissions',
+                  label: 'Access & Permissions',
+                  icon: <KeyRound className="h-4 w-4" />,
+                },
+              ]
+            : []),
+          {
+            id: 'account',
+            label: 'Account Profile',
+            icon: <User className="h-4 w-4" />,
+          },
+          {
+            id: 'security',
+            label: 'Security & Password',
+            icon: <Key className="h-4 w-4" />,
+          },
+        ]}
+      />
 
       {/* ── 1. Organization Profile Tab ────────────────────────────────────── */}
       {activeTab === 'profile' && canReadProfile && (
-        <div className="max-w-xl rounded-lg border border-border bg-card p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-4 pb-4 border-b border-border text-xs">
+        <div className="w-full rounded-lg border border-border bg-card p-6 space-y-5">
+          <div className="grid grid-cols-1 gap-4 pb-4 border-b border-border text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sm:col-span-2 lg:col-span-1">
+              <span className="text-muted-foreground uppercase text-[10px]">Organization Name</span>
+              <div className="font-semibold text-foreground mt-0.5">
+                {profile?.name || '—'}
+              </div>
+            </div>
             <div>
               <span className="text-muted-foreground uppercase text-[10px]">Organization Code</span>
               <div className="font-mono font-bold text-foreground mt-0.5">
@@ -311,11 +287,18 @@ export function SettingsPage() {
             </div>
             <div>
               <span className="text-muted-foreground uppercase text-[10px]">Industry</span>
-              <div className="font-medium text-foreground mt-0.5">{profile?.industry}</div>
+              <div className="font-medium text-foreground mt-0.5">{profile?.industry || '—'}</div>
+            </div>
+            <div>
+              <span className="text-muted-foreground uppercase text-[10px]">Country</span>
+              <div className="font-medium text-foreground mt-0.5">{profile?.country_code || '—'}</div>
             </div>
           </div>
 
-          <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-4">
+          <form
+            onSubmit={profileForm.handleSubmit(onProfileSubmit)}
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
             <TextField
               id="timezone"
               label="Operating Timezone"
@@ -328,30 +311,35 @@ export function SettingsPage() {
             <TextField
               id="website"
               label="Website URL"
-              placeholder="https://acme-mfg.example.com"
+              placeholder="Enter Website URL"
               disabled={!canManageProfile}
               error={profileForm.formState.errors.website?.message}
               {...profileForm.register('website')}
             />
 
-            <TextareaField
-              id="address"
-              label="Physical Facility Address"
-              rows={3}
-              disabled={!canManageProfile}
-              error={profileForm.formState.errors.address?.message}
-              {...profileForm.register('address')}
-            />
+            <div className="lg:col-span-2">
+              <TextareaField
+                id="address"
+                label="Physical Facility Address"
+                rows={3}
+                placeholder="Enter Address"
+                disabled={!canManageProfile}
+                error={profileForm.formState.errors.address?.message}
+                {...profileForm.register('address')}
+              />
+            </div>
 
             {canManageProfile && (
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                isLoading={profileForm.formState.isSubmitting}
-              >
-                Save Profile
-              </Button>
+              <div className="lg:col-span-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  isLoading={profileForm.formState.isSubmitting}
+                >
+                  Save Profile
+                </Button>
+              </div>
             )}
           </form>
         </div>
@@ -359,7 +347,7 @@ export function SettingsPage() {
 
       {/* ── 2. Maintenance Policies Tab ────────────────────────────────────── */}
       {activeTab === 'policies' && canManageSettings && (
-        <div className="max-w-xl rounded-lg border border-border bg-card p-6 space-y-5">
+        <div className="w-full rounded-lg border border-border bg-card p-6 space-y-5">
           {settings?.updated_at && (
             <p className="text-[11px] text-muted-foreground pb-1">
               Policy last updated: {new Date(settings.updated_at).toLocaleString()}
@@ -410,7 +398,7 @@ export function SettingsPage() {
 
       {/* ── 3. Access & Permissions Tab ────────────────────────────────────── */}
       {activeTab === 'permissions' && canReadPermissions && (
-        <div className="max-w-3xl rounded-lg border border-border bg-card p-6 space-y-6">
+        <div className="w-full rounded-lg border border-border bg-card p-6 space-y-6">
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <div>
               <div className="text-sm font-semibold text-foreground">RBAC Security Catalogue</div>
@@ -472,12 +460,12 @@ export function SettingsPage() {
 
       {/* ── 4. Account Profile Tab ─────────────────────────────────────────── */}
       {activeTab === 'account' && (
-        <div className="max-w-xl rounded-lg border border-border bg-card p-6 space-y-4">
+        <div className="w-full rounded-lg border border-border bg-card p-6 space-y-4">
           <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             User Account Details
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded border border-border p-3 bg-muted/20">
               <span className="text-muted-foreground uppercase text-[10px]">Full Name</span>
               <div className="font-semibold text-foreground mt-0.5">{user?.full_name}</div>
@@ -517,7 +505,7 @@ export function SettingsPage() {
 
       {/* ── 5. Security & Password Tab ─────────────────────────────────────── */}
       {activeTab === 'security' && (
-        <div className="max-w-xl rounded-lg border border-border bg-card p-6 space-y-5">
+        <div className="w-full rounded-lg border border-border bg-card p-6 space-y-5">
           <div className="space-y-1">
             <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Change Account Password
@@ -528,7 +516,10 @@ export function SettingsPage() {
             </p>
           </div>
 
-          <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+          <form
+            onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
             <PasswordField
               id="current_password"
               label="Current Password"
@@ -554,14 +545,16 @@ export function SettingsPage() {
               {...passwordForm.register('confirm_new_password')}
             />
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              isLoading={passwordForm.formState.isSubmitting}
-            >
-              Update Password
-            </Button>
+            <div className="flex items-end">
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                isLoading={passwordForm.formState.isSubmitting}
+              >
+                Update Password
+              </Button>
+            </div>
           </form>
         </div>
       )}

@@ -62,7 +62,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* ── Welcome Banner / Mission Control Header ───────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card/90 to-primary/5 p-6 sm:p-8 shadow-card">
+      <div className="relative overflow-hidden rounded-lg border border-border bg-gradient-to-br from-card via-card/90 to-primary/5 p-6 sm:p-8 shadow-card">
         {/* Subtle background glow */}
         <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
@@ -72,7 +72,7 @@ export function DashboardPage() {
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-0.5 font-mono text-[10px] font-bold text-primary uppercase tracking-wider">
                 <Sparkles className="h-3 w-3" />
-                Plant Operational Cockpit
+                MaintOps Dashboard
               </span>
               <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-success">
                 <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
@@ -80,7 +80,7 @@ export function DashboardPage() {
               </span>
             </div>
 
-            <h1 className="font-display text-2xl font-black tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
               Welcome back, <span className="text-gradient-primary">{user?.full_name}</span>
             </h1>
 
@@ -90,19 +90,19 @@ export function DashboardPage() {
                 {roles.length > 0 ? roles.map(formatRoleName).join(', ') : 'Technician'}
               </span>{' '}
               <span className="font-mono text-xs text-muted-foreground/80">({user?.user_code})</span>.
-              All preventive and on-demand maintenance telemetry synchronized.
+              Your operations dashboard is ready.
             </p>
           </div>
 
           {/* Quick telemetry badge cluster */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
-            <div className="rounded-xl border border-border/70 bg-card/80 backdrop-blur-sm p-3 font-mono text-center min-w-[100px] shadow-sm">
+            <div className="rounded-lg border border-border bg-card/80 backdrop-blur-sm p-3 font-mono text-center min-w-[100px] shadow-sm">
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider">STATUS</div>
               <div className="text-sm font-bold text-success flex items-center justify-center gap-1 mt-0.5">
                 <Activity className="h-3.5 w-3.5" /> READY
               </div>
             </div>
-            <div className="rounded-xl border border-border/70 bg-card/80 backdrop-blur-sm p-3 font-mono text-center min-w-[100px] shadow-sm">
+            <div className="rounded-lg border border-border bg-card/80 backdrop-blur-sm p-3 font-mono text-center min-w-[100px] shadow-sm">
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider">ENV</div>
               <div className="text-sm font-bold text-foreground mt-0.5">ON-PREM</div>
             </div>
@@ -152,24 +152,24 @@ export function DashboardPage() {
       )}
 
       {/* System Invariant & Security Status Card */}
-      <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-6 sm:p-7 space-y-5 shadow-card hover-lift">
+      <div className="rounded-lg border border-border bg-card p-6 sm:p-7 space-y-5 shadow-card">
         <div className="flex items-center justify-between border-b border-border/60 pb-4">
           <div className="flex items-center gap-2.5 text-sm font-bold text-foreground">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary border border-primary/20">
               <ShieldCheck className="h-4 w-4" />
             </div>
-            <span>Platform &amp; Infrastructure Governance</span>
+            <span>Platform &amp; Infrastructure</span>
           </div>
           <span className="rounded-full bg-success/10 border border-success/30 px-3 py-1 font-mono text-[10px] font-bold text-success uppercase tracking-wider">
-            Active · On-Premises
+            Active
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1.5">
+          <div className="rounded-md border border-border bg-muted/20 p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-muted-foreground font-semibold uppercase text-[10px] tracking-wider">
               <Database className="h-3.5 w-3.5 text-primary" />
-              Database Architecture
+              Database
             </div>
             <div className="text-foreground font-mono font-bold text-xs">PostgreSQL + SQLAlchemy 2.x</div>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
@@ -177,10 +177,10 @@ export function DashboardPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1.5">
+          <div className="rounded-md border border-border bg-muted/20 p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-muted-foreground font-semibold uppercase text-[10px] tracking-wider">
               <Cpu className="h-3.5 w-3.5 text-primary" />
-              Security Framework
+              Security
             </div>
             <div className="text-foreground font-mono font-bold text-xs">Argon2id + Dual-Token RBAC</div>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
@@ -188,14 +188,14 @@ export function DashboardPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1.5">
+          <div className="rounded-md border border-border bg-muted/20 p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-muted-foreground font-semibold uppercase text-[10px] tracking-wider">
               <HardDrive className="h-3.5 w-3.5 text-primary" />
-              Upcoming Engine
+              Next Milestone
             </div>
-            <div className="text-foreground font-mono font-bold text-xs">Milestone 9 (Locations &amp; Hierarchy)</div>
+            <div className="text-foreground font-mono font-bold text-xs">M10 (Assets &amp; Equipment)</div>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Physical asset tree and site-location scopes scheduled next.
+              Asset master registry and equipment hierarchy scheduled next.
             </p>
           </div>
         </div>

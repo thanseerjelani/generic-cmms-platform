@@ -10,28 +10,26 @@ describe('ThemeToggle', () => {
     useUIStore.getState().setTheme('light');
   });
 
-  it('renders theme toggle button with accessible aria-label', () => {
+  it('renders segmented light, system, and dark theme controls', () => {
     render(<ThemeToggle />);
-    const button = screen.getByRole('button', { name: /click for dark theme/i });
-    expect(button).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /color theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /light theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /system theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /dark theme/i })).toBeInTheDocument();
   });
 
-  it('cycles from light to dark to system theme on consecutive clicks', () => {
+  it('selects dark and system themes from the segmented control', () => {
     render(<ThemeToggle />);
 
-    // Click 1: light -> dark
-    const button = screen.getByRole('button', { name: /click for dark theme/i });
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: /dark theme/i }));
     expect(useUIStore.getState().theme).toBe('dark');
     expect(localStorage.getItem('cmms_theme')).toBe('dark');
 
-    // Click 2: dark -> system
-    fireEvent.click(screen.getByRole('button', { name: /click for system theme/i }));
+    fireEvent.click(screen.getByRole('button', { name: /system theme/i }));
     expect(useUIStore.getState().theme).toBe('system');
     expect(localStorage.getItem('cmms_theme')).toBe('system');
 
-    // Click 3: system -> light
-    fireEvent.click(screen.getByRole('button', { name: /click for light theme/i }));
+    fireEvent.click(screen.getByRole('button', { name: /light theme/i }));
     expect(useUIStore.getState().theme).toBe('light');
     expect(localStorage.getItem('cmms_theme')).toBe('light');
   });

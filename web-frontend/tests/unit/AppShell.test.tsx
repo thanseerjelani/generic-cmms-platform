@@ -43,7 +43,7 @@ describe('AppShell (Application Layout & Navigation)', () => {
 
     renderShell();
 
-    expect(screen.getAllByText('GENERIC CMMS')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('MaintOps')[0]).toBeInTheDocument();
     expect(screen.getAllByText('John Supervisor')[0]).toBeInTheDocument();
     expect(screen.getAllByText(/Supervisor/i)[0]).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /overview/i })).toBeInTheDocument();

@@ -68,7 +68,7 @@ export function AcceptInvitationPage() {
             Your user credentials are confirmed and your account status is active.
           </Alert>
 
-          <Button variant="primary" size="lg" className="w-full rounded-xl shadow-glow-sm" asChild>
+          <Button variant="primary" size="lg" className="w-full rounded-md dark:shadow-glow-md" asChild>
             <Link to="/login">Sign In with Your Credentials</Link>
           </Button>
         </div>
@@ -92,7 +92,7 @@ export function AcceptInvitationPage() {
           id="token"
           label="Invitation Token"
           required
-          placeholder="Paste invitation token here"
+          placeholder="Enter Invitation Token"
           hint="Supplied via your organizational invitation dispatch."
           error={errors.token?.message}
           {...register('token')}
@@ -102,6 +102,7 @@ export function AcceptInvitationPage() {
           id="password"
           label="Create Password"
           required
+          placeholder="Enter Password"
           autoComplete="new-password"
           hint="8–128 characters, zero spaces."
           error={errors.password?.message}
@@ -112,6 +113,7 @@ export function AcceptInvitationPage() {
           id="confirm_password"
           label="Confirm Password"
           required
+          placeholder="Confirm Password"
           error={errors.confirm_password?.message}
           {...register('confirm_password')}
         />
@@ -122,7 +124,7 @@ export function AcceptInvitationPage() {
           size="lg"
           isLoading={isSubmitting}
           leftIcon={<UserCheck className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          className="w-full mt-3 rounded-md dark:shadow-glow-md font-semibold"
         >
           Activate Account &amp; Proceed
         </Button>

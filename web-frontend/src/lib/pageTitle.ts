@@ -1,0 +1,56 @@
+import { NAVIGATION_REGISTRY } from '@/config/navigation';
+import { formatRoleName } from '@/lib/utils';
+
+const FALLBACK_TITLES: Record<string, string> = {
+  profile: 'My Profile',
+  notifications: 'Notifications',
+  'access-denied': 'Access Restricted',
+};
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolve the navbar page title from the current pathname,
+ * preferring the matching sidebar navigation item label.
+ */
+export function resolvePageTitle(pathname: string): string {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+
+  if (normalized === '/') {
+    return 'Dashboard';
+  }
+
+  const activeItems = NAVIGATION_REGISTRY.filter(
+    (item) => item.status === 'active' && item.path,
+  ).sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
+
+  for (const item of activeItems) {
+    const path = item.path!;
+    if (item.exact) {
+      if (normalized === path) {
+        return item.title === 'Overview' ? 'Dashboard' : item.title;
+      }
+      continue;
+    }
+
+    if (normalized === path || normalized.startsWith(`${path}/`)) {
+      return item.title;
+    }
+  }
+
+  const segments = normalized.split('/').filter(Boolean);
+  const leaf = segments[segments.length - 1] ?? '';
+
+  if (FALLBACK_TITLES[leaf.toLowerCase()]) {
+    return FALLBACK_TITLES[leaf.toLowerCase()];
+  }
+
+  if (UUID_REGEX.test(leaf)) {
+    const parent = segments[segments.length - 2] ?? '';
+    if (parent === 'roles') return 'Role Details';
+    if (parent === 'users') return 'User Details';
+    return 'Details';
+  }
+
+  return formatRoleName(leaf) || leaf.charAt(0).toUpperCase() + leaf.slice(1);
+}

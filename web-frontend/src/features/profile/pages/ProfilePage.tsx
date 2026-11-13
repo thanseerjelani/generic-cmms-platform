@@ -29,6 +29,7 @@ import { NameField, PhoneField, TextField } from '@/components/forms';
 import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { PagePillTabs } from '@/components/ui/PillNav';
 import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { formatDate } from '@/lib/utils';
@@ -334,9 +335,9 @@ export function ProfilePage() {
 
   if (isLoading) {
     return (
-      <SubPageContainer data-testid="profile-page" className="max-w-6xl">
+      <SubPageContainer data-testid="profile-page" className="w-full">
         <div className="space-y-6 animate-pulse">
-          <div className="h-28 rounded-2xl border border-border bg-card p-6" />
+          <div className="h-28 rounded-lg border border-border bg-card p-6" />
           <div className="h-10 w-80 rounded-lg bg-muted" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="h-64 rounded-xl border border-border bg-card p-6" />
@@ -349,7 +350,7 @@ export function ProfilePage() {
 
   if (error || !profile) {
     return (
-      <SubPageContainer data-testid="profile-page" className="max-w-6xl">
+      <SubPageContainer data-testid="profile-page" className="w-full">
         <div className="max-w-2xl mx-auto py-12 space-y-4">
           <Alert type="error" title="Profile Unavailable">
             {error || 'Profile could not be loaded.'}
@@ -375,7 +376,7 @@ export function ProfilePage() {
   const displayName = profile.preferred_display_name || profile.full_name;
 
   return (
-    <SubPageContainer data-testid="profile-page" className="max-w-6xl">
+    <SubPageContainer data-testid="profile-page" className="w-full">
       {/* ── Feedback Banner ──────────────────────────────────────────────── */}
       {feedback && (
         <Alert
@@ -421,10 +422,10 @@ export function ProfilePage() {
       )}
 
       {/* ── Page Header / Identity Card ─────────────────────────────────── */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent font-display text-2xl font-bold text-white shadow-md">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent font-display text-2xl font-bold text-white shadow-md">
               {initials}
             </div>
 
@@ -531,65 +532,40 @@ export function ProfilePage() {
       </div>
 
       {/* ── Navigation Tabs ────────────────────────────────────────────── */}
-      <div className="flex border-b border-border space-x-2 sm:space-x-4 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab('overview')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'overview'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <UserIcon className="h-4 w-4" />
-          Profile Overview
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('work')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'work'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <Building2 className="h-4 w-4" />
-          Organization &amp; Work
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('permissions')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'permissions'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <ShieldCheck className="h-4 w-4" />
-          Roles &amp; Effective Permissions
-          {effectivePerms && (
-            <span className="ml-1 rounded-full bg-primary/10 text-primary px-2 py-0.2 text-[10px] font-mono font-bold">
-              {effectivePerms.total_permissions}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('security')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'security'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <Lock className="h-4 w-4" />
-          Account Security
-        </button>
-      </div>
+      <PagePillTabs
+        ariaLabel="My Profile sections"
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as TabKey)}
+        items={[
+          {
+            id: 'overview',
+            label: 'Profile Overview',
+            icon: <UserIcon className="h-4 w-4" />,
+          },
+          {
+            id: 'work',
+            label: 'Organization & Work',
+            icon: <Building2 className="h-4 w-4" />,
+          },
+          {
+            id: 'permissions',
+            label: effectivePerms
+              ? `Roles & Effective Permissions (${effectivePerms.total_permissions})`
+              : 'Roles & Effective Permissions',
+            icon: <ShieldCheck className="h-4 w-4" />,
+          },
+          {
+            id: 'security',
+            label: 'Account Security',
+            icon: <Lock className="h-4 w-4" />,
+          },
+        ]}
+      />
 
       {/* ── Tab 1: Profile Overview ────────────────────────────────────── */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm xl:col-span-2">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
                 <UserIcon className="h-4 w-4 text-primary" />
@@ -964,7 +940,7 @@ export function ProfilePage() {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Filter permissions by code, description, or granting role..."
+                placeholder="Search permissions..."
                 value={permSearch}
                 onChange={(e) => setPermSearch(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -1108,7 +1084,7 @@ export function ProfilePage() {
           <TextField
             id="profile-preferred-name-input"
             label="Preferred Display Name"
-            placeholder="e.g. Marcus, Nick"
+            placeholder="Enter Display Name"
             {...registerPreferred('preferred_display_name')}
             error={preferredErrors.preferred_display_name?.message}
             description="Leave blank to use your official legal full name."
@@ -1171,7 +1147,7 @@ export function ProfilePage() {
             <PhoneField
               id="official-phone-input"
               name="mobile_number"
-              label="Mobile Number (E.164)"
+              label="Mobile Number"
               control={controlOfficial}
               error={officialErrors.mobile_number?.message}
             />
@@ -1181,7 +1157,7 @@ export function ProfilePage() {
               label="Employee ID"
               {...registerOfficial('employee_id')}
               error={officialErrors.employee_id?.message}
-              placeholder="e.g. EMP-001"
+              placeholder="Enter Employee ID"
             />
 
             <div>
@@ -1250,7 +1226,7 @@ export function ProfilePage() {
               id="change-email-input"
               label="Proposed New Email Address"
               type="email"
-              placeholder="name@company.com"
+              placeholder="Enter Email Address"
               {...registerEmail('new_email')}
               error={emailErrors.new_email?.message}
               required

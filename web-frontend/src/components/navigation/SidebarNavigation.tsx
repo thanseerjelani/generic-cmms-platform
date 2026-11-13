@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
+import { Tooltip } from 'antd';
 import { NavLink } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
 
@@ -8,6 +9,20 @@ interface SidebarNavigationProps {
   groups: NavigationGroup[];
   sidebarOpen: boolean;
   onItemClick?: () => void;
+}
+
+function withCollapsedTooltip(
+  sidebarOpen: boolean,
+  content: string,
+  child: ReactElement,
+): ReactElement {
+  if (sidebarOpen) return child;
+
+  return (
+    <Tooltip title={content} placement="right" mouseEnterDelay={0.15}>
+      <span className="block w-full">{child}</span>
+    </Tooltip>
+  );
 }
 
 export function SidebarNavigation({
@@ -54,13 +69,13 @@ export function SidebarNavigation({
                 <div className="mt-1 px-2 space-y-0.5">
                   {items.map((item) => {
                     const Icon = item.icon;
-                    return (
+                    const label = `${item.title}${item.badge ? ` (${item.badge})` : ''}`;
+                    const plannedItem = (
                       <div
-                        key={item.id}
                         className={`flex items-center gap-3 rounded-lg px-2.5 py-1.5 cursor-not-allowed opacity-50 ${
                           !sidebarOpen ? 'justify-center' : ''
                         }`}
-                        title={!sidebarOpen ? `${item.title} (${item.badge || 'Planned'})` : undefined}
+                        aria-label={label}
                       >
                         <Icon className="h-4 w-4 shrink-0 text-slate-400" />
                         {sidebarOpen && (
@@ -73,6 +88,12 @@ export function SidebarNavigation({
                             {item.badge || 'SOON'}
                           </span>
                         )}
+                      </div>
+                    );
+
+                    return (
+                      <div key={item.id}>
+                        {withCollapsedTooltip(sidebarOpen, label, plannedItem)}
                       </div>
                     );
                   })}
@@ -89,19 +110,17 @@ export function SidebarNavigation({
                 {group}
               </div>
             )}
-            {!sidebarOpen && group !== 'DASHBOARD' && (
-              <div className="h-3" />
-            )}
+            {!sidebarOpen && group !== 'DASHBOARD' && <div className="h-3" />}
 
             {items.map((item) => {
               const Icon = item.icon;
 
-              return (
+              const link = (
                 <NavLink
-                  key={item.id}
                   to={item.path || '/'}
                   end={item.exact ?? (item.path === '/' || item.path === '/settings')}
                   onClick={onItemClick}
+                  aria-label={item.title}
                   className={({ isActive }) =>
                     `group flex items-center gap-3 rounded-xl transition-all duration-150 ${
                       !sidebarOpen ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5'
@@ -111,7 +130,6 @@ export function SidebarNavigation({
                         : 'text-slate-200 hover:bg-slate-800/80 hover:text-white font-medium'
                     }`
                   }
-                  title={!sidebarOpen ? item.title : undefined}
                 >
                   {({ isActive }) => (
                     <>
@@ -130,6 +148,10 @@ export function SidebarNavigation({
                     </>
                   )}
                 </NavLink>
+              );
+
+              return (
+                <div key={item.id}>{withCollapsedTooltip(sidebarOpen, item.title, link)}</div>
               );
             })}
           </div>

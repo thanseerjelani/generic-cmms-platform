@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, LogIn, Sparkles } from 'lucide-react';
+import { ArrowRight, History } from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, PasswordField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { authApi } from '@/lib/api/auth.api';
+import { setupApi } from '@/lib/api/setup.api';
 import { loginSchema, type LoginFormData } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
+import type { SetupState } from '@/types/api';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -19,8 +21,24 @@ export function LoginPage() {
 
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [setupState, setSetupState] = useState<SetupState | null>(null);
 
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
+
+  useEffect(() => {
+    let cancelled = false;
+    setupApi
+      .getStatus()
+      .then((res) => {
+        if (!cancelled) setSetupState(res.state);
+      })
+      .catch(() => {
+        if (!cancelled) setSetupState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const {
     register,
@@ -46,12 +64,8 @@ export function LoginPage() {
         password: data.password,
       });
 
-      // Set in-memory access token so subsequent request sends Bearer token
       useAuthStore.getState().setAccessToken(response.access_token);
-
-      // Fetch active user details with effective permissions
       const me = await authApi.getCurrentUser();
-
       setSession(me, response.access_token);
       navigate(from, { replace: true });
     } catch (err: unknown) {
@@ -65,10 +79,16 @@ export function LoginPage() {
     }
   };
 
+  // Resume only when admin was created but org setup was left incomplete.
+  // If admin + org were finished in one go (COMPLETED), resume never appears.
+  const showCreateAccount = setupState === 'NOT_STARTED' || setupState === null;
+  const showResume = setupState === 'ADMIN_CREATED';
+
   return (
     <AuthLayout
-      title="Sign in to your account"
-      subtitle="Enter your authorized credentials to access your industrial workspace."
+      eyebrow="Secure Operations Portal"
+      title="Sign in to workspace"
+      subtitle="Use your assigned plant credentials to continue."
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate autoComplete="off">
         {serverError && (
@@ -79,9 +99,9 @@ export function LoginPage() {
 
         <EmailField
           id="email"
-          label="Email Address"
+          label="Work Email"
           required
-          placeholder="admin@plant.acme.com"
+          placeholder="admin@maintops.io"
           autoComplete="off"
           error={errors.email?.message}
           {...register('email')}
@@ -91,7 +111,7 @@ export function LoginPage() {
           id="password"
           label="Password"
           required
-          placeholder="••••••••"
+          placeholder="Enter password"
           autoComplete="off"
           error={errors.password?.message}
           {...register('password')}
@@ -102,36 +122,51 @@ export function LoginPage() {
           variant="primary"
           size="lg"
           isLoading={isLoading}
-          leftIcon={<LogIn className="h-4 w-4" />}
-          className="w-full mt-3 rounded-xl shadow-glow-sm hover:shadow-glow-md transition-all font-semibold"
+          rightIcon={<ArrowRight className="h-4 w-4" />}
+          className="mt-2 w-full !h-12 rounded-md font-semibold tracking-wide uppercase"
         >
-          Sign in
+          Sign In
         </Button>
       </form>
 
-      <div className="mt-8 border-t border-border/70 pt-5 text-center text-xs text-muted-foreground space-y-3">
-        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/20 border border-border/50 text-left">
-          <div>
-            <div className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3 text-primary" /> Initial Deployment?
-            </div>
-            <div className="text-[11px] text-muted-foreground">Setup primary admin &amp; facility</div>
-          </div>
-          <Link
-            to="/register"
-            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors"
-          >
-            Setup <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+      {(showCreateAccount || showResume) && (
+        <div className="mt-6 space-y-4">
+          {showCreateAccount && (
+            <p className="text-center text-sm text-muted-foreground">
+              New to MaintOps?{' '}
+              <Link
+                to="/register"
+                className="font-semibold text-primary hover:underline underline-offset-4"
+              >
+                Create Admin Account
+              </Link>
+            </p>
+          )}
 
-        <div className="text-[11px]">
-          Interrupted setup session?{' '}
-          <Link to="/setup/resume" className="text-muted-foreground hover:text-foreground font-medium underline underline-offset-4">
-            Resume Organization Setup
-          </Link>
+          {showResume && (
+            <div className="flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <History className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-foreground">
+                  Already started registration?
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Admin is registered but organization setup is incomplete. Sign-in stays locked
+                  until you finish setup.
+                </div>
+              </div>
+              <Link
+                to="/setup/resume"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-card px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+              >
+                Resume setup <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </AuthLayout>
   );
 }
