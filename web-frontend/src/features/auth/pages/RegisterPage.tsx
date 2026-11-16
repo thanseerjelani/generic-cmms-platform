@@ -159,7 +159,7 @@ export function RegisterPage() {
   // Branch 3: Fresh installation (NOT_STARTED)
   return (
     <AuthLayout
-      title="Create Administrator account"
+      title="Create Administrator"
       subtitle="Enter your details to create an administrator account."
       shapeGrid
     >

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, Key, KeyRound, Sliders, User } from 'lucide-react';
+import { Building2, Edit3, Key, KeyRound, Sliders, User } from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
 import {
   ConfirmPasswordField,
   PasswordField,
+  PasswordStrengthMeter,
   SelectField,
   TextField,
   TextareaField,
@@ -61,6 +62,7 @@ export function SettingsPage() {
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isEditingOrgProfile, setIsEditingOrgProfile] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   );
@@ -141,6 +143,27 @@ export function SettingsPage() {
     loadData();
   }, [canReadProfile, canManageSettings, canReadPermissions, policyForm, profileForm]);
 
+  const beginOrgProfileEdit = () => {
+    if (!profile) return;
+    profileForm.reset({
+      website: profile.website || '',
+      address: profile.address || '',
+      timezone: profile.timezone,
+    });
+    setIsEditingOrgProfile(true);
+  };
+
+  const cancelOrgProfileEdit = () => {
+    if (profile) {
+      profileForm.reset({
+        website: profile.website || '',
+        address: profile.address || '',
+        timezone: profile.timezone,
+      });
+    }
+    setIsEditingOrgProfile(false);
+  };
+
   const onProfileSubmit = async (data: OrgProfileFormData) => {
     setFeedback(null);
     try {
@@ -150,6 +173,7 @@ export function SettingsPage() {
         timezone: data.timezone,
       });
       setProfile(updated);
+      setIsEditingOrgProfile(false);
       setFeedback({ type: 'success', message: 'Organization profile updated successfully.' });
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
@@ -159,6 +183,8 @@ export function SettingsPage() {
       });
     }
   };
+
+  const watchedNewPassword = passwordForm.watch('new_password');
 
   const onPolicySubmit = async (data: OrgPolicyFormData) => {
     setFeedback(null);
@@ -272,76 +298,137 @@ export function SettingsPage() {
       {/* ── 1. Organization Profile Tab ────────────────────────────────────── */}
       {activeTab === 'profile' && canReadProfile && (
         <div className="w-full rounded-lg border border-border bg-card p-6 space-y-5">
-          <div className="grid grid-cols-1 gap-4 pb-4 border-b border-border text-xs sm:grid-cols-2 lg:grid-cols-4">
-            <div className="sm:col-span-2 lg:col-span-1">
-              <span className="text-muted-foreground uppercase text-[10px]">Organization Name</span>
-              <div className="font-semibold text-foreground mt-0.5">
-                {profile?.name || '—'}
-              </div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Organization Profile
             </div>
-            <div>
-              <span className="text-muted-foreground uppercase text-[10px]">Organization Code</span>
+            {canManageProfile &&
+              (isEditingOrgProfile ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={cancelOrgProfileEdit}
+                    disabled={profileForm.formState.isSubmitting}
+                    className="text-xs"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    form="org-profile-edit-form"
+                    variant="primary"
+                    size="sm"
+                    isLoading={profileForm.formState.isSubmitting}
+                    className="text-xs"
+                  >
+                    Save
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={beginOrgProfileEdit}
+                  className="flex items-center gap-1.5 text-xs"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Edit
+                </Button>
+              ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg border border-border p-3 bg-muted/20">
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                Organization Name
+              </span>
+              <div className="font-semibold text-foreground mt-0.5">{profile?.name || '—'}</div>
+            </div>
+            <div className="rounded-lg border border-border p-3 bg-muted/20">
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                Organization Code
+              </span>
               <div className="font-mono font-bold text-foreground mt-0.5">
-                {profile?.organization_code || 'ORG-000001'}
+                {profile?.organization_code || '—'}
               </div>
             </div>
-            <div>
-              <span className="text-muted-foreground uppercase text-[10px]">Industry</span>
+            <div className="rounded-lg border border-border p-3 bg-muted/20">
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                Industry
+              </span>
               <div className="font-medium text-foreground mt-0.5">{profile?.industry || '—'}</div>
             </div>
-            <div>
-              <span className="text-muted-foreground uppercase text-[10px]">Country</span>
+            <div className="rounded-lg border border-border p-3 bg-muted/20">
+              <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                Country
+              </span>
               <div className="font-medium text-foreground mt-0.5">{profile?.country_code || '—'}</div>
             </div>
           </div>
 
-          <form
-            onSubmit={profileForm.handleSubmit(onProfileSubmit)}
-            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
-          >
-            <TextField
-              id="timezone"
-              label="Operating Timezone"
-              required
-              disabled={!canManageProfile}
-              error={profileForm.formState.errors.timezone?.message}
-              {...profileForm.register('timezone')}
-            />
-
-            <TextField
-              id="website"
-              label="Website URL"
-              placeholder="Enter Website URL"
-              disabled={!canManageProfile}
-              error={profileForm.formState.errors.website?.message}
-              {...profileForm.register('website')}
-            />
-
-            <div className="lg:col-span-2">
-              <TextareaField
-                id="address"
-                label="Physical Facility Address"
-                rows={3}
-                placeholder="Enter Address"
-                disabled={!canManageProfile}
-                error={profileForm.formState.errors.address?.message}
-                {...profileForm.register('address')}
+          {isEditingOrgProfile && canManageProfile ? (
+            <form
+              id="org-profile-edit-form"
+              onSubmit={profileForm.handleSubmit(onProfileSubmit)}
+              className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+              noValidate
+            >
+              <TextField
+                id="timezone"
+                label="Operating Timezone"
+                required
+                error={profileForm.formState.errors.timezone?.message}
+                {...profileForm.register('timezone')}
               />
-            </div>
 
-            {canManageProfile && (
+              <TextField
+                id="website"
+                label="Website URL"
+                placeholder="Enter Website URL"
+                error={profileForm.formState.errors.website?.message}
+                {...profileForm.register('website')}
+              />
+
               <div className="lg:col-span-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  isLoading={profileForm.formState.isSubmitting}
-                >
-                  Save Profile
-                </Button>
+                <TextareaField
+                  id="address"
+                  label="Physical Facility Address"
+                  rows={3}
+                  placeholder="Enter Address"
+                  error={profileForm.formState.errors.address?.message}
+                  {...profileForm.register('address')}
+                />
               </div>
-            )}
-          </form>
+            </form>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+              <div className="rounded-lg border border-border p-3 bg-muted/20">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                  Operating Timezone
+                </span>
+                <div className="font-semibold text-foreground mt-0.5">{profile?.timezone || '—'}</div>
+              </div>
+              <div className="rounded-lg border border-border p-3 bg-muted/20">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                  Website URL
+                </span>
+                <div className="font-mono text-foreground mt-0.5 break-all">
+                  {profile?.website || 'Not set'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border p-3 bg-muted/20 sm:col-span-2">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                  Physical Facility Address
+                </span>
+                <div className="font-medium text-foreground mt-0.5 whitespace-pre-wrap">
+                  {profile?.address || 'Not set'}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -518,7 +605,8 @@ export function SettingsPage() {
 
           <form
             onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
-            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+            className="grid w-full grid-cols-1 gap-4 md:grid-cols-2"
+            noValidate
           >
             <PasswordField
               id="current_password"
@@ -528,14 +616,16 @@ export function SettingsPage() {
               {...passwordForm.register('current_password')}
             />
 
-            <PasswordField
-              id="new_password"
-              label="New Password"
-              required
-              hint="Minimum 8 characters. Whitespace characters are prohibited."
-              error={passwordForm.formState.errors.new_password?.message}
-              {...passwordForm.register('new_password')}
-            />
+            <div className="space-y-3 md:row-span-2">
+              <PasswordField
+                id="new_password"
+                label="New Password"
+                required
+                error={passwordForm.formState.errors.new_password?.message}
+                {...passwordForm.register('new_password')}
+              />
+              <PasswordStrengthMeter password={watchedNewPassword || ''} />
+            </div>
 
             <ConfirmPasswordField
               id="confirm_new_password"
@@ -545,7 +635,7 @@ export function SettingsPage() {
               {...passwordForm.register('confirm_new_password')}
             />
 
-            <div className="flex items-end">
+            <div className="md:col-span-2">
               <Button
                 type="submit"
                 variant="primary"

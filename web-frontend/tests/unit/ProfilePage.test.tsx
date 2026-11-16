@@ -188,8 +188,8 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
-      expect(screen.getAllByText('USR-000101')[0]).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+      expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
       expect(screen.getAllByText('marcus.vance@plant.acme.com')[0]).toBeInTheDocument();
       expect(screen.getAllByText('+14155552671')[0]).toBeInTheDocument();
       expect(screen.getAllByText('ACTIVE')[0]).toBeInTheDocument();
@@ -208,17 +208,20 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+      expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
+
+    // Department + Employee ID live on Profile Overview
+    expect(screen.getByText('Plant Maintenance')).toBeInTheDocument();
+    expect(screen.getByText(/MAINT-PLANT/i)).toBeInTheDocument();
+    expect(screen.getByText('EMP-9821')).toBeInTheDocument();
 
     // Click "Organization & Work" tab
     fireEvent.click(screen.getByRole('button', { name: /organization & work/i }));
 
     expect(screen.getAllByText('Acme Global Manufacturing Ltd.')[0]).toBeInTheDocument();
     expect(screen.getByText(/ORG-ACME/i)).toBeInTheDocument();
-    expect(screen.getByText('Plant Maintenance')).toBeInTheDocument();
-    expect(screen.getByText(/MAINT-PLANT/i)).toBeInTheDocument();
-    expect(screen.getByText('EMP-9821')).toBeInTheDocument();
 
     // Team membership and Lead status
     expect(screen.getByText('Rapid Response Alpha')).toBeInTheDocument();
@@ -234,7 +237,8 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
 
     // Click "Roles & Effective Permissions" tab
@@ -267,12 +271,13 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /roles & effective permissions/i }));
 
-    const searchInput = screen.getByPlaceholderText(/filter permissions/i);
+    const searchInput = await screen.findByPlaceholderText(/search permissions/i);
     fireEvent.change(searchInput, { target: { value: 'assets' } });
 
     expect(screen.getByText('assets.read')).toBeInTheDocument();
@@ -295,7 +300,8 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /account security/i }));
@@ -330,7 +336,8 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     fireEvent.click(screen.getByRole('button', { name: /retry loading/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
   });
 
@@ -425,20 +432,18 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
 
-    // Click "Edit Display Name" button
-    const editBtn = screen.getByRole('button', { name: /edit display name/i });
+    const editBtn = screen.getByRole('button', { name: /edit profile/i });
     expect(editBtn).toBeInTheDocument();
     fireEvent.click(editBtn);
-
-    expect(screen.getByText('Edit Preferred Display Name')).toBeInTheDocument();
 
     const input = screen.getByLabelText(/preferred display name/i);
     fireEvent.change(input, { target: { value: 'Marc' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save display name/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
 
     await waitFor(() => {
       expect(usersApi.updateMyProfile).toHaveBeenCalledWith({
@@ -455,11 +460,12 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1, name: 'Marcus Vance' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'My Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
 
     // Ordinary user does NOT have users.manage_profiles
-    expect(screen.queryByRole('button', { name: /edit official/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /initiate email change/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /change corporate email/i })).not.toBeInTheDocument();
   });
 

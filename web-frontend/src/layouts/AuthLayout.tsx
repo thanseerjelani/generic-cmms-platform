@@ -11,7 +11,6 @@ const HEADLINE_ROTATIONS = ['Managed.', 'Made Easy.', 'Optimised.', 'Smarter.'];
 interface AuthLayoutProps {
   title: string;
   subtitle?: string;
-  eyebrow?: string;
   /** Interactive ShapeGrid on the left brand panel (login). */
   shapeGrid?: boolean;
   children: ReactNode;
@@ -25,7 +24,6 @@ interface AuthLayoutProps {
 export function AuthLayout({
   title,
   subtitle,
-  eyebrow = 'Secure Operations Portal',
   shapeGrid = false,
   children,
 }: AuthLayoutProps) {
@@ -87,7 +85,7 @@ export function AuthLayout({
           <MaintOpsLogo variant="compact" size="lg" onDark className="gap-3.5" />
 
           <div className="flex flex-1 flex-col justify-center py-10">
-            <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.12] tracking-tight text-white xl:text-5xl 2xl:text-[3.25rem]">
+            <h1 className="max-w-3xl font-display text-4xl font-bold leading-[1.12] tracking-tight text-white xl:text-5xl 2xl:text-[3.25rem]">
               Maintenance,
               <br />
               <RotatingText
@@ -102,12 +100,11 @@ export function AuthLayout({
                 mainClassName="inline-flex text-primary"
               />
               <br />
-              Built for the plant floor.
+              <span className="whitespace-nowrap">Engineered for Industrial Excellence.</span>
             </h1>
 
             <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-300 xl:text-lg">
-              One operational system for preventive, condition-based, predictive and reactive
-              maintenance.
+              Bring maintenance, assets and operations together in one connected platform.
             </p>
           </div>
 
@@ -130,10 +127,6 @@ export function AuthLayout({
             <div className="mb-8 lg:hidden">
               <MaintOpsLogo variant="compact" size="md" onDark={false} />
             </div>
-
-            <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-              {eyebrow}
-            </p>
 
             <TextType
               as="h2"

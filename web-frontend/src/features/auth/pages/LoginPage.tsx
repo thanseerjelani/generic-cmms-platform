@@ -86,7 +86,6 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="Secure Operations Portal"
       title="Sign in to workspace"
       subtitle="Use your assigned plant credentials to continue."
       shapeGrid

@@ -4,6 +4,8 @@ import { useUIStore } from '@/store/ui.store';
 import PillNav from './PillNav';
 import type { PillNavItem, PillNavLinkComponentProps } from './PillNav';
 
+import './PagePillTabs.css';
+
 /** MaintOps primary blue (#2563EB) */
 const PROJECT_HIGHLIGHT = '#2563EB';
 
@@ -56,8 +58,8 @@ function useResolvedPillTheme(): 'light' | 'dark' {
 }
 
 /**
- * Themed PillNav tab strip for in-page section switching.
- * Uses project blue highlight and button-based items (no route navigation).
+ * Full-width page tabs with PillNav glide animation.
+ * Slots and ink overlay stay equal-width so the highlight stays aligned.
  */
 export function PagePillTabs({
   items,
@@ -85,8 +87,9 @@ export function PagePillTabs({
   };
 
   return (
-    <div className={`w-full overflow-x-auto ${className}`.trim()}>
+    <div className={`page-pill-tabs ${className}`.trim()}>
       <PillNav
+        key={`${items.map((i) => i.id).join('|')}-${pillTheme}`}
         items={navItems}
         activeHref={activeId}
         onItemClick={handleItemClick}
@@ -103,7 +106,6 @@ export function PagePillTabs({
         highlightColor={PROJECT_HIGHLIGHT}
         highlightTextColor="#ffffff"
         ariaLabel={ariaLabel}
-        className="max-w-full"
       />
     </div>
   );
