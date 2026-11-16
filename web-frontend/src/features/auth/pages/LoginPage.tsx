@@ -89,6 +89,7 @@ export function LoginPage() {
       eyebrow="Secure Operations Portal"
       title="Sign in to workspace"
       subtitle="Use your assigned plant credentials to continue."
+      shapeGrid
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate autoComplete="off">
         {serverError && (

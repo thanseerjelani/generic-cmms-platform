@@ -81,7 +81,7 @@ export function RegisterPage() {
 
   if (isCheckingState) {
     return (
-      <AuthLayout title="Initializing Installation Setup" subtitle="Checking setup status...">
+      <AuthLayout title="Initializing Installation Setup" subtitle="Checking setup status..." shapeGrid>
         <div className="flex flex-col items-center justify-center py-12 text-sm text-muted-foreground">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent mb-3" />
           <span className="font-mono text-xs">Verifying system installation invariants...</span>
@@ -96,6 +96,7 @@ export function RegisterPage() {
       <AuthLayout
         title="Installation Completed"
         subtitle="This CMMS instance has already been initialized and configured."
+        shapeGrid
       >
         <div className="space-y-6">
           <Alert type="info" title="Bootstrap Registration Closed">
@@ -123,6 +124,7 @@ export function RegisterPage() {
       <AuthLayout
         title="Setup In Progress"
         subtitle="The primary administrator has already been registered for this instance."
+        shapeGrid
       >
         <div className="space-y-6">
           <Alert type="warning" title="Organization Configuration Pending">
@@ -159,6 +161,7 @@ export function RegisterPage() {
     <AuthLayout
       title="Create Administrator account"
       subtitle="Enter your details to create an administrator account."
+      shapeGrid
     >
       <SetupStepper steps={SETUP_FLOW_STEPS} currentStep={1} className="mb-5" />
       <p className="mb-4 text-xs text-muted-foreground">

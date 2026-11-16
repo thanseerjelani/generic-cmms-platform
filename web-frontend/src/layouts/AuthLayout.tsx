@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { CmtiLogo, MaintOpsLogo } from '@/components/branding';
 import { FloatingLabelsProvider } from '@/components/forms';
 import RotatingText from '@/components/ui/RotatingText';
+import ShapeGrid from '@/components/ui/ShapeGrid';
 import TextType from '@/components/ui/TextType';
 
 const HEADLINE_ROTATIONS = ['Managed.', 'Made Easy.', 'Optimised.', 'Smarter.'];
@@ -11,6 +12,8 @@ interface AuthLayoutProps {
   title: string;
   subtitle?: string;
   eyebrow?: string;
+  /** Interactive ShapeGrid on the left brand panel (login). */
+  shapeGrid?: boolean;
   children: ReactNode;
 }
 
@@ -23,6 +26,7 @@ export function AuthLayout({
   title,
   subtitle,
   eyebrow = 'Secure Operations Portal',
+  shapeGrid = false,
   children,
 }: AuthLayoutProps) {
   const year = new Date().getFullYear();
@@ -31,19 +35,45 @@ export function AuthLayout({
     <div className="flex min-h-screen w-full bg-background">
       {/* ── Left brand panel ─────────────────────────────────────────────── */}
       <aside className="relative hidden w-[65%] flex-col overflow-hidden bg-[#0B1220] text-white lg:flex">
-        {/* Subtle isometric grid */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.18]"
-          style={{
-            backgroundImage: `
-              linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px)
-            `,
-            backgroundSize: '48px 48px',
-            maskImage: 'radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%)',
-          }}
-        />
+        {shapeGrid ? (
+          <div className="pointer-events-auto absolute inset-0">
+            <ShapeGrid
+              shape="square"
+              direction="diagonal"
+              lineColor="#475569"
+              hoverColor="#3B82F6"
+              hoverFillColor="#1E3A8A"
+              fillOpacity={0.22}
+              cellSize={43}
+              speed={0.45}
+              tiltX={0}
+              tiltY={0}
+              rainbow={false}
+              lineWidth={1.15}
+              radius={1.6}
+              trail={1.4}
+              fade={0.35}
+              glow={0.4}
+              clickCascade
+              intro
+              opacity={0.85}
+              backgroundColor="transparent"
+            />
+          </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.18]"
+            style={{
+              backgroundImage: `
+                linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px)
+              `,
+              backgroundSize: '48px 48px',
+              maskImage: 'radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%)',
+            }}
+          />
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-24 top-24 h-80 w-80 rounded-full bg-primary/20 blur-3xl"
