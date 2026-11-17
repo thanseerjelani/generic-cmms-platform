@@ -72,7 +72,7 @@ export function SetupResumePage() {
           id="email"
           label="Administrator Email"
           required
-          placeholder="admin@plant.acme.com"
+          placeholder="Enter Email"
           error={errors.email?.message}
           {...register('email')}
         />
@@ -81,7 +81,7 @@ export function SetupResumePage() {
           id="password"
           label="Administrator Password"
           required
-          placeholder="••••••••"
+          placeholder="Enter Password"
           error={errors.password?.message}
           {...register('password')}
         />

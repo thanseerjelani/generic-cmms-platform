@@ -250,14 +250,10 @@ function UsersPageInternal({ onInspect }: UsersPageInternalProps) {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Users Directory <span className="text-sm font-normal text-muted-foreground">({total})</span>
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Manage authenticated employees, maintenance staff, and granted role authorities.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Manage authenticated employees, maintenance staff, and granted role authorities.
+          <span className="ml-1 font-medium text-foreground">({total})</span>
+        </p>
       </div>
 
       {error && (

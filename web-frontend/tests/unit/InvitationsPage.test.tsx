@@ -94,7 +94,9 @@ describe('InvitationsPage with PhoneField and Form Standardization', () => {
   it('renders invitation management page and lists pending invitations', async () => {
     render(<InvitationsPage />);
 
-    expect(screen.getByRole('heading', { level: 1, name: /user invitations/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/invite employees and technicians, track token status/i),
+    ).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('john@plant.com')).toBeInTheDocument();

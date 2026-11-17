@@ -130,14 +130,9 @@ export function DepartmentsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Departments
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Manage organizational plant divisions and maintenance allocations.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Manage organizational plant divisions and maintenance allocations.
+        </p>
 
         {canManage && (
           <Button
@@ -257,7 +252,7 @@ export function DepartmentsPage() {
                 label="Department Code"
                 required
                 disabled={!!editingDept}
-                placeholder="e.g. MECH-MAINT"
+                placeholder="Enter Department Code"
                 error={errors.department_code?.message}
                 {...register('department_code')}
               />
@@ -266,7 +261,7 @@ export function DepartmentsPage() {
                 id="name"
                 label="Department Name"
                 required
-                placeholder="e.g. Mechanical Maintenance"
+                placeholder="Enter Department Name"
                 error={errors.name?.message}
                 {...register('name')}
               />
@@ -274,7 +269,7 @@ export function DepartmentsPage() {
               <TextareaField
                 id="description"
                 label="Description"
-                placeholder="Operational scope, equipment lines..."
+                placeholder="Enter Description"
                 error={errors.description?.message}
                 {...register('description')}
               />

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GlobalHeader } from '@/components/navigation/GlobalHeader';
@@ -26,75 +26,92 @@ describe('GlobalHeader Component', () => {
     status: 'ACTIVE',
   };
 
-  const renderHeader = (props: Partial<Parameters<typeof GlobalHeader>[0]> = {}) => {
+  const renderHeader = (
+    props: Partial<Parameters<typeof GlobalHeader>[0]> = {},
+    initialPath = '/',
+  ) => {
     const defaultProps = {
       user: mockUserSingleRole,
       isMobileMenuOpen: false,
       onToggleMobileMenu: vi.fn(),
       onLogout: vi.fn(),
-      organizationName: 'Precision Metalworks',
-      environment: 'ON-PREMISES',
       ...props,
     };
 
     return {
       ...render(
-        <BrowserRouter>
+        <MemoryRouter initialEntries={[initialPath]}>
           <GlobalHeader {...defaultProps} />
-        </BrowserRouter>,
+        </MemoryRouter>,
       ),
       props: defaultProps,
     };
   };
 
-  it('renders authentic deployment label and real organization name without fake enterprise claims', () => {
-    renderHeader({ organizationName: 'Apex Industrial', environment: 'ON-PREMISES' });
+  it('renders dynamic page title from the active route instead of org/environment labels', () => {
+    renderHeader({}, '/invitations');
 
-    // Must show genuine environment and organization name
-    expect(screen.getByText('ON-PREMISES')).toBeInTheDocument();
-    expect(screen.getByText('Apex Industrial')).toBeInTheDocument();
-
-    // Must NOT contain fabricated licensing claims
-    expect(screen.queryByText(/ENTERPRISE ACTIVE/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/LICENSE/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Employee Invitations' })).toBeInTheDocument();
+    expect(screen.queryByText(/ON-PREMISES/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Acme Global/i)).not.toBeInTheDocument();
   });
 
-  it('renders single role correctly in header and profile menu', () => {
+  it('renders dashboard title on the root route', () => {
+    renderHeader({}, '/');
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+  });
+
+  it('renders theme toggle, notifications, fullscreen, and profile controls without QR scan', () => {
+    renderHeader();
+
+    expect(screen.getByRole('group', { name: /color theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /light theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /system theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /dark theme/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /notifications/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /enter full screen/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /user account menu/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/qr/i)).not.toBeInTheDocument();
+  });
+
+  it('opens notifications menu and links to the notifications page', () => {
+    renderHeader();
+
+    fireEvent.click(screen.getByRole('button', { name: /notifications/i }));
+    expect(screen.getByText('No notifications')).toBeInTheDocument();
+
+    const viewAll = screen.getByRole('link', { name: /view all notifications/i });
+    expect(viewAll).toHaveAttribute('href', '/notifications');
+  });
+
+  it('shows role badge inside the profile menu, not in the header chrome', () => {
     renderHeader({ user: mockUserSingleRole });
 
-    // Single role displayed concisely
-    expect(screen.getAllByText(/Supervisor/i)[0]).toBeInTheDocument();
-    expect(screen.queryByText(/\+/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Supervisor')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /user account menu/i }));
+    expect(screen.getByText('Supervisor')).toBeInTheDocument();
   });
 
-  it('renders multi-role indicator (+1) without assuming a single primary role', () => {
+  it('shows primary role badge for multi-role users in the profile menu', () => {
     renderHeader({ user: mockUserMultiRole });
 
-    // Shows first role and +1 count indicator for remaining roles
-    expect(screen.getAllByText(/Manager/i)[0]).toBeInTheDocument();
-    expect(screen.getByText('+1')).toBeInTheDocument();
-
-    // Open UserProfileMenu
-    const menuTrigger = screen.getByRole('button', { name: /user account menu/i });
-    fireEvent.click(menuTrigger);
-
-    // Both roles must be visible in the profile menu
-    expect(screen.getAllByText('MANAGER').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('SUPERVISOR')).toBeInTheDocument();
-    expect(screen.getByText(/Assigned Roles \(2\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /user account menu/i }));
+    expect(screen.getByText('Manager')).toBeInTheDocument();
+    expect(screen.getByText('My Account')).toBeInTheDocument();
   });
 
   it('meets mobile menu accessibility requirements (44px target, aria-expanded, aria-controls)', () => {
     const onToggleMobileMenu = vi.fn();
     const { rerender } = render(
-      <BrowserRouter>
+      <MemoryRouter>
         <GlobalHeader
           user={mockUserSingleRole}
           isMobileMenuOpen={false}
           onToggleMobileMenu={onToggleMobileMenu}
           onLogout={vi.fn()}
         />
-      </BrowserRouter>,
+      </MemoryRouter>,
     );
 
     const mobileBtn = screen.getByRole('button', { name: /open navigation menu/i });
@@ -106,38 +123,30 @@ describe('GlobalHeader Component', () => {
     fireEvent.click(mobileBtn);
     expect(onToggleMobileMenu).toHaveBeenCalledTimes(1);
 
-    // When drawer is open
     rerender(
-      <BrowserRouter>
+      <MemoryRouter>
         <GlobalHeader
           user={mockUserSingleRole}
           isMobileMenuOpen={true}
           onToggleMobileMenu={onToggleMobileMenu}
           onLogout={vi.fn()}
         />
-      </BrowserRouter>,
+      </MemoryRouter>,
     );
 
     const openBtn = screen.getByRole('button', { name: /close navigation menu/i });
     expect(openBtn).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('ensures sign out is accessible at every viewport size via UserProfileMenu', () => {
+  it('ensures sign out is accessible via UserProfileMenu', () => {
     const onLogout = vi.fn();
     renderHeader({ onLogout });
 
-    // Open profile menu (which is accessible on mobile and desktop)
     const menuTrigger = screen.getByRole('button', { name: /user account menu/i });
     fireEvent.click(menuTrigger);
 
-    // Profile menu Sign out button
-    const signOutBtn = screen.getAllByRole('button', { name: /sign out/i });
-    expect(signOutBtn.length).toBeGreaterThan(0);
-
-    // Click sign out inside the menu
-    const menuSignOut = signOutBtn.find((btn) => btn.closest('[role="menu"]'));
-    expect(menuSignOut).toBeDefined();
-    fireEvent.click(menuSignOut!);
+    const signOutBtn = screen.getByRole('menuitem', { name: /sign out/i });
+    fireEvent.click(signOutBtn);
 
     expect(onLogout).toHaveBeenCalledTimes(1);
   });

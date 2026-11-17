@@ -92,7 +92,7 @@ export function AcceptInvitationPage() {
           id="token"
           label="Invitation Token"
           required
-          placeholder="Paste invitation token here"
+          placeholder="Enter Invitation Token"
           hint="Supplied via your organizational invitation dispatch."
           error={errors.token?.message}
           {...register('token')}
@@ -102,6 +102,7 @@ export function AcceptInvitationPage() {
           id="password"
           label="Create Password"
           required
+          placeholder="Enter Password"
           autoComplete="new-password"
           hint="8–128 characters, zero spaces."
           error={errors.password?.message}
@@ -112,6 +113,7 @@ export function AcceptInvitationPage() {
           id="confirm_password"
           label="Confirm Password"
           required
+          placeholder="Confirm Password"
           error={errors.confirm_password?.message}
           {...register('confirm_password')}
         />

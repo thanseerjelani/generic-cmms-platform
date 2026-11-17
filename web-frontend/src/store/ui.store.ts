@@ -21,9 +21,13 @@ const THEME_STORAGE_KEY = 'cmms_theme';
 
 function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light';
-  const saved = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-  if (saved === 'light' || saved === 'dark' || saved === 'system') {
-    return saved;
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
+    if (saved === 'light' || saved === 'dark' || saved === 'system') {
+      return saved;
+    }
+  } catch {
+    // localStorage may be unavailable in some test/runtime environments
   }
   return 'light';
 }
@@ -47,7 +51,11 @@ export const useUIStore = create<UIState>((set) => ({
   sidebarOpen: true,
   breadcrumbLabels: {},
   setTheme: (theme: Theme) => {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Persist best-effort; theme still applies in-memory
+    }
     applyTheme(theme);
     set({ theme });
   },

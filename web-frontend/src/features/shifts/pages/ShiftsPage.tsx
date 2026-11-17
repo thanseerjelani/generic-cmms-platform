@@ -147,14 +147,9 @@ export function ShiftsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Operational Shifts
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Configure working hours, handover intervals, and technician shifts.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Configure working hours, handover intervals, and technician shifts.
+        </p>
 
         {canManage && (
           <Button
@@ -284,7 +279,7 @@ export function ShiftsPage() {
                 label="Shift Code"
                 required
                 disabled={!!editingShift}
-                placeholder="e.g. SHIFT-A"
+                placeholder="Enter Shift Code"
                 error={errors.shift_code?.message}
                 {...register('shift_code')}
               />
@@ -293,7 +288,7 @@ export function ShiftsPage() {
                 id="name"
                 label="Shift Name"
                 required
-                placeholder="e.g. Morning General Shift"
+                placeholder="Enter Shift Name"
                 error={errors.name?.message}
                 {...register('name')}
               />
@@ -303,7 +298,7 @@ export function ShiftsPage() {
                   id="start_time"
                   label="Start Time (HH:MM)"
                   required
-                  placeholder="06:00"
+                  placeholder="Enter Start Time"
                   error={errors.start_time?.message}
                   {...register('start_time')}
                 />
@@ -312,7 +307,7 @@ export function ShiftsPage() {
                   id="end_time"
                   label="End Time (HH:MM)"
                   required
-                  placeholder="14:30"
+                  placeholder="Enter End Time"
                   error={errors.end_time?.message}
                   {...register('end_time')}
                 />

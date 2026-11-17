@@ -310,7 +310,7 @@ export function CreateRoleModal({
                 id="custom-role-name"
                 label="Role Name"
                 required
-                placeholder="e.g. Lead Reliability Specialist"
+                placeholder="Enter Role Name"
                 error={errors.name?.message}
                 {...register('name')}
               />
@@ -318,7 +318,7 @@ export function CreateRoleModal({
               <TextareaField
                 id="custom-role-desc"
                 label="Description"
-                placeholder="Primary duties, scope, and qualifications..."
+                placeholder="Enter Description"
                 rows={2}
                 error={errors.description?.message}
                 {...register('description')}

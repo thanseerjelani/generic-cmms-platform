@@ -208,14 +208,9 @@ export function TeamsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Maintenance Teams
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Manage multi-disciplinary maintenance crews, team leads, and technician rosters.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Manage multi-disciplinary maintenance crews, team leads, and technician rosters.
+        </p>
 
         {canCreate && (
           <Button
@@ -355,7 +350,7 @@ export function TeamsPage() {
                 label="Team Code"
                 required
                 disabled={!!editingTeam}
-                placeholder="e.g. TEAM-HYD-01"
+                placeholder="Enter Team Code"
                 error={errors.team_code?.message}
                 {...register('team_code')}
               />
@@ -364,7 +359,7 @@ export function TeamsPage() {
                 id="name"
                 label="Team Name"
                 required
-                placeholder="e.g. Hydraulic Line Response Team"
+                placeholder="Enter Team Name"
                 error={errors.name?.message}
                 {...register('name')}
               />

@@ -1,4 +1,5 @@
 export * from './FieldWrapper';
+export * from './FloatingLabelsContext';
 export * from './FormField';
 export * from './TextField';
 export * from './NameField';
@@ -7,6 +8,7 @@ export * from './PhoneField';
 export * from './NumberField';
 export * from './UsernameField';
 export * from './PasswordField';
+export * from './PasswordStrengthMeter';
 export * from './ConfirmPasswordField';
 export * from './SelectField';
 export * from './TextareaField';
