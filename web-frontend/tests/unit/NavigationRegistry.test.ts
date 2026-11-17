@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getVisibleNavigation } from '@/config/navigation';
 
 describe('Navigation Registry & Role Taxonomies', () => {
-  it('renders ADMIN taxonomy with system governance and separated coming soon roadmap', () => {
+  it('renders ADMIN taxonomy with system governance and active locations resources', () => {
     const adminPermissions = [
       'organization.profile.read',
       'organization.settings.manage',
@@ -11,6 +11,7 @@ describe('Navigation Registry & Role Taxonomies', () => {
       'users.invite',
       'departments.read',
       'shifts.read',
+      'locations.read',
     ];
     const hasPerm = (p: string) => adminPermissions.includes(p);
 
@@ -19,8 +20,8 @@ describe('Navigation Registry & Role Taxonomies', () => {
 
     expect(groupTitles).toContain('DASHBOARD');
     expect(groupTitles).toContain('PEOPLE & ACCESS');
+    expect(groupTitles).toContain('RESOURCES');
     expect(groupTitles).toContain('SETTINGS');
-    expect(groupTitles).toContain('COMING SOON');
 
     // Single settings entry
     const settingsGroup = groups.find((g) => g.group === 'SETTINGS');
@@ -28,12 +29,17 @@ describe('Navigation Registry & Role Taxonomies', () => {
     expect(settingsGroup?.items[0].title).toBe('Settings');
     expect(settingsGroup?.items[0].path).toBe('/settings');
 
-    // Coming soon has Locations & Sites with V1.3 badge M9
-    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
-    const locItem = comingSoon?.items.find((i) => i.title === 'Locations & Sites');
+    // Locations & Sites is active under RESOURCES (M9 activation)
+    const resGroup = groups.find((g) => g.group === 'RESOURCES');
+    const locItem = resGroup?.items.find((i) => i.title === 'Locations & Sites');
     expect(locItem).toBeDefined();
-    expect(locItem?.status).toBe('planned');
-    expect(locItem?.badge).toBe('M9');
+    expect(locItem?.status).toBe('active');
+    expect(locItem?.path).toBe('/locations');
+
+    // M9 Locations & Sites is no longer in COMING SOON
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    const plannedLoc = comingSoon?.items.find((i) => i.title === 'Locations & Sites');
+    expect(plannedLoc).toBeUndefined();
   });
 
   it('renders MANAGER taxonomy with active resources and V1.3 milestone badges', () => {
@@ -42,6 +48,7 @@ describe('Navigation Registry & Role Taxonomies', () => {
       'teams.read',
       'departments.read',
       'shifts.read',
+      'locations.read',
     ];
     const hasPerm = (p: string) => managerPermissions.includes(p);
 
@@ -53,9 +60,10 @@ describe('Navigation Registry & Role Taxonomies', () => {
     expect(groupTitles).toContain('SETTINGS');
     expect(groupTitles).toContain('COMING SOON');
 
-    // Resources group contains permitted Teams and Departments
+    // Resources group contains permitted Teams, Departments, and activated Locations & Sites
     const resGroup = groups.find((g) => g.group === 'RESOURCES');
     expect(resGroup?.items.some((i) => i.title === 'Teams & Members' && i.status === 'active')).toBe(true);
+    expect(resGroup?.items.some((i) => i.title === 'Locations & Sites' && i.status === 'active')).toBe(true);
 
     // V1.3 Milestone Badges in Coming Soon
     const comingSoon = groups.find((g) => g.group === 'COMING SOON');
@@ -68,6 +76,10 @@ describe('Navigation Registry & Role Taxonomies', () => {
 
     const partsItem = comingSoon?.items.find((i) => i.title === 'Parts Inventory');
     expect(partsItem?.badge).toBe('M15'); // V1.3 Inventory
+
+    // Locations & Sites is no longer in COMING SOON
+    const locPlanned = comingSoon?.items.find((i) => i.title === 'Locations & Sites');
+    expect(locPlanned).toBeUndefined();
   });
 
   it('renders SUPERVISOR taxonomy with team management and coming soon items', () => {

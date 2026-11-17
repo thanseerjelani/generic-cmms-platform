@@ -107,7 +107,7 @@ async def test_stage4_cross_layer_role_rename_verification(real_db_client: Async
     )
     assert perms_res.status_code == 200, perms_res.text
     perms_data = perms_res.json()
-    assert perms_data["total_permissions"] == 8
+    assert perms_data["total_permissions"] == 10  # 8 base + 2 locations (locations.read, locations.documents.read)
     
     # Check provenance
     sample_perm = next(p for p in perms_data["permissions"] if p["code"] == "work_orders.read")

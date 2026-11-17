@@ -1,9 +1,11 @@
 """Import all SQLAlchemy models to register them on Base.metadata for Alembic.
 
-Both identity and access_control modules' models are imported here.
+Identity, access_control, attachments, and locations modules' models are imported here.
 """
 
 from __future__ import annotations
 
 import app.modules.access_control.models
-import app.modules.identity.models  # noqa: F401
+import app.modules.attachments.models
+import app.modules.identity.models
+import app.modules.locations.models  # noqa: F401

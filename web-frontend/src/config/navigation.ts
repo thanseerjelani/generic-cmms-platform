@@ -162,6 +162,17 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'active',
     roles: ['MANAGER'],
   },
+  // M9: Locations & Sites
+  {
+    id: 'resources-locations-sites',
+    title: 'Locations & Sites',
+    icon: MapPin,
+    group: 'RESOURCES',
+    path: '/locations',
+    requiredPermissions: ['locations.read'],
+    status: 'active',
+    roles: ['ADMIN', 'MANAGER'],
+  },
 
   // ── 4. TEAM (SUPERVISOR & OPERATOR) ─────────────────────────────────────────
   {
@@ -206,17 +217,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
   },
 
   // ── 6. PLANNED ROADMAP MODULES (V1.3 MILESTONE ALIGNMENT) ───────────────────
-  // M9: Locations & Multi-Site
-  {
-    id: 'planned-locations-sites',
-    title: 'Locations & Sites',
-    icon: MapPin,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M9',
-    roles: ['ADMIN', 'MANAGER'],
-  },
-
   // M10: Assets
   {
     id: 'planned-asset-master',

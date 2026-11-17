@@ -20,6 +20,7 @@ from app.modules.access_control.router import router as access_control_router
 from app.modules.identity.departments_router import router as departments_router
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.shifts_router import router as shifts_router
+from app.modules.locations.router import router as locations_router
 from app.modules.teams.router import router as teams_router
 from app.modules.users.router import router as users_router
 
@@ -78,3 +79,4 @@ api_router.include_router(users_router, prefix="/api/v1")
 api_router.include_router(teams_router, prefix="/api/v1")
 api_router.include_router(departments_router, prefix="/api/v1")
 api_router.include_router(shifts_router, prefix="/api/v1")
+api_router.include_router(locations_router, prefix="/api/v1")
