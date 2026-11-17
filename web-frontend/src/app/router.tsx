@@ -12,6 +12,7 @@ import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
 import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBoundary';
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
 import { CreateRolePage } from '@/features/roles/pages/CreateRolePage';
 import { RoleDetailPage } from '@/features/roles/pages/RoleDetailPage';
@@ -78,6 +79,8 @@ const router = createBrowserRouter([
             path: '/locations',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationListPage /> }],
+            path: '/notifications',
+            element: <NotificationsPage />,
           },
           {
             path: '/departments',

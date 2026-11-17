@@ -97,18 +97,13 @@ export function RolesPage() {
     <div className="space-y-6" data-testid="roles-overview-page">
       {/* ── Page Header ────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              Roles &amp; Permissions
-            </h1>
-            <span className="rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 font-mono text-xs font-bold text-primary">
-              RBAC Matrix
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
+        <div className="flex items-center gap-2.5">
+          <p className="text-xs text-muted-foreground">
             Manage organization roles and control access to platform capabilities.
           </p>
+          <span className="rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 font-mono text-xs font-bold text-primary">
+            RBAC Matrix
+          </span>
         </div>
 
         <div className="flex items-center gap-2.5 self-stretch sm:self-auto">

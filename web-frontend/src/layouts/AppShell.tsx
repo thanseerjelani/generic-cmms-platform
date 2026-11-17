@@ -1,16 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 
 import { InstitutionalAttribution, MaintOpsLogo } from '@/components/branding';
-import { Breadcrumbs } from '@/components/navigation/Breadcrumbs';
 import { GlobalHeader } from '@/components/navigation/GlobalHeader';
 import { MobileNavigation } from '@/components/navigation/MobileNavigation';
 import { SidebarNavigation } from '@/components/navigation/SidebarNavigation';
 import { getVisibleNavigation } from '@/config/navigation';
 import { FeatureErrorBoundary } from '@/error-boundaries/FeatureErrorBoundary';
 import { authApi } from '@/lib/api/auth.api';
-import { organizationApi } from '@/lib/api/organization.api';
 import { formatRoleName } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
@@ -20,20 +18,6 @@ export function AppShell() {
   const { user, clearSession, hasPermission } = useAuthStore();
   const { sidebarOpen, toggleSidebar } = useUIStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [organizationName, setOrganizationName] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (hasPermission('organization.profile.read')) {
-      organizationApi
-        .getProfile()
-        .then((profile) => {
-          if (profile?.name) setOrganizationName(profile.name);
-        })
-        .catch(() => {
-          // Graceful fallback if network or uninitialized
-        });
-    }
-  }, [hasPermission]);
 
   const handleLogout = async () => {
     try {
@@ -103,13 +87,6 @@ export function AppShell() {
         {/* Declarative modular navigation links */}
         <SidebarNavigation groups={navigationGroups} sidebarOpen={sidebarOpen} />
 
-        {/* CMTI attribution */}
-        {sidebarOpen && (
-          <div className="px-4 py-2.5">
-            <InstitutionalAttribution variant="sidebar" />
-          </div>
-        )}
-
         {/* User profile footer in sidebar */}
         <div className="border-t border-sidebar-border p-3">
           {sidebarOpen ? (
@@ -163,6 +140,13 @@ export function AppShell() {
             </div>
           )}
         </div>
+
+        {/* CMTI attribution */}
+        {sidebarOpen && (
+          <div className="px-4 py-2.5">
+            <InstitutionalAttribution variant="sidebar" />
+          </div>
+        )}
       </aside>
 
       {/* ── Mobile Sidebar Drawer ─────────────────────────────────────────── */}
@@ -183,13 +167,11 @@ export function AppShell() {
           isMobileMenuOpen={mobileMenuOpen}
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
           onLogout={handleLogout}
-          organizationName={organizationName}
         />
 
-        {/* Page Content Viewport with Breadcrumbs and FeatureErrorBoundary */}
+        {/* Page Content Viewport with FeatureErrorBoundary */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden bg-background">
           <div className="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4">
-            <Breadcrumbs />
             <FeatureErrorBoundary>
               <Outlet />
             </FeatureErrorBoundary>

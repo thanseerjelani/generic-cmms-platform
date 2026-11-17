@@ -86,7 +86,7 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
         <NameField
           id="edit-user-fullname"
           label="Full Legal Name"
-          placeholder="e.g. John Doe"
+          placeholder="Enter Full Name"
           required
           {...register('full_name')}
           error={errors.full_name?.message}
@@ -96,7 +96,7 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
         <TextField
           id="edit-user-preferred-name"
           label="Preferred Display Name (Optional)"
-          placeholder="e.g. Johnny"
+          placeholder="Enter Display Name"
           {...register('preferred_display_name')}
           error={errors.preferred_display_name?.message}
           disabled={isSubmitting}
@@ -107,7 +107,7 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
           name="mobile_number"
           control={control}
           label="Mobile Phone"
-          placeholder="+1 555 123 4567"
+          placeholder="Enter Phone Number"
           error={errors.mobile_number?.message}
           disabled={isSubmitting}
         />
@@ -115,7 +115,7 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
         <TextField
           id="edit-user-empid"
           label="Employee ID (Optional)"
-          placeholder="e.g. EMP-1049"
+          placeholder="Enter Employee ID"
           {...register('employee_id')}
           error={errors.employee_id?.message}
           disabled={isSubmitting}

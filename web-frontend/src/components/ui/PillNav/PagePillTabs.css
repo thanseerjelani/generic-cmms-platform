@@ -1,0 +1,53 @@
+/* Full-width equal tabs while keeping PillNav glide animation in sync. */
+
+.page-pill-tabs {
+  width: 100%;
+}
+
+.page-pill-tabs .pill-nav {
+  display: flex !important;
+  width: 100%;
+  max-width: none;
+}
+
+.page-pill-tabs .pill-nav__bar {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.page-pill-tabs .pill-nav__track {
+  width: 100%;
+  flex: 1 1 auto;
+}
+
+.page-pill-tabs .pill-nav__list,
+.page-pill-tabs .pill-nav__ink {
+  display: flex;
+  width: 100%;
+  gap: var(--pn-item-gap, 2px);
+}
+
+.page-pill-tabs .pill-nav__slot,
+.page-pill-tabs .pill-nav__ink-item {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+}
+
+.page-pill-tabs .pill-nav__item {
+  width: 100%;
+  justify-content: center;
+}
+
+.page-pill-tabs .pill-nav__ink-item {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+.page-pill-tabs .pill-nav__face,
+.page-pill-tabs .pill-nav__face-alt,
+.page-pill-tabs .pill-nav__ink-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
