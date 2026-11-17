@@ -259,7 +259,7 @@ export function CreateRolePage() {
             <TextField
               id="create-role-name"
               label="Role Name"
-              placeholder="e.g. Electrical Maintenance Specialist"
+              placeholder="Enter Role Name"
               required
               {...register('name')}
               error={errors.name?.message}

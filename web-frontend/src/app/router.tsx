@@ -14,6 +14,7 @@ import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBounda
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
 import { CreateLocationPage } from '@/features/locations/pages/CreateLocationPage';
 import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
+import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
 import { CreateRolePage } from '@/features/roles/pages/CreateRolePage';
 import { RoleDetailPage } from '@/features/roles/pages/RoleDetailPage';
@@ -80,6 +81,10 @@ const router = createBrowserRouter([
             path: '/locations',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationListPage /> }],
+          },
+          {
+            path: '/notifications',
+            element: <NotificationsPage />,
           },
           {
             path: '/locations/create',
