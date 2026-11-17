@@ -24,6 +24,8 @@ export const locationKeys = {
   // Single entity details
   details: () => [...locationKeys.all, 'detail'] as const,
   detail: (id: string) => [...locationKeys.details(), id] as const,
+  teams: (id: string) => [...locationKeys.detail(id), 'teams'] as const,
+  documents: (id: string) => [...locationKeys.detail(id), 'documents'] as const,
 
   // Location Types
   types: ['location-types'] as const,

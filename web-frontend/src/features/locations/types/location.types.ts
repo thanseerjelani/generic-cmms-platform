@@ -157,6 +157,43 @@ export interface LocationTreeParams {
   max_depth?: number;
 }
 
+// ── Mutation Requests ───────────────────────────────────────────────────────
+
+export interface LocationCreateRequest {
+  name: string;
+  location_type_id: string;
+  parent_location_id?: string | null;
+  location_code?: string | null;
+  description?: string | null;
+  address?: string | null;
+  timezone?: string | null;
+  department_id?: string | null;
+  barcode_value?: string | null;
+  sort_order?: number;
+}
+
+export interface LocationUpdateRequest {
+  version: number;
+  name?: string | null;
+  description?: string | null;
+  address?: string | null;
+  timezone?: string | null;
+  department_id?: string | null;
+  barcode_value?: string | null;
+  sort_order?: number | null;
+  location_code?: string | null;
+}
+
+export interface LocationMoveRequest {
+  version: number;
+  new_parent_location_id?: string | null;
+}
+
+export interface LocationTeamAssignRequest {
+  team_id: string;
+  responsibility_type: TeamResponsibilityType;
+}
+
 // ── Subtree Operations Contracts (Phase 5E foundation) ───────────────────────
 
 export interface SubtreeBlocker {

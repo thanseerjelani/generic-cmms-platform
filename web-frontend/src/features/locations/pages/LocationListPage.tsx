@@ -7,7 +7,8 @@
  * - Scope preservation and permissions verification
  */
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MapPin, Plus, RefreshCw, Upload } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
@@ -20,11 +21,17 @@ import { LocationTree } from '@/features/locations/components/LocationTree';
 import { LocationBreadcrumbs } from '@/features/locations/components/LocationBreadcrumbs';
 import { LocationFilterBar } from '@/features/locations/components/LocationFilterBar';
 import { LocationTable } from '@/features/locations/components/LocationTable';
+import { MoveLocationDialog } from '@/features/locations/components/dialogs/MoveLocationDialog';
+import type { LocationSummary } from '@/features/locations/types/location.types';
 
 export function LocationListPage() {
+  const navigate = useNavigate();
   const { hasPermission } = useAuthStore();
   const canCreate = hasPermission('locations.create');
   const canImport = hasPermission('locations.import');
+  const canMove = hasPermission('locations.move');
+
+  const [locationToMove, setLocationToMove] = useState<LocationSummary | null>(null);
 
   // Filter and pagination state management hook
   const {
@@ -142,31 +149,15 @@ export function LocationListPage() {
           )}
 
           {canCreate && (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="New Location action. Available in Phase 5C."
-              aria-describedby="deferred-create-msg"
-              className="relative group inline-block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => navigate('/locations/create')}
+              title="Create a new root or child location"
             >
-              <Button
-                variant="primary"
-                size="sm"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                disabled
-                tabIndex={-1}
-                aria-hidden="true"
-              >
-                New Location
-              </Button>
-              <span
-                id="deferred-create-msg"
-                role="tooltip"
-                className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:block group-focus:block rounded bg-popover px-2 py-1 text-[11px] font-medium text-popover-foreground shadow-md border border-border whitespace-nowrap z-20"
-              >
-                Available in Phase 5C.
-              </span>
-            </div>
+              New Location
+            </Button>
           )}
         </div>
       </div>
@@ -235,6 +226,8 @@ export function LocationListPage() {
             pageSize={pageSize}
             onPageChange={setPage}
             onSelectLocation={handleSelectTreeNode}
+            onMoveLocation={(loc) => setLocationToMove(loc)}
+            canMove={canMove}
             selectedLocationId={selectedParentId}
             hasActiveFilters={hasActiveFilters}
             isFilteringByParent={Boolean(selectedParentId)}
@@ -255,6 +248,16 @@ export function LocationListPage() {
           )}
         </div>
       </div>
+
+      {/* Move Location Dialog */}
+      {Boolean(locationToMove) && (
+        <MoveLocationDialog
+          isOpen={true}
+          onClose={() => setLocationToMove(null)}
+          location={locationToMove}
+          onSuccess={handleRefreshAll}
+        />
+      )}
     </div>
   );
 }
