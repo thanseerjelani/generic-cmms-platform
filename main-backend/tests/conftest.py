@@ -171,6 +171,46 @@ async def clean_db() -> AsyncIterator[None]:
                 "setup_started_at = NULL, completed_at = NULL WHERE singleton = TRUE;"
             )
         )
+        await session.execute(text("DELETE FROM core.user_location_scopes;"))
+        await session.execute(text("DELETE FROM core.location_attachments;"))
+        await session.execute(text("DELETE FROM core.location_team_assignments;"))
+        await session.execute(text("DELETE FROM core.locations;"))
+        await session.execute(text("DELETE FROM core.file_contents;"))
+        await session.execute(text("DELETE FROM core.file_objects;"))
+        await session.execute(
+            text(
+                "DELETE FROM core.location_types WHERE code NOT IN "
+                "('SITE', 'PLANT', 'AREA', 'BUILDING', 'FLOOR', 'ZONE', 'ROOM');"
+            )
+        )
+        await session.execute(
+            text(
+                "UPDATE core.location_types SET is_site_level = TRUE, is_root_type = TRUE, "
+                "is_active = TRUE, sort_order = 1 WHERE code = 'SITE';"
+            )
+        )
+        await session.execute(
+            text(
+                "UPDATE core.location_types SET is_site_level = FALSE, is_root_type = TRUE, "
+                "is_active = TRUE, sort_order = 2 WHERE code = 'PLANT';"
+            )
+        )
+        await session.execute(
+            text(
+                "DELETE FROM core.location_type_transitions; "
+                "INSERT INTO core.location_type_transitions (parent_type_id, child_type_id) "
+                "SELECT p.id, c.id FROM (VALUES "
+                "('SITE', 'PLANT'), ('SITE', 'AREA'), ('SITE', 'BUILDING'), "
+                "('PLANT', 'AREA'), ('PLANT', 'BUILDING'), "
+                "('AREA', 'BUILDING'), ('AREA', 'FLOOR'), ('AREA', 'ROOM'), ('AREA', 'ZONE'), "
+                "('BUILDING', 'FLOOR'), ('BUILDING', 'ROOM'), ('BUILDING', 'ZONE'), "
+                "('FLOOR', 'ROOM'), ('ZONE', 'ROOM')"
+                ") AS v(p_code, c_code) "
+                "JOIN core.location_types p ON p.code = v.p_code "
+                "JOIN core.location_types c ON c.code = v.c_code "
+                "ON CONFLICT DO NOTHING;"
+            )
+        )
         await session.execute(text("DELETE FROM core.user_sessions;"))
         await session.execute(text("DELETE FROM core.audit_logs;"))
         await session.execute(text("DELETE FROM core.password_reset_tokens;"))

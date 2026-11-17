@@ -1,0 +1,250 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Phase 4 Validation Architecture & Topological Sorting</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #090d16; margin: 0; padding: 0; display: inline-block; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1620" width="1400" height="1620" style="background:#090d16; font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;">
+  <defs>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="roseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e11d48"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrowRose" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <!-- Background Grid Pattern -->
+  <g opacity="0.07">
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94a3b8" stroke-width="1"/>
+    </pattern>
+    <rect width="1400" height="1620" fill="url(#grid)" />
+  </g>
+
+  <!-- Header Section -->
+  <rect x="60" y="40" width="1280" height="110" rx="12" fill="url(#cardGrad)" stroke="#334155" stroke-width="1.5" />
+  <rect x="84" y="62" width="280" height="24" rx="4" fill="#0369a1" fill-opacity="0.3" stroke="#0284c7" stroke-width="1" />
+  <text x="96" y="78" fill="#38bdf8" font-size="11" font-weight="700" letter-spacing="1.5">MAINTOPS CMMS // MILESTONE 9</text>
+  
+  <text x="84" y="112" fill="#f8fafc" font-size="22" font-weight="700" letter-spacing="-0.5">Phase 4 Bulk Import Engine - Validation Architecture &amp; Topological Sorting</text>
+  <text x="84" y="136" fill="#94a3b8" font-size="13">Stateless Dry-Run Pipeline, In-File Hierarchy Resolution, Cycle Detection, and Atomic Commit Guarantee</text>
+
+  <!-- Stage Badge Pills on Top Right -->
+  <rect x="1100" y="60" width="100" height="26" rx="13" fill="#1e293b" stroke="#475569" stroke-width="1" />
+  <text x="1150" y="77" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="middle">READ-ONLY AUDIT</text>
+  
+  <rect x="1210" y="60" width="110" height="26" rx="13" fill="#064e3b" stroke="#059669" stroke-width="1" />
+  <text x="1265" y="77" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle">REVISION 0010</text>
+
+  <!-- SECTION 1: INGESTION & LIMITS -->
+  <!-- Node A: Upload File -->
+  <g transform="translate(500, 180)">
+    <rect width="400" height="76" rx="10" fill="url(#blueGrad)" stroke="#38bdf8" stroke-width="1.5" filter="url(#glow)"/>
+    <text x="200" y="32" fill="#ffffff" font-size="16" font-weight="700" text-anchor="middle">1. Upload Location File (CSV / XLSX)</text>
+    <text x="200" y="54" fill="#bae6fd" font-size="12" font-family="monospace" text-anchor="middle">POST /api/v1/locations/import/validate</text>
+  </g>
+
+  <!-- Connector A -> B -->
+  <line x1="700" y1="256" x2="700" y2="294" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Node B: Parse & Normalize -->
+  <g transform="translate(460, 296)">
+    <rect width="480" height="76" rx="10" fill="url(#cardGrad)" stroke="#475569" stroke-width="1.5" />
+    <text x="240" y="32" fill="#f8fafc" font-size="15" font-weight="600" text-anchor="middle">2. Parse Raw Rows &amp; Normalize Headers</text>
+    <text x="240" y="54" fill="#94a3b8" font-size="12" text-anchor="middle">Validates 10 canonical columns; lowercases &amp; strips whitespace</text>
+  </g>
+
+  <!-- Connector B -> C -->
+  <line x1="700" y1="372" x2="700" y2="410" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Decision C: Row Limit Check (Diamond) -->
+  <g transform="translate(700, 470)">
+    <path d="M 0 -50 L 150 0 L 0 50 L -150 0 Z" fill="url(#cardGrad)" stroke="#f59e0b" stroke-width="1.5" />
+    <text x="0" y="-6" fill="#f8fafc" font-size="13" font-weight="700" text-anchor="middle">Rows &gt; location.import_max_rows?</text>
+    <text x="0" y="14" fill="#fbbf24" font-size="11" font-family="monospace" text-anchor="middle">Default: 5,000 Rows</text>
+  </g>
+
+  <!-- Connector C -> D (YES -> Reject) -->
+  <line x1="850" y1="470" x2="1040" y2="470" stroke="#f43f5e" stroke-width="2" marker-end="url(#arrowRose)"/>
+  <rect x="890" y="450" width="40" height="20" rx="4" fill="#881337" />
+  <text x="910" y="464" fill="#fecdd3" font-size="11" font-weight="700" text-anchor="middle">YES</text>
+
+  <!-- Node D: Reject 422 -->
+  <g transform="translate(1045, 436)">
+    <rect width="280" height="68" rx="8" fill="#4c0519" stroke="#e11d48" stroke-width="1.5" />
+    <text x="140" y="30" fill="#fda4af" font-size="14" font-weight="700" text-anchor="middle">Reject Request: HTTP 422</text>
+    <text x="140" y="50" fill="#fecdd3" font-size="11" text-anchor="middle">File exceeds maximum permitted row limit</text>
+  </g>
+
+  <!-- Connector C -> E (NO -> Proceed) -->
+  <line x1="700" y1="520" x2="700" y2="568" stroke="#10b981" stroke-width="2" marker-end="url(#arrowEmerald)"/>
+  <rect x="710" y="532" width="34" height="20" rx="4" fill="#064e3b" />
+  <text x="727" y="546" fill="#a7f3d0" font-size="11" font-weight="700" text-anchor="middle">NO</text>
+
+  <!-- SECTION 2: ROW-LEVEL IN-MEMORY VALIDATION -->
+  <!-- Node E: In-Memory Validation -->
+  <g transform="translate(440, 570)">
+    <rect width="520" height="80" rx="10" fill="url(#cardGrad)" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="260" y="30" fill="#f8fafc" font-size="15" font-weight="700" text-anchor="middle">3. Phase 1: In-Memory Row Syntax Validation</text>
+    <text x="260" y="50" fill="#94a3b8" font-size="12" text-anchor="middle">Validates required name, status enums (ACTIVE/INACTIVE), and barcode syntax</text>
+    <text x="260" y="68" fill="#38bdf8" font-size="11" font-family="monospace" text-anchor="middle">zoneinfo.ZoneInfo validation // In-file duplicate code &amp; barcode checks</text>
+  </g>
+
+  <!-- Connector E -> G -->
+  <line x1="700" y1="650" x2="700" y2="690" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- SECTION 3: TOPOLOGICAL SORTING & CYCLE DETECTION -->
+  <!-- Node G: Graph Construction -->
+  <g transform="translate(440, 692)">
+    <rect width="520" height="82" rx="10" fill="url(#cardGrad)" stroke="#818cf8" stroke-width="1.5" />
+    <text x="260" y="28" fill="#f8fafc" font-size="15" font-weight="700" text-anchor="middle">4. Phase 2: Hierarchy Graph &amp; Parent Categorization</text>
+    <text x="260" y="50" fill="#cbd5e1" font-size="12" text-anchor="middle">Maps parent_code to: (A) In-File Earlier Row, (B) In-File Later Row, or (C) Existing DB</text>
+    <text x="260" y="68" fill="#a5b4fc" font-size="11" font-family="monospace" text-anchor="middle">Builds graphlib.TopologicalSorter: ts.add(child_code, parent_code)</text>
+  </g>
+
+  <!-- Connector G -> I -->
+  <line x1="700" y1="774" x2="700" y2="814" stroke="#818cf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Decision I: Cycle Check (Diamond) -->
+  <g transform="translate(700, 874)">
+    <path d="M 0 -50 L 150 0 L 0 50 L -150 0 Z" fill="url(#cardGrad)" stroke="#818cf8" stroke-width="1.5" />
+    <text x="0" y="-6" fill="#f8fafc" font-size="14" font-weight="700" text-anchor="middle">Cycle Detected?</text>
+    <text x="0" y="14" fill="#c7d2fe" font-size="11" font-family="monospace" text-anchor="middle">graphlib.CycleError caught?</text>
+  </g>
+
+  <!-- Connector I -> J (YES -> Flag Circular Ref) -->
+  <line x1="850" y1="874" x2="1040" y2="874" stroke="#f43f5e" stroke-width="2" marker-end="url(#arrowRose)"/>
+  <rect x="890" y="854" width="40" height="20" rx="4" fill="#881337" />
+  <text x="910" y="868" fill="#fecdd3" font-size="11" font-weight="700" text-anchor="middle">YES</text>
+
+  <!-- Node J: Circular Ref Error -->
+  <g transform="translate(1045, 842)">
+    <rect width="280" height="64" rx="8" fill="#4c0519" stroke="#e11d48" stroke-width="1.5" />
+    <text x="140" y="28" fill="#fda4af" font-size="13" font-weight="700" text-anchor="middle">Flag CIRCULAR_REFERENCE</text>
+    <text x="140" y="48" fill="#fecdd3" font-size="11" text-anchor="middle">Extracts exact loop path: A &#8594; B &#8594; C &#8594; A</text>
+  </g>
+
+  <!-- Connector I -> K (NO -> Order Established) -->
+  <line x1="700" y1="924" x2="700" y2="968" stroke="#10b981" stroke-width="2" marker-end="url(#arrowEmerald)"/>
+  <rect x="710" y="934" width="34" height="20" rx="4" fill="#064e3b" />
+  <text x="727" y="948" fill="#a7f3d0" font-size="11" font-weight="700" text-anchor="middle">NO</text>
+
+  <!-- Node K: Parent-Before-Child Order -->
+  <g transform="translate(440, 970)">
+    <rect width="520" height="70" rx="10" fill="url(#cardGrad)" stroke="#10b981" stroke-width="1.5" />
+    <text x="260" y="28" fill="#34d399" font-size="15" font-weight="700" text-anchor="middle">5. Deterministic Parent-Before-Child Topological Order</text>
+    <text x="260" y="50" fill="#94a3b8" font-size="12" text-anchor="middle">Calculated via ts.static_order() // Guarantees parents are created before children</text>
+  </g>
+
+  <!-- Connector K -> L -->
+  <line x1="700" y1="1040" x2="700" y2="1078" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- SECTION 4: DATABASE & TRANSITION VALIDATION -->
+  <!-- Node L: DB Lookups & Type Transitions -->
+  <g transform="translate(420, 1080)">
+    <rect width="560" height="82" rx="10" fill="url(#cardGrad)" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="280" y="28" fill="#f8fafc" font-size="15" font-weight="700" text-anchor="middle">6. Phase 3: Batch Database Lookups &amp; Type Matrix</text>
+    <text x="280" y="50" fill="#cbd5e1" font-size="12" text-anchor="middle">Batch queries existing codes, parent status (ACTIVE), active departments</text>
+    <text x="280" y="68" fill="#38bdf8" font-size="11" font-family="monospace" text-anchor="middle">Enforces LocationType.is_root_type &amp; LocationTypeTransition matrix</text>
+  </g>
+
+  <!-- Connector L -> M -->
+  <line x1="700" y1="1162" x2="700" y2="1200" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Node M: Scope Enforcement -->
+  <g transform="translate(420, 1202)">
+    <rect width="560" height="80" rx="10" fill="url(#cardGrad)" stroke="#f59e0b" stroke-width="1.5" />
+    <text x="280" y="28" fill="#fbbf24" font-size="15" font-weight="700" text-anchor="middle">7. Phase 4: Stage 3F Location Scope Boundary Verification</text>
+    <text x="280" y="50" fill="#cbd5e1" font-size="12" text-anchor="middle">Restricted users prohibited from creating roots (parent_code == None)</text>
+    <text x="280" y="68" fill="#fde68a" font-size="11" font-family="monospace" text-anchor="middle">Enforces is_location_in_user_scope on referenced parent hierarchy</text>
+  </g>
+
+  <!-- Connector M -> O -->
+  <line x1="700" y1="1282" x2="700" y2="1324" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- SECTION 5: DRY-RUN OUTCOME DETERMINATION -->
+  <!-- Decision O: Any Errors? (Diamond) -->
+  <g transform="translate(700, 1380)">
+    <path d="M 0 -46 L 140 0 L 0 46 L -140 0 Z" fill="url(#cardGrad)" stroke="#94a3b8" stroke-width="1.5" />
+    <text x="0" y="-4" fill="#f8fafc" font-size="14" font-weight="700" text-anchor="middle">Any Errors Found?</text>
+    <text x="0" y="16" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="middle">total_invalid_rows &gt; 0?</text>
+  </g>
+
+  <!-- Connector O -> P (YES -> Errors) -->
+  <line x1="840" y1="1380" x2="1000" y2="1380" stroke="#f43f5e" stroke-width="2" marker-end="url(#arrowRose)"/>
+  <rect x="875" y="1360" width="40" height="20" rx="4" fill="#881337" />
+  <text x="895" y="1374" fill="#fecdd3" font-size="11" font-weight="700" text-anchor="middle">YES</text>
+
+  <!-- Node P: Return Error Report -->
+  <g transform="translate(1005, 1340)">
+    <rect width="330" height="80" rx="10" fill="url(#roseGrad)" stroke="#fb7185" stroke-width="1.5" />
+    <text x="165" y="28" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">can_commit = false</text>
+    <text x="165" y="48" fill="#ffe4e6" font-size="12" text-anchor="middle">Return Structured Row-Level Errors</text>
+    <text x="165" y="66" fill="#fecdd3" font-size="11" font-family="monospace" text-anchor="middle">Client-Downloadable CSV Error Sheet</text>
+  </g>
+
+  <!-- Connector O -> Q (NO -> Validation Token) -->
+  <line x1="560" y1="1380" x2="400" y2="1380" stroke="#10b981" stroke-width="2" marker-end="url(#arrowEmerald)"/>
+  <rect x="445" y="1360" width="34" height="20" rx="4" fill="#064e3b" />
+  <text x="462" y="1374" fill="#a7f3d0" font-size="11" font-weight="700" text-anchor="middle">NO</text>
+
+  <!-- Node Q: Generate validation_token -->
+  <g transform="translate(65, 1340)">
+    <rect width="330" height="80" rx="10" fill="url(#emeraldGrad)" stroke="#34d399" stroke-width="1.5" filter="url(#glow)"/>
+    <text x="165" y="28" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">can_commit = true</text>
+    <text x="165" y="48" fill="#d1fae5" font-size="12" text-anchor="middle">Generate Signed validation_token</text>
+    <text x="165" y="66" fill="#a7f3d0" font-size="11" font-family="monospace" text-anchor="middle">HMAC-SHA256(file_hash + user_id)</text>
+  </g>
+
+  <!-- Connector Q -> Commit Footer -->
+  <line x1="230" y1="1420" x2="230" y2="1470" stroke="#10b981" stroke-width="2" stroke-dasharray="4" marker-end="url(#arrowEmerald)"/>
+
+  <!-- Footer Step: Atomic Commit -->
+  <g transform="translate(65, 1475)">
+    <rect width="1270" height="95" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+    <rect x="20" y="20" width="120" height="24" rx="4" fill="#0369a1" />
+    <text x="80" y="36" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">COMMIT STEP</text>
+    
+    <text x="155" y="37" fill="#f8fafc" font-size="15" font-weight="700">POST /api/v1/locations/import/commit (validation_token + File Re-verification)</text>
+    <text x="20" y="65" fill="#94a3b8" font-size="12">Executes atomic single-transaction commit in Topological Order: creates parents before children, allocates AUTO codes, emits per-node LOCATION_CREATED audit events, and writes batch LOCATION_IMPORT_COMMITTED audit log.</text>
+    <text x="20" y="82" fill="#38bdf8" font-size="11" font-family="monospace">Zero partial state on error: Automatic PostgreSQL transactional rollback</text>
+  </g>
+</svg>
+</body>
+</html>

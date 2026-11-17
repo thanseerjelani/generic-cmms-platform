@@ -7,9 +7,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
+from app.core.exceptions import NotFoundError
 from app.database.session import DbSession
 from app.modules.access_control.dependencies import require_active_user, require_permission
 from app.modules.identity.models import User
+from app.modules.locations.schemas.scope_admin import (
+    UserLocationScopesOut,
+    UserLocationScopesReplaceRequest,
+)
+from app.modules.locations.services.scope_admin_service import LocationScopeAdminService
 from app.modules.teams.schemas import TeamOut
 from app.modules.teams.service import TeamService
 from app.modules.users.schemas import (
@@ -28,7 +34,6 @@ from app.modules.users.schemas import (
     UserStatusUpdateRequest,
     UserUpdateRequest,
 )
-from app.core.exceptions import NotFoundError
 from app.modules.users.service import UserService
 
 router = APIRouter(tags=["users"])
@@ -437,3 +442,46 @@ async def list_user_teams(
     user = await user_service._resolve_user(current_user, user_identifier)
     team_service = TeamService(db)
     return await team_service.list_teams(actor=current_user, user_id=user.id)
+
+
+# ── Location Scope Administration ────────────────────────────────────────────
+
+
+@router.get(
+    "/users/{user_id}/location-scopes",
+    response_model=UserLocationScopesOut,
+    summary="Get user location scopes",
+    description="Inspect user location access scope configuration and assigned roots.",
+)
+async def get_user_location_scopes(
+    user_id: UUID,
+    db: DbSession,
+    current_user: Annotated[
+        User, Depends(require_permission("locations.manage_scopes"))
+    ],
+) -> UserLocationScopesOut:
+    """Retrieve location access scope configuration for a user."""
+    service = LocationScopeAdminService(db)
+    return await service.get_user_scopes(user_id, current_user)
+
+
+@router.put(
+    "/users/{user_id}/location-scopes",
+    response_model=UserLocationScopesOut,
+    summary="Replace user location scopes",
+    description="Atomically replace user location access scope configuration.",
+)
+async def replace_user_location_scopes(
+    user_id: UUID,
+    payload: UserLocationScopesReplaceRequest,
+    db: DbSession,
+    current_user: Annotated[
+        User, Depends(require_permission("locations.manage_scopes"))
+    ],
+) -> UserLocationScopesOut:
+    """Atomically set, replace, or clear location access scopes for a user."""
+    service = LocationScopeAdminService(db)
+    result = await service.replace_user_scopes(user_id, payload, current_user)
+    await db.commit()
+    return result
+
