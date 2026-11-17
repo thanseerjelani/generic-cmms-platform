@@ -16,6 +16,7 @@ export default defineConfig({
 
   server: {
     port: 3000,
+    host: true,
     // Proxy API requests to the backend during local development.
     // Avoids CORS issues when the frontend and backend run on different ports.
     proxy: {

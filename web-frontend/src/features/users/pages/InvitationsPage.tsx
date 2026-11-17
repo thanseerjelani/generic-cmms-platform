@@ -154,14 +154,9 @@ export function InvitationsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            User Invitations
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Invite employees and technicians, track token status, and handle dispatch lifecycles.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Invite employees and technicians, track token status, and handle dispatch lifecycles.
+        </p>
 
         {canInvite && (
           <Button
@@ -351,7 +346,7 @@ export function InvitationsPage() {
                   id="full_name"
                   label="Full Name"
                   required
-                  placeholder="e.g. Marcus Vance"
+                  placeholder="Enter Full Name"
                   error={errors.full_name?.message}
                   {...register('full_name')}
                 />
@@ -360,7 +355,7 @@ export function InvitationsPage() {
                   id="email"
                   label="Business Email"
                   required
-                  placeholder="marcus.vance@plant.acme.com"
+                  placeholder="Enter Email"
                   error={errors.email?.message}
                   {...register('email')}
                 />

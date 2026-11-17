@@ -21,7 +21,7 @@ interface MaintOpsLogoProps {
 const sizeConfig = {
   sm: { icon: 'h-8 w-8', text: 'text-base', descriptor: 'text-[10px]' },
   md: { icon: 'h-11 w-11', text: 'text-xl', descriptor: 'text-xs' },
-  lg: { icon: 'h-14 w-14', text: 'text-2xl', descriptor: 'text-sm' },
+  lg: { icon: 'h-16 w-16', text: 'text-3xl', descriptor: 'text-sm' },
   xl: { icon: 'h-20 w-20', text: 'text-3xl', descriptor: 'text-xs' },
 };
 

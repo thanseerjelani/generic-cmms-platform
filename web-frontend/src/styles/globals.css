@@ -1,141 +1,137 @@
 /* ──────────────────────────────────────────────────────────────────────────────
-   MaintOps — MAINT OPS Design System v2.0 Global Styles
+   CMMS Platform — Global styles
    Tailwind CSS v3 directives + CSS custom property design tokens.
 
-   Typography: Space Grotesk (display), Inter (body), JetBrains Mono (mono).
+   Font imports (Inter, Manrope, JetBrains Mono) are configured in
+   tailwind.config.js and should be loaded via a <link> in index.html or
+   through a @import url() if preferred.
    ────────────────────────────────────────────────────────────────────────────── */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Manrope:wght@200..800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ── shadcn/ui CSS variable token system — MAINT OPS Design System v2.0 ──── */
+/* ── shadcn/ui CSS variable token system ───────────────────────────────────── */
 @layer base {
   :root {
-    /* ── Daylight / High-Glare Field Mode (Light Theme) ──────────────────── */
-    --background: 210 17% 96%;
-    /* #f4f6f8 Page canvas behind cards and tables */
-    --foreground: 222 47% 11%;
-    /* #0f172a High-contrast text, primary headings */
+    /* ── Industrial Volt — Light theme ────────────────────────────────────── */
+    --background: 220 18% 96%;
+    /* #F2F4F8 Cool canvas */
+    --foreground: 222 28% 12%;
+    /* #16202E Deep navy text */
 
     --card: 0 0% 100%;
-    /* #ffffff Primary surface for tables, cards, modals */
-    --card-foreground: 222 47% 11%;
+    /* #FFFFFF Surface */
+    --card-foreground: 222 28% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 222 28% 12%;
 
-    --primary: 224 76% 48%;
-    /* #1d4ed8 Brand, primary CTAs, active bars */
+    --primary: 217 91% 54%;
+    /* #2563EB Electric blue */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 20% 88%;
-    /* #e2e8f0 Secondary action buttons, filter pills */
-    --secondary-foreground: 215 20% 30%;
+    --secondary: 220 14% 46%;
+    /* #64748B Slate */
+    --secondary-foreground: 0 0% 100%;
 
-    --muted: 214 22% 94%;
-    /* #eef1f5 Table headers, recessed telemetry wells */
-    --muted-foreground: 215 16% 35%;
-    /* #475569 Secondary text, engineering units */
+    --muted: 220 16% 92%;
+    /* #E8EBF0 */
+    --muted-foreground: 220 14% 42%;
+    /* #5E6D82 High-contrast readable slate */
 
     --accent: 199 89% 48%;
     /* #06B6D4 Cyan accent */
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 60%;
-    /* #ef4444 */
+    --destructive: 0 84% 57%;
+    /* #EF4444 */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 213 18% 88%;
-    /* #dce1e8 Crisp 1px structural gridlines */
-    --input: 213 18% 88%;
-    --ring: 224 76% 48%;
+    --border: 220 15% 87%;
+    /* #D4D9E3 */
+    --input: 220 15% 87%;
+    --ring: 217 91% 54%;
 
-    --radius: 0.5rem;
-    /* 8px — rounded-lg for modals */
+    --radius: 0.625rem;
+    /* 10px */
 
-    /* Semantic status tokens */
-    --success: 160 60% 45%;
-    /* #10b981 */
+    /* Semantic tokens */
+    --success: 158 64% 38%;
+    /* #16A34A */
     --warning: 38 92% 50%;
-    /* #f59e0b */
-    --info: 199 89% 48%;
-    /* #0ea5e9 */
+    /* #F59E0B */
+    --info: 217 91% 54%;
 
     /* Glow tokens */
-    --glow-primary: 224 76% 48%;
+    --glow-primary: 217 91% 54%;
     --glow-accent: 199 89% 48%;
-
-    /* Sidebar (dark anchored nav rail) */
-    --sidebar-bg: 222 47% 11%;
-    /* #0f172a */
-    --sidebar-fg: 210 17% 82%;
-    --sidebar-border: 222 26% 14%;
-    --sidebar-item-hover: 222 26% 14%;
-    --sidebar-item-active-bg: 224 76% 20%;
-    --sidebar-item-active-fg: 224 76% 82%;
-    --sidebar-muted: 215 16% 47%;
+    --sidebar-bg: 222 28% 9%;
+    --sidebar-fg: 220 18% 80%;
+    --sidebar-border: 220 14% 16%;
+    --sidebar-item-hover: 220 18% 14%;
+    --sidebar-item-active-bg: 217 91% 20%;
+    --sidebar-item-active-fg: 217 91% 82%;
+    --sidebar-muted: 220 14% 50%;
   }
 
   .dark {
-    /* ── Control Room / Low-Light Plant Floor Mode (Dark Theme) ────────────── */
-    --background: 222 40% 5%;
-    /* #090d14 Deep carbon slate */
-    --foreground: 210 25% 95%;
-    /* #f1f5f9 High-contrast text */
+    /* ── Industrial Volt — Dark theme (primary experience) ─────────────────── */
+    --background: 222 28% 7%;
+    /* #0C1016 Deep space */
+    --foreground: 214 25% 90%;
+    /* #DDE4EE Primary text */
 
-    --card: 222 30% 10%;
-    /* #111722 Card, table, and modal surfaces */
-    --card-foreground: 210 25% 95%;
+    --card: 222 26% 10%;
+    /* #121A24 Primary surface */
+    --card-foreground: 214 25% 90%;
 
-    --popover: 222 30% 12%;
-    --popover-foreground: 210 25% 95%;
+    --popover: 222 26% 13%;
+    /* #182230 Elevated surface */
+    --popover-foreground: 214 25% 90%;
 
     --primary: 217 91% 60%;
-    /* #3b82f6 Brand, primary CTAs */
+    /* #3B82F6 Primary blue */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 215 25% 17%;
-    /* #1e293b Hover states, secondary buttons */
-    --secondary-foreground: 210 25% 88%;
+    --secondary: 215 20% 55%;
+    /* #7A90AA */
+    --secondary-foreground: 0 0% 100%;
 
-    --muted: 222 25% 14%;
-    /* #18202f Input backgrounds, table headers */
-    --muted-foreground: 215 18% 60%;
-    /* #8b9bb4 Secondary text, inactive icons */
+    --muted: 222 22% 14%;
+    /* #1B2434 */
+    --muted-foreground: 215 18% 58%;
+    /* #7E9AB8 */
 
     --accent: 199 89% 56%;
     /* #22D3EE Cyan accent */
-    --accent-foreground: 222 40% 5%;
+    --accent-foreground: 222 28% 7%;
 
     --destructive: 0 84% 65%;
     /* #F87171 */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 222 22% 20%;
-    /* #232e42 Crisp 1px structural borders */
-    --input: 222 22% 20%;
+    --border: 222 20% 18%;
+    /* #222D3D */
+    --input: 222 20% 18%;
     --ring: 217 91% 60%;
 
-    /* Semantic status tokens */
-    --success: 160 60% 52%;
+    /* Semantic tokens */
+    --success: 158 64% 52%;
     /* #34D399 */
     --warning: 38 92% 58%;
     /* #FCD34D */
-    --info: 199 89% 56%;
+    --info: 217 91% 60%;
 
     /* Glow tokens */
     --glow-primary: 217 91% 60%;
     --glow-accent: 199 89% 56%;
-
-    /* Sidebar (recessed dark) */
-    --sidebar-bg: 222 48% 4%;
-    /* #06090e */
+    --sidebar-bg: 222 28% 6%;
     --sidebar-fg: 214 20% 75%;
-    --sidebar-border: 222 25% 12%;
-    --sidebar-item-hover: 222 25% 12%;
+    --sidebar-border: 222 22% 13%;
+    --sidebar-item-hover: 222 22% 12%;
     --sidebar-item-active-bg: 217 80% 18%;
     --sidebar-item-active-fg: 217 85% 76%;
     --sidebar-muted: 215 18% 45%;

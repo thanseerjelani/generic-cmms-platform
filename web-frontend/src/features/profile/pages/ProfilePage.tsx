@@ -7,12 +7,10 @@ import {
   CheckCircle2,
   Clock,
   Crown,
-  Edit2,
   Edit3,
   Layers,
   Lock,
   Mail,
-  Phone,
   RefreshCw,
   Search,
   Send,
@@ -29,15 +27,14 @@ import { NameField, PhoneField, TextField } from '@/components/forms';
 import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { PagePillTabs } from '@/components/ui/PillNav';
 import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { formatDate } from '@/lib/utils';
 import {
   emailChangeSchema,
-  preferredDisplayNameSchema,
   userEditSchema,
   type EmailChangeFormData,
-  type PreferredDisplayNameFormData,
   type UserEditFormData,
 } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
@@ -83,15 +80,11 @@ export function ProfilePage() {
     null
   );
 
-  // Self-Service Preferred Name Modal
-  const [preferredModalOpen, setPreferredModalOpen] = useState(false);
-  const [isSavingPreferred, setIsSavingPreferred] = useState(false);
+  // Inline overview edit
+  const [isEditingOverview, setIsEditingOverview] = useState(false);
+  const [isSavingOverview, setIsSavingOverview] = useState(false);
 
-  // Admin Official Edit Modal
-  const [adminEditModalOpen, setAdminEditModalOpen] = useState(false);
-  const [isSavingOfficial, setIsSavingOfficial] = useState(false);
-
-  // Email Change Modal
+  // Email Change Modal (verification flow still uses modal)
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [isSubmittingEmail, setIsSubmittingEmail] = useState(false);
 
@@ -99,24 +92,13 @@ export function ProfilePage() {
   const [permSearch, setPermSearch] = useState('');
   const [selectedModule, setSelectedModule] = useState('ALL');
 
-  // Form for preferred display name
+  // Inline overview form (preferred always; official fields when permitted)
   const {
-    register: registerPreferred,
-    handleSubmit: handleSubmitPreferred,
-    reset: resetPreferred,
-    formState: { errors: preferredErrors },
-  } = useForm<PreferredDisplayNameFormData>({
-    resolver: zodResolver(preferredDisplayNameSchema),
-    defaultValues: { preferred_display_name: '' },
-  });
-
-  // Form for admin official profile
-  const {
-    register: registerOfficial,
-    handleSubmit: handleSubmitOfficial,
-    control: controlOfficial,
-    reset: resetOfficial,
-    formState: { errors: officialErrors },
+    register: registerOverview,
+    handleSubmit: handleSubmitOverview,
+    control: controlOverview,
+    reset: resetOverview,
+    formState: { errors: overviewErrors },
   } = useForm<UserEditFormData>({
     resolver: zodResolver(userEditSchema),
     defaultValues: {
@@ -217,53 +199,62 @@ export function ProfilePage() {
     return map;
   }, [filteredPermissions]);
 
-  // Handle Preferred Name Submit
-  const onSavePreferred = async (data: PreferredDisplayNameFormData) => {
-    setIsSavingPreferred(true);
-    setFeedback(null);
-    try {
-      const updated = await usersApi.updateMyProfile({
-        preferred_display_name: data.preferred_display_name?.trim() || null,
-      });
-      setProfile(updated);
-      setPreferredModalOpen(false);
-      setFeedback({ type: 'success', message: 'Preferred display name updated successfully.' });
-    } catch (err: unknown) {
-      const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to update preferred display name.',
-      });
-    } finally {
-      setIsSavingPreferred(false);
-    }
+  const beginOverviewEdit = () => {
+    if (!profile) return;
+    resetOverview({
+      full_name: profile.full_name,
+      preferred_display_name: profile.preferred_display_name || '',
+      mobile_number: profile.mobile_number || '',
+      employee_id: profile.employee_id || '',
+      department_id: profile.department?.id || '',
+    });
+    setIsEditingOverview(true);
   };
 
-  // Handle Admin Official Profile Submit
-  const onSaveOfficial = async (data: UserEditFormData) => {
+  const cancelOverviewEdit = () => {
+    setIsEditingOverview(false);
     if (!profile) return;
-    setIsSavingOfficial(true);
+    resetOverview({
+      full_name: profile.full_name,
+      preferred_display_name: profile.preferred_display_name || '',
+      mobile_number: profile.mobile_number || '',
+      employee_id: profile.employee_id || '',
+      department_id: profile.department?.id || '',
+    });
+  };
+
+  const onSaveOverview = async (data: UserEditFormData) => {
+    if (!profile) return;
+    setIsSavingOverview(true);
     setFeedback(null);
     try {
-      await usersApi.updateUser(profile.id, {
-        full_name: data.full_name,
-        preferred_display_name: data.preferred_display_name?.trim() || null,
-        mobile_number: data.mobile_number?.trim() || null,
-        employee_id: data.employee_id?.trim() || null,
-        department_id: data.department_id || null,
-      });
-      const fresh = await usersApi.getMyProfile();
-      setProfile(fresh);
-      setAdminEditModalOpen(false);
-      setFeedback({ type: 'success', message: 'Official profile updated successfully.' });
+      if (canManageProfiles) {
+        await usersApi.updateUser(profile.id, {
+          full_name: data.full_name,
+          preferred_display_name: data.preferred_display_name?.trim() || null,
+          mobile_number: data.mobile_number?.trim() || null,
+          employee_id: data.employee_id?.trim() || null,
+          department_id: data.department_id || null,
+        });
+        const fresh = await usersApi.getMyProfile();
+        setProfile(fresh);
+        setFeedback({ type: 'success', message: 'Profile updated successfully.' });
+      } else {
+        const updated = await usersApi.updateMyProfile({
+          preferred_display_name: data.preferred_display_name?.trim() || null,
+        });
+        setProfile(updated);
+        setFeedback({ type: 'success', message: 'Preferred display name updated successfully.' });
+      }
+      setIsEditingOverview(false);
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
       setFeedback({
         type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to update official profile.',
+        message: errorObj.response?.data?.message || 'Failed to update profile.',
       });
     } finally {
-      setIsSavingOfficial(false);
+      setIsSavingOverview(false);
     }
   };
 
@@ -334,7 +325,7 @@ export function ProfilePage() {
 
   if (isLoading) {
     return (
-      <SubPageContainer data-testid="profile-page" className="max-w-6xl">
+      <SubPageContainer data-testid="profile-page" className="w-full">
         <div className="space-y-6 animate-pulse">
           <div className="h-28 rounded-lg border border-border bg-card p-6" />
           <div className="h-10 w-80 rounded-lg bg-muted" />
@@ -349,7 +340,7 @@ export function ProfilePage() {
 
   if (error || !profile) {
     return (
-      <SubPageContainer data-testid="profile-page" className="max-w-6xl">
+      <SubPageContainer data-testid="profile-page" className="w-full">
         <div className="max-w-2xl mx-auto py-12 space-y-4">
           <Alert type="error" title="Profile Unavailable">
             {error || 'Profile could not be loaded.'}
@@ -363,19 +354,13 @@ export function ProfilePage() {
     );
   }
 
-  const initials = profile.full_name
-    .split(' ')
-    .map((n) => n[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
   const roles = profile.roles || [];
-  const displayName = profile.preferred_display_name || profile.full_name;
+  const officialLocked = !canManageProfiles;
 
   return (
-    <SubPageContainer data-testid="profile-page" className="max-w-6xl">
+    <SubPageContainer data-testid="profile-page" className="w-full">
+      <h1 className="sr-only">My Profile</h1>
+
       {/* ── Feedback Banner ──────────────────────────────────────────────── */}
       {feedback && (
         <Alert
@@ -420,235 +405,220 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* ── Page Header / Identity Card ─────────────────────────────────── */}
-      <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent font-display text-2xl font-bold text-white shadow-md">
-              {initials}
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                  {displayName}
-                </h1>
-                <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground">
-                  {profile.user_code}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${profile.status === 'ACTIVE'
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                      : 'bg-destructive/10 text-destructive border border-destructive/20'
-                    }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${profile.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-destructive'
-                      }`}
-                  />
-                  {profile.status}
-                </span>
-              </div>
-
-              {profile.preferred_display_name && (
-                <div className="text-xs text-muted-foreground">
-                  Official name: <span className="font-medium text-foreground">{profile.full_name}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1 font-mono">
-                  <Mail className="h-3.5 w-3.5" />
-                  {profile.email}
-                </span>
-                {profile.mobile_number && (
-                  <span className="flex items-center gap-1 font-mono">
-                    <Phone className="h-3.5 w-3.5" />
-                    {profile.mobile_number}
-                  </span>
-                )}
-                {profile.organization && (
-                  <span className="flex items-center gap-1">
-                    <Building2 className="h-3.5 w-3.5" />
-                    {profile.organization.name}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Role Badges & Actions */}
-          <div className="flex flex-col sm:items-end gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {roles.map((r) => (
-                <span
-                  key={r.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-                >
-                  <Shield className="h-3 w-3" />
-                  {r.name}
-                </span>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2 mt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  resetPreferred({ preferred_display_name: profile.preferred_display_name || '' });
-                  setPreferredModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 text-xs"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-                Edit Display Name
-              </Button>
-
-              {canManageProfiles && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    resetOfficial({
-                      full_name: profile.full_name,
-                      preferred_display_name: profile.preferred_display_name || '',
-                      mobile_number: profile.mobile_number || '',
-                      employee_id: profile.employee_id || '',
-                      department_id: profile.department?.id || '',
-                    });
-                    setAdminEditModalOpen(true);
-                  }}
-                  className="flex items-center gap-1.5 text-xs text-primary"
-                >
-                  <Edit2 className="h-3.5 w-3.5" />
-                  Edit Official Info
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* ── Navigation Tabs ────────────────────────────────────────────── */}
-      <div className="flex border-b border-border space-x-2 sm:space-x-4 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab('overview')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'overview'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <UserIcon className="h-4 w-4" />
-          Profile Overview
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('work')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'work'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <Building2 className="h-4 w-4" />
-          Organization &amp; Work
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('permissions')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'permissions'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <ShieldCheck className="h-4 w-4" />
-          Roles &amp; Effective Permissions
-          {effectivePerms && (
-            <span className="ml-1 rounded-full bg-primary/10 text-primary px-2 py-0.2 text-[10px] font-mono font-bold">
-              {effectivePerms.total_permissions}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('security')}
-          className={`flex items-center gap-2 pb-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'security'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <Lock className="h-4 w-4" />
-          Account Security
-        </button>
-      </div>
+      <PagePillTabs
+        ariaLabel="My Profile sections"
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as TabKey)}
+        items={[
+          {
+            id: 'overview',
+            label: 'Profile Overview',
+            icon: <UserIcon className="h-4 w-4" />,
+          },
+          {
+            id: 'work',
+            label: 'Organization & Work',
+            icon: <Building2 className="h-4 w-4" />,
+          },
+          {
+            id: 'permissions',
+            label: effectivePerms
+              ? `Roles & Effective Permissions (${effectivePerms.total_permissions})`
+              : 'Roles & Effective Permissions',
+            icon: <ShieldCheck className="h-4 w-4" />,
+          },
+          {
+            id: 'security',
+            label: 'Account Security',
+            icon: <Lock className="h-4 w-4" />,
+          },
+        ]}
+      />
 
       {/* ── Tab 1: Profile Overview ────────────────────────────────────── */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
-            <div className="flex items-center justify-between">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <form
+            onSubmit={handleSubmitOverview(onSaveOverview)}
+            className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm xl:col-span-2"
+            noValidate
+          >
+            <div className="flex items-center justify-between gap-3">
               <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
                 <UserIcon className="h-4 w-4 text-primary" />
                 Personal Identification
               </h3>
-              <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                <Lock className="h-3 w-3" /> Official records managed by Admin
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg border border-border p-3 bg-muted/20">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Preferred Display Name
-                </span>
-                <div className="font-semibold text-foreground mt-0.5 flex items-center justify-between">
-                  <span>{profile.preferred_display_name || 'Not set'}</span>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-border p-3 bg-muted/20">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Full / Legal Name
-                </span>
-                <div className="font-semibold text-foreground mt-0.5">{profile.full_name}</div>
-              </div>
-
-              <div className="rounded-lg border border-border p-3 bg-muted/20">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">User ID</span>
-                <div className="font-mono font-semibold text-foreground mt-0.5">{profile.user_code}</div>
-              </div>
-
-              <div className="rounded-lg border border-border p-3 bg-muted/20">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Employee ID
-                </span>
-                <div className="font-mono text-foreground mt-0.5">{profile.employee_id || 'Not assigned'}</div>
-              </div>
-
-              <div className="rounded-lg border border-border p-3 bg-muted/20">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Email Address
-                </span>
-                <div className="font-mono text-foreground mt-0.5 break-all">{profile.email}</div>
-                {pendingEmailChange && (
-                  <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
-                    Pending change to: {pendingEmailChange.new_email}
-                  </div>
+              <div className="flex items-center gap-2">
+                {!isEditingOverview ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={beginOverviewEdit}
+                    className="flex items-center gap-1.5 text-xs"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Edit Profile
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={cancelOverviewEdit}
+                      disabled={isSavingOverview}
+                      className="text-xs"
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={isSavingOverview} className="text-xs">
+                      {isSavingOverview ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                  </>
                 )}
               </div>
+            </div>
 
-              <div className="rounded-lg border border-border p-3 bg-muted/20">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Phone Number
-                </span>
-                <div className="font-mono text-foreground mt-0.5">{profile.mobile_number || 'Not provided'}</div>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {isEditingOverview ? (
+                <>
+                  <TextField
+                    id="overview-preferred-name"
+                    label="Preferred Display Name"
+                    placeholder="Enter Display Name"
+                    {...registerOverview('preferred_display_name')}
+                    error={overviewErrors.preferred_display_name?.message}
+                  />
+                  <NameField
+                    id="overview-full-name"
+                    label="Full / Legal Name"
+                    required
+                    disabled={officialLocked}
+                    className={officialLocked ? 'cursor-not-allowed opacity-80' : undefined}
+                    {...registerOverview('full_name')}
+                    error={overviewErrors.full_name?.message}
+                  />
+                  <TextField
+                    id="overview-employee-id"
+                    label="Employee ID"
+                    placeholder="Enter Employee ID"
+                    disabled={officialLocked}
+                    className={officialLocked ? 'cursor-not-allowed opacity-80' : undefined}
+                    {...registerOverview('employee_id')}
+                    error={overviewErrors.employee_id?.message}
+                  />
+                  <div>
+                    <label htmlFor="overview-dept-select" className="mb-1 block text-xs font-semibold text-foreground">
+                      Department
+                    </label>
+                    <select
+                      id="overview-dept-select"
+                      disabled={officialLocked}
+                      {...registerOverview('department_id')}
+                      className={`h-9 w-full rounded border border-border bg-muted/60 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-primary ${
+                        officialLocked ? 'cursor-not-allowed opacity-80 bg-muted/40' : ''
+                      }`}
+                    >
+                      <option value="">Unassigned</option>
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name} ({d.department_code})
+                        </option>
+                      ))}
+                      {profile.department &&
+                        !departments.some((d) => d.id === profile.department?.id) && (
+                          <option value={profile.department.id}>
+                            {profile.department.name} ({profile.department.department_code})
+                          </option>
+                        )}
+                    </select>
+                  </div>
+                  <div>
+                    <TextField
+                      id="overview-email"
+                      label="Email Address"
+                      value={profile.email}
+                      disabled
+                      readOnly
+                      className="cursor-not-allowed opacity-80"
+                    />
+                    {pendingEmailChange && (
+                      <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                        Pending change to: {pendingEmailChange.new_email}
+                      </div>
+                    )}
+                  </div>
+                  <PhoneField
+                    id="overview-phone"
+                    name="mobile_number"
+                    label="Phone Number"
+                    control={controlOverview}
+                    disabled={officialLocked}
+                    error={overviewErrors.mobile_number?.message}
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="rounded-lg border border-border p-3 bg-muted/20">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      Preferred Display Name
+                    </span>
+                    <div className="font-semibold text-foreground mt-0.5">
+                      {profile.preferred_display_name || 'Not set'}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border p-3 bg-muted/20">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      Full / Legal Name
+                    </span>
+                    <div className="font-semibold text-foreground mt-0.5">{profile.full_name}</div>
+                  </div>
+                  <div className="rounded-lg border border-border p-3 bg-muted/20">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      Employee ID
+                    </span>
+                    <div className="font-mono text-foreground mt-0.5">
+                      {profile.employee_id || 'Not assigned'}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border p-3 bg-muted/20">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      Department
+                    </span>
+                    <div className="font-semibold text-foreground mt-0.5">
+                      {profile.department ? profile.department.name : 'Unassigned'}
+                    </div>
+                    {profile.department && (
+                      <div className="font-mono text-[11px] text-muted-foreground mt-0.5">
+                        {profile.department.department_code}
+                      </div>
+                    )}
+                  </div>
+                  <div className="rounded-lg border border-border p-3 bg-muted/20">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      Email Address
+                    </span>
+                    <div className="font-mono text-foreground mt-0.5 break-all">{profile.email}</div>
+                    {pendingEmailChange && (
+                      <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                        Pending change to: {pendingEmailChange.new_email}
+                      </div>
+                    )}
+                  </div>
+                  <div className="rounded-lg border border-border p-3 bg-muted/20 sm:col-span-2">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                      Phone Number
+                    </span>
+                    <div className="font-mono text-foreground mt-0.5">
+                      {profile.mobile_number || 'Not provided'}
+                    </div>
+                  </div>
+                </>
+              )}
 
-              <div className="rounded-lg border border-border p-3 bg-muted/20 col-span-2">
+              <div className="rounded-lg border border-border p-3 bg-muted/20 sm:col-span-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <Clock className="h-3 w-3 text-primary" />
@@ -702,6 +672,7 @@ export function ProfilePage() {
             {canManageProfiles && (
               <div className="pt-2 border-t border-border flex flex-wrap items-center justify-end gap-2">
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => {
@@ -715,7 +686,7 @@ export function ProfilePage() {
                 </Button>
               </div>
             )}
-          </div>
+          </form>
 
           <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
             <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
@@ -753,7 +724,7 @@ export function ProfilePage() {
       {/* ── Tab 2: Organization & Work Information ─────────────────────── */}
       {activeTab === 'work' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Building2 className="h-4 w-4 text-primary" />
@@ -767,31 +738,6 @@ export function ProfilePage() {
                   Org Code: {profile.organization.organization_code}
                 </div>
               )}
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Layers className="h-4 w-4 text-primary" />
-                <span>Department Assignment</span>
-              </div>
-              <div className="text-sm font-bold text-foreground">
-                {profile.department ? profile.department.name : 'Unassigned'}
-              </div>
-              {profile.department && (
-                <div className="font-mono text-xs text-muted-foreground">
-                  Dept Code: {profile.department.department_code}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <UserIcon className="h-4 w-4 text-primary" />
-                <span>Employee ID</span>
-              </div>
-              <div className="text-sm font-bold font-mono text-foreground">
-                {profile.employee_id || 'Not assigned'}
-              </div>
             </div>
 
             <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
@@ -964,7 +910,7 @@ export function ProfilePage() {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Filter permissions by code, description, or granting role..."
+                placeholder="Search permissions..."
                 value={permSearch}
                 onChange={(e) => setPermSearch(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -1084,141 +1030,6 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* ── Preferred Display Name Edit Modal ─────────────────────────── */}
-      <Modal
-        isOpen={preferredModalOpen}
-        onClose={() => setPreferredModalOpen(false)}
-      >
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <div>
-            <h3 className="text-base font-bold text-foreground">Edit Preferred Display Name</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Choose how your name appears to colleagues throughout the CMMS platform. Your official legal name is preserved.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setPreferredModalOpen(false)}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <form onSubmit={handleSubmitPreferred(onSavePreferred)} className="space-y-4 pt-4">
-          <TextField
-            id="profile-preferred-name-input"
-            label="Preferred Display Name"
-            placeholder="e.g. Marcus, Nick"
-            {...registerPreferred('preferred_display_name')}
-            error={preferredErrors.preferred_display_name?.message}
-            description="Leave blank to use your official legal full name."
-          />
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setPreferredModalOpen(false)}
-              disabled={isSavingPreferred}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSavingPreferred}>
-              {isSavingPreferred ? 'Saving...' : 'Save Display Name'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* ── Admin Official Profile Edit Modal ──────────────────────────── */}
-      {canManageProfiles && (
-        <Modal
-          isOpen={adminEditModalOpen}
-          onClose={() => setAdminEditModalOpen(false)}
-        >
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <div>
-              <h3 className="text-base font-bold text-foreground">Edit Official Profile Information</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Update legal identity and organizational employment context. Changes will be recorded in the audit trail.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setAdminEditModalOpen(false)}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <form onSubmit={handleSubmitOfficial(onSaveOfficial)} className="space-y-4 pt-4">
-            <NameField
-              id="official-fullname-input"
-              label="Legal Full Name"
-              {...registerOfficial('full_name')}
-              error={officialErrors.full_name?.message}
-              required
-            />
-
-            <TextField
-              id="official-preferred-input"
-              label="Preferred Display Name"
-              {...registerOfficial('preferred_display_name')}
-              error={officialErrors.preferred_display_name?.message}
-              description="Optional friendly name"
-            />
-
-            <PhoneField
-              id="official-phone-input"
-              name="mobile_number"
-              label="Mobile Number (E.164)"
-              control={controlOfficial}
-              error={officialErrors.mobile_number?.message}
-            />
-
-            <TextField
-              id="official-empid-input"
-              label="Employee ID"
-              {...registerOfficial('employee_id')}
-              error={officialErrors.employee_id?.message}
-              placeholder="e.g. EMP-001"
-            />
-
-            <div>
-              <label htmlFor="official-dept-select" className="block text-xs font-semibold text-foreground mb-1">
-                Department Assignment
-              </label>
-              <select
-                id="official-dept-select"
-                {...registerOfficial('department_id')}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                <option value="">Unassigned</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.department_code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAdminEditModalOpen(false)}
-                disabled={isSavingOfficial}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSavingOfficial}>
-                {isSavingOfficial ? 'Saving...' : 'Save Official Profile'}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
       {/* ── Initiate Email Change Modal ────────────────────────────────── */}
       {canManageProfiles && (
         <Modal
@@ -1250,7 +1061,7 @@ export function ProfilePage() {
               id="change-email-input"
               label="Proposed New Email Address"
               type="email"
-              placeholder="name@company.com"
+              placeholder="Enter Email Address"
               {...registerEmail('new_email')}
               error={emailErrors.new_email?.message}
               required
