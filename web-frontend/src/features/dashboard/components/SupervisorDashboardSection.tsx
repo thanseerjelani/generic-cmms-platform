@@ -88,7 +88,7 @@ export function SupervisorDashboardSection({
             </Link>
           </Button>
           <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/shifts">
+            <Link to="/departments">
               <Clock className="mr-1.5 h-3.5 w-3.5 text-warning" />
               View Shift Windows
             </Link>

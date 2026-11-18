@@ -3,7 +3,7 @@ import { Slot } from '@radix-ui/react-slot';
 import { Loader2 } from 'lucide-react';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'warning' | 'success';
   size?: 'sm' | 'md' | 'lg' | 'icon';
   isLoading?: boolean;
   asChild?: boolean;
@@ -20,6 +20,8 @@ const variants = {
   outline: 'border border-border bg-transparent text-foreground hover:bg-muted',
   ghost: 'bg-transparent text-foreground hover:bg-muted',
   destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm',
+  warning: 'bg-warning text-white hover:bg-warning/90 shadow-sm',
+  success: 'bg-success text-white hover:bg-success/90 shadow-sm',
 };
 
 const sizes = {

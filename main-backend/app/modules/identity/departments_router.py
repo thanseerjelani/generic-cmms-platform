@@ -183,15 +183,15 @@ async def update_department(
 @router.delete(
     "/{department_id}",
     response_model=DepartmentOut,
-    summary="Archive department",
-    description="Archive a department (lifecycle transition without physical deletion).",
+    summary="Delete department",
+    description="Permanently delete a department. Related users, shifts, teams, and locations are unlinked (SET NULL).",
 )
 async def delete_department(
     department_id: UUID,
     db: DbSession,
     current_user: Annotated[User, Depends(require_permission("departments.manage"))],
 ) -> DepartmentOut:
-    """Archive department to preserve historical associations."""
+    """Hard-delete a department from the organization."""
     stmt = select(Department).where(
         Department.id == department_id,
         Department.organization_id == current_user.organization_id,
@@ -200,15 +200,15 @@ async def delete_department(
     if dept is None:
         raise NotFoundError("Department not found in this organization.")
 
-    dept.status = "ARCHIVED"
-    dept.updated_at = datetime.now(timezone.utc)
+    deleted = DepartmentOut.model_validate(dept)
 
     audit = AuditLog(
-        event_code="DEPARTMENT_ARCHIVED",
+        event_code="DEPARTMENT_DELETED",
         actor_user_id=current_user.id,
         target_type="department",
         target_id=dept.id,
     )
     db.add(audit)
+    await db.delete(dept)
     await db.commit()
-    return dept
+    return deleted

@@ -12,6 +12,8 @@ import { usersApi } from '@/lib/api/users.api';
 import { formatRoleName } from '@/lib/utils';
 import { userEditSchema, type UserEditFormData } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
+import { confirmAction } from '@/store/confirm.store';
+import { toast } from '@/store/toast.store';
 import type { Role, Team, UserDetail, UserListItem } from '@/types/api';
 
 interface UsersPageInternalProps {
@@ -161,15 +163,23 @@ function UsersPageInternal({ onInspect }: UsersPageInternalProps) {
   };
 
   const handleRemoveUserFromTeam = async (teamId: string) => {
-    if (!selectedUser || !window.confirm('Remove user from this team?')) return;
-    setError(null);
+    if (!selectedUser) return;
+    const { confirmed } = await confirmAction({
+      title: 'Confirm Remove',
+      message: 'Are you sure you want to remove this user from the team?',
+      confirmText: 'Remove',
+      variant: 'destructive',
+      showRemarks: false,
+    });
+    if (!confirmed) return;
     try {
       await teamsApi.removeMember(teamId, selectedUser.id);
       const updated = await teamsApi.getUserTeams(selectedUser.id);
       setUserTeams(updated);
+      toast.success('User removed from team.');
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to remove team membership.');
+      toast.error(errorObj.response?.data?.message || 'Failed to remove team membership.');
     }
   };
 

@@ -105,7 +105,7 @@ export function AdminDashboardSection({
           </div>
           <div className="flex items-center justify-between pt-1 border-t border-border/40">
             <p className="text-[11px] text-muted-foreground">Scheduled operating shift windows</p>
-            <Link to="/shifts" className="text-warning hover:text-warning/80 transition-colors">
+            <Link to="/departments" className="text-warning hover:text-warning/80 transition-colors">
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -139,13 +139,7 @@ export function AdminDashboardSection({
           <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
             <Link to="/departments">
               <Boxes className="mr-1.5 h-3.5 w-3.5 text-accent" />
-              Manage Departments
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/shifts">
-              <Clock className="mr-1.5 h-3.5 w-3.5 text-warning" />
-              Manage Shifts
+              Departments & Shifts
             </Link>
           </Button>
           <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">

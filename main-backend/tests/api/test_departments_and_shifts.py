@@ -76,13 +76,19 @@ async def test_department_crud_and_lifecycle(real_db_client: AsyncClient) -> Non
     assert upd_res.status_code == 200
     assert upd_res.json()["description"] == "Updated maintenance operations scope."
 
-    # 4. Admin archives department (soft lifecycle transition)
+    # 4. Admin permanently deletes department
     del_res = await real_db_client.delete(
         f"/api/v1/departments/{dept_id}",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
     assert del_res.status_code == 200
-    assert del_res.json()["status"] == "ARCHIVED"
+    assert del_res.json()["id"] == dept_id
+
+    gone = await real_db_client.get(
+        f"/api/v1/departments/{dept_id}",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+    )
+    assert gone.status_code == 404
 
 
 @pytest.mark.anyio
@@ -167,10 +173,16 @@ async def test_shift_crud_and_lifecycle(real_db_client: AsyncClient) -> None:
     assert upd_shift.status_code == 200
     assert upd_shift.json()["end_time"] == "14:30:00"
 
-    # 4. Admin deactivates shift (soft lifecycle transition)
+    # 4. Admin permanently deletes shift
     del_shift = await real_db_client.delete(
         f"/api/v1/shifts/{shift_id}",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
     assert del_shift.status_code == 200
-    assert del_shift.json()["status"] == "INACTIVE"
+    assert del_shift.json()["id"] == shift_id
+
+    gone_shift = await real_db_client.get(
+        f"/api/v1/shifts/{shift_id}",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+    )
+    assert gone_shift.status_code == 404

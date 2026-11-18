@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 
 import { AcceptInvitationPage } from '@/features/auth/pages/AcceptInvitationPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -18,7 +18,6 @@ import { CreateRolePage } from '@/features/roles/pages/CreateRolePage';
 import { RoleDetailPage } from '@/features/roles/pages/RoleDetailPage';
 import { RolesPage } from '@/features/roles/pages/RolesPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
-import { ShiftsPage } from '@/features/shifts/pages/ShiftsPage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { InvitationsPage } from '@/features/users/pages/InvitationsPage';
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
@@ -79,6 +78,8 @@ const router = createBrowserRouter([
             path: '/locations',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationListPage /> }],
+          },
+          {
             path: '/notifications',
             element: <NotificationsPage />,
           },
@@ -89,8 +90,7 @@ const router = createBrowserRouter([
           },
           {
             path: '/shifts',
-            element: <ProtectedRoute requiredPermission="shifts.read" />,
-            children: [{ index: true, element: <ShiftsPage /> }],
+            element: <Navigate to="/departments" replace />,
           },
           {
             path: '/teams',
