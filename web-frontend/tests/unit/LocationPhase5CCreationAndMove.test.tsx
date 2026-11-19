@@ -1720,7 +1720,7 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       });
     });
 
-    it('keeps Import button disabled with explanation tooltip for Phase 5F when locations.import present', () => {
+    it('renders active Import button in Phase 5F when locations.import present', () => {
       const mockList: LocationListResponse = {
         items: [],
         total: 0,
@@ -1747,12 +1747,10 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         </QueryClientProvider>
       );
 
-      // Accessible region wrapping disabled Import button
-      const importRegion = screen.getByRole('region', {
-        name: /import locations action\. available in phase 5f\./i,
-      });
-      expect(importRegion).toBeInTheDocument();
-      expect(screen.getByText('Available in Phase 5F.')).toBeInTheDocument();
+      // In Phase 5F, active Import button is rendered
+      const importBtn = screen.getByTestId('import-locations-btn');
+      expect(importBtn).toBeInTheDocument();
+      expect(importBtn).not.toBeDisabled();
     });
   });
 });

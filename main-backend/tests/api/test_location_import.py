@@ -239,9 +239,9 @@ async def test_parser_valid_csv(real_db_client: AsyncClient) -> None:
         CANONICAL_HEADERS,
         [
             [
-                "SITE-A",
-                "Site Alpha",
-                "SITE",
+                "PLT-A",
+                "Plant Alpha",
+                "PLANT",
                 "",
                 "ACTIVE",
                 "Desc",
@@ -275,9 +275,9 @@ async def test_parser_valid_xlsx(real_db_client: AsyncClient) -> None:
         CANONICAL_HEADERS,
         [
             [
-                "SITE-B",
-                "Site Beta",
-                "SITE",
+                "PLT-B",
+                "Plant Beta",
+                "PLANT",
                 "",
                 "ACTIVE",
                 "Desc",
@@ -314,7 +314,7 @@ async def test_parser_utf8_bom_csv(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     csv_bytes = _build_csv(
         CANONICAL_HEADERS,
-        [["SITE-C", "Site Charlie", "SITE", "", "ACTIVE", "", "", "", "", ""]],
+        [["PLT-C", "Plant Charlie", "PLANT", "", "ACTIVE", "", "", "", "", ""]],
         bom=True,
     )
     res = await real_db_client.post(
@@ -331,7 +331,7 @@ async def test_parser_missing_canonical_header(real_db_client: AsyncClient) -> N
     admin = await _setup_active_admin(real_db_client)
     incomplete_headers = [h for h in CANONICAL_HEADERS if h != "barcode_value"]
     csv_bytes = _build_csv(
-        incomplete_headers, [["SITE-D", "Site Delta", "SITE", "", "ACTIVE", "", "", "", ""]]
+        incomplete_headers, [["PLT-D", "Plant Delta", "PLANT", "", "ACTIVE", "", "", "", ""]]
     )
     res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -349,7 +349,7 @@ async def test_parser_extra_header(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     extra_headers = [*CANONICAL_HEADERS, "extra_col"]
     csv_bytes = _build_csv(
-        extra_headers, [["SITE-E", "Site Echo", "SITE", "", "ACTIVE", "", "", "", "", "", "val"]]
+        extra_headers, [["PLT-E", "Plant Echo", "PLANT", "", "ACTIVE", "", "", "", "", "", "val"]]
     )
     res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -368,7 +368,7 @@ async def test_parser_duplicate_header(real_db_client: AsyncClient) -> None:
     dup_headers = [*CANONICAL_HEADERS[:-1], "name"]
     csv_bytes = _build_csv(
         dup_headers,
-        [["SITE-F", "Site Foxtrot", "SITE", "", "ACTIVE", "", "", "", "", "Site Again"]],
+        [["PLT-F", "Plant Foxtrot", "PLANT", "", "ACTIVE", "", "", "", "", "Plant Again"]],
     )
     res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -386,7 +386,7 @@ async def test_parser_formula_cells_rejected(real_db_client: AsyncClient) -> Non
     admin = await _setup_active_admin(real_db_client)
     xlsx_bytes = _build_xlsx(
         CANONICAL_HEADERS,
-        [["SITE-G", "=HYPERLINK('http://evil.com')", "SITE", "", "ACTIVE", "", "", "", "", ""]],
+        [["PLT-G", "=HYPERLINK('http://evil.com')", "PLANT", "", "ACTIVE", "", "", "", "", ""]],
     )
     res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -410,7 +410,7 @@ async def test_parser_xlsx_formula_with_cached_results(real_db_client: AsyncClie
     admin = await _setup_active_admin(real_db_client)
     xlsx_bytes = _build_xlsx_with_cached_formula(
         CANONICAL_HEADERS,
-        [["SITE-CACHED", "=1+1", "SITE", "", "ACTIVE", "", "", "", "", ""]],
+        [["PLT-CACHED", "=1+1", "PLANT", "", "ACTIVE", "", "", "", "", ""]],
         cached_val="2",
     )
     res = await real_db_client.post(
@@ -438,7 +438,7 @@ async def test_parser_xlsx_formula_without_cached_results(real_db_client: AsyncC
     admin = await _setup_active_admin(real_db_client)
     xlsx_bytes = _build_xlsx(
         CANONICAL_HEADERS,
-        [["SITE-NOCACHE", "=SUM(1,2)", "SITE", "", "ACTIVE", "", "", "", "", ""]],
+        [["PLT-NOCACHE", "=SUM(1,2)", "PLANT", "", "ACTIVE", "", "", "", "", ""]],
     )
     res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -506,8 +506,8 @@ async def test_parser_corrupted_workbook_rejected(real_db_client: AsyncClient) -
 async def test_hierarchy_earlier_in_file_parent(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     rows = [
-        ["SITE-P1", "Parent Site", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["BLD-C1", "Child Building", "BUILDING", "SITE-P1", "ACTIVE", "", "", "", "", ""],
+        ["PLT-P1", "Parent Plant", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-C1", "Child Building", "BUILDING", "PLT-P1", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -520,7 +520,7 @@ async def test_hierarchy_earlier_in_file_parent(real_db_client: AsyncClient) -> 
     if not data["can_commit"]:
         print("\nDEBUG ERRORS:", data["errors"])
     assert data["can_commit"] is True
-    assert data["execution_order"] == ["SITE-P1", "BLD-C1"]
+    assert data["execution_order"] == ["PLT-P1", "BLD-C1"]
 
 
 @pytest.mark.asyncio
@@ -528,8 +528,8 @@ async def test_hierarchy_later_row_parent_rejected_under_v1_2(real_db_client: As
     admin = await _setup_active_admin(real_db_client)
     # Child row 2 references parent at row 3 (forward reference)
     rows = [
-        ["BLD-C2", "Child Building", "BUILDING", "SITE-P2", "ACTIVE", "", "", "", "", ""],
-        ["SITE-P2", "Parent Site", "SITE", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-C2", "Child Building", "BUILDING", "PLT-P2", "ACTIVE", "", "", "", "", ""],
+        ["PLT-P2", "Parent Plant", "PLANT", "", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -549,7 +549,7 @@ async def test_hierarchy_later_row_parent_rejected_under_v1_2(real_db_client: As
 async def test_hierarchy_self_reference_rejected(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     rows = [
-        ["SITE-SELF", "Self Location", "SITE", "SITE-SELF", "ACTIVE", "", "", "", "", ""],
+        ["PLT-SELF", "Self Location", "PLANT", "PLT-SELF", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -657,8 +657,8 @@ async def test_hierarchy_invalid_type_transition(real_db_client: AsyncClient) ->
     admin = await _setup_active_admin(real_db_client)
     # SITE cannot have SITE as child
     rows = [
-        ["SITE-ROOT", "Site Root", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["SITE-CHILD", "Child Site", "SITE", "SITE-ROOT", "ACTIVE", "", "", "", "", ""],
+        ["PLT-ROOT", "Plant Root", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["PLT-CHILD", "Child Plant", "PLANT", "PLT-ROOT", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -681,8 +681,8 @@ async def test_hierarchy_invalid_type_transition(real_db_client: AsyncClient) ->
 async def test_validation_duplicate_code_in_file(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     rows = [
-        ["SITE-DUP", "Site 1", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["SITE-DUP", "Site 2", "SITE", "", "ACTIVE", "", "", "", "", ""],
+        ["PLT-DUP", "Plant 1", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["PLT-DUP", "Plant 2", "PLANT", "", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -701,8 +701,8 @@ async def test_validation_duplicate_code_in_file(real_db_client: AsyncClient) ->
 async def test_validation_duplicate_barcode_in_file(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     rows = [
-        ["SITE-BC1", "Site 1", "SITE", "", "ACTIVE", "", "", "", "", "BC-SAME"],
-        ["SITE-BC2", "Site 2", "SITE", "", "ACTIVE", "", "", "", "", "BC-SAME"],
+        ["PLT-BC1", "Plant 1", "PLANT", "", "ACTIVE", "", "", "", "", "BC-SAME"],
+        ["PLT-BC2", "Plant 2", "PLANT", "", "ACTIVE", "", "", "", "", "BC-SAME"],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -721,8 +721,8 @@ async def test_validation_duplicate_barcode_in_file(real_db_client: AsyncClient)
 async def test_validation_invalid_status_and_archived(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     rows = [
-        ["SITE-S1", "Site Archived", "SITE", "", "ARCHIVED", "", "", "", "", ""],
-        ["SITE-S2", "Site Bad Status", "SITE", "", "PENDING", "", "", "", "", ""],
+        ["PLT-S1", "Plant Archived", "PLANT", "", "ARCHIVED", "", "", "", "", ""],
+        ["PLT-S2", "Plant Bad Status", "PLANT", "", "PENDING", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -741,7 +741,7 @@ async def test_validation_invalid_status_and_archived(real_db_client: AsyncClien
 async def test_validation_invalid_timezone(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
     rows = [
-        ["SITE-TZ", "Site Bad TZ", "SITE", "", "ACTIVE", "", "", "Mars/Phobos", "", ""],
+        ["PLT-TZ", "Plant Bad TZ", "PLANT", "", "ACTIVE", "", "", "Mars/Phobos", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -760,9 +760,9 @@ async def test_validation_unknown_department(real_db_client: AsyncClient) -> Non
     admin = await _setup_active_admin(real_db_client)
     rows = [
         [
-            "SITE-DEPT",
-            "Site Unknown Dept",
-            "SITE",
+            "PLT-DEPT",
+            "Plant Unknown Dept",
+            "PLANT",
             "",
             "ACTIVE",
             "",
@@ -844,8 +844,8 @@ async def test_restricted_user_cannot_import_root_locations(real_db_client: Asyn
                         status, version, created_by_user_id, updated_by_user_id,
                         created_at, updated_at
                     ) VALUES (
-                        :id, 'SITE-AUTH', 'Authorized Parent Site',
-                        (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                        :id, 'PLT-AUTH', 'Authorized Parent Plant',
+                        (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                         'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                     );
                     """
@@ -865,7 +865,7 @@ async def test_restricted_user_cannot_import_root_locations(real_db_client: Asyn
 
         # Restricted user attempts to import a root location
         rows = [
-            ["SITE-NEW-ROOT", "Forbidden Root", "SITE", "", "ACTIVE", "", "", "", "", ""],
+            ["PLT-NEW-ROOT", "Forbidden Root", "PLANT", "", "ACTIVE", "", "", "", "", ""],
         ]
         csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
         res = await real_db_client.post(
@@ -947,8 +947,8 @@ async def test_restricted_user_succeeds_under_in_scope_parent(real_db_client: As
                         status, version, created_by_user_id, updated_by_user_id,
                         created_at, updated_at
                     ) VALUES (
-                        :id, 'SITE-MY-ZONE', 'My Assigned Site',
-                        (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                        :id, 'PLT-MY-ZONE', 'My Assigned Site',
+                        (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                         'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                     );
                     """
@@ -968,7 +968,7 @@ async def test_restricted_user_succeeds_under_in_scope_parent(real_db_client: As
 
         # Restricted user imports child under assigned site with AUTO code
         rows = [
-            ["", "In-scope Building", "BUILDING", "SITE-MY-ZONE", "ACTIVE", "", "", "", "", ""],
+            ["", "In-scope Building", "BUILDING", "PLT-MY-ZONE", "ACTIVE", "", "", "", "", ""],
         ]
         csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
         res = await real_db_client.post(
@@ -1024,8 +1024,8 @@ async def test_dry_run_non_mutation_guarantee(real_db_client: AsyncClient) -> No
         ).scalar_one()
 
     rows = [
-        ["SITE-TEST-1", "Test Site", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["BLD-TEST-1", "Test Building", "BUILDING", "SITE-TEST-1", "ACTIVE", "", "", "", "", ""],
+        ["PLT-TEST-1", "Test Site", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-TEST-1", "Test Building", "BUILDING", "PLT-TEST-1", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     res = await real_db_client.post(
@@ -1058,10 +1058,10 @@ async def test_dry_run_1000_row_csv_benchmark(real_db_client: AsyncClient) -> No
     admin = await _setup_active_admin(real_db_client)
 
     # Generate 1,000 valid rows: 1 root site, followed by 999 child buildings
-    rows = [["SITE-BIG", "Mega Site", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows = [["PLT-BIG", "Mega Site", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     for i in range(1, 1000):
         rows.append(
-            [f"BLD-{i:04d}", f"Building {i}", "BUILDING", "SITE-BIG", "ACTIVE", "", "", "", "", ""]
+            [f"BLD-{i:04d}", f"Building {i}", "BUILDING", "PLT-BIG", "ACTIVE", "", "", "", "", ""]
         )
 
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
@@ -1090,14 +1090,14 @@ async def test_dry_run_1000_row_csv_benchmark(real_db_client: AsyncClient) -> No
 async def test_dry_run_1000_row_xlsx_benchmark(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
 
-    rows = [["SITE-XLSX-BIG", "Mega XLSX Site", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows = [["PLT-XLSX-BIG", "Mega XLSX Site", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     for i in range(1, 1000):
         rows.append(
             [
                 f"XLSX-BLD-{i:04d}",
                 f"Building {i}",
                 "BUILDING",
-                "SITE-XLSX-BIG",
+                "PLT-XLSX-BIG",
                 "ACTIVE",
                 "",
                 "",
@@ -1144,9 +1144,9 @@ async def test_commit_valid_import_creates_locations_and_audit(real_db_client: A
     admin = await _setup_active_admin(real_db_client)
     rows = [
         [
-            "SITE-EXEC1",
-            "Site Execution 1",
-            "SITE",
+            "PLT-EXEC1",
+            "Plant Execution 1",
+            "PLANT",
             "",
             "ACTIVE",
             "Desc",
@@ -1159,7 +1159,7 @@ async def test_commit_valid_import_creates_locations_and_audit(real_db_client: A
             "BLD-EXEC1",
             "Building Execution 1",
             "BUILDING",
-            "SITE-EXEC1",
+            "PLT-EXEC1",
             "ACTIVE",
             "",
             "",
@@ -1203,19 +1203,19 @@ async def test_commit_valid_import_creates_locations_and_audit(real_db_client: A
     async with session_factory() as session:
         # Check locations exist
         res_loc = await session.execute(
-            select(Location).where(Location.location_code.in_(["SITE-EXEC1", "BLD-EXEC1"]))
+            select(Location).where(Location.location_code.in_(["PLT-EXEC1", "BLD-EXEC1"]))
         )
         locs = list(res_loc.scalars().all())
         assert len(locs) == 2
-        site_loc = next(item for item in locs if item.location_code == "SITE-EXEC1")
+        plant_loc = next(item for item in locs if item.location_code == "PLT-EXEC1")
         bld_loc = next(item for item in locs if item.location_code == "BLD-EXEC1")
-        assert bld_loc.parent_location_id == site_loc.id
+        assert bld_loc.parent_location_id == plant_loc.id
 
         # Check audit trail: 2 LOCATION_CREATED + 1 LOCATION_IMPORT_COMMITTED
         res_created = await session.execute(
             select(AuditLog).where(
                 AuditLog.event_code == "LOCATION_CREATED",
-                AuditLog.target_id.in_([site_loc.id, bld_loc.id]),
+                AuditLog.target_id.in_([plant_loc.id, bld_loc.id]),
             )
         )
         created_logs = list(res_created.scalars().all())
@@ -1234,7 +1234,7 @@ async def test_commit_valid_import_creates_locations_and_audit(real_db_client: A
 @pytest.mark.asyncio
 async def test_commit_token_replay_rejected(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
-    rows = [["SITE-REPLAY", "Replay Site", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows = [["PLT-REPLAY", "Replay Site", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
 
     # 1. Validate
@@ -1268,7 +1268,7 @@ async def test_commit_token_replay_rejected(real_db_client: AsyncClient) -> None
 @pytest.mark.asyncio
 async def test_commit_concurrent_token_reuse_serializes(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
-    rows = [["SITE-CONC", "Concurrent Site", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows = [["PLT-CONC", "Concurrent Site", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
 
     # Validate
@@ -1304,7 +1304,7 @@ async def test_commit_concurrent_token_reuse_serializes(real_db_client: AsyncCli
 @pytest.mark.asyncio
 async def test_commit_tampered_or_wrong_file_rejected(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
-    rows1 = [["SITE-F1", "Site File 1", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows1 = [["PLT-F1", "Plant File 1", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_bytes1 = _build_csv(CANONICAL_HEADERS, rows1)
 
     # Validate file 1
@@ -1316,7 +1316,7 @@ async def test_commit_tampered_or_wrong_file_rejected(real_db_client: AsyncClien
     token = v_res.json()["validation_token"]
 
     # Attempt to commit with modified file 2
-    rows2 = [["SITE-F2", "Site File 2", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows2 = [["PLT-F2", "Plant File 2", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_bytes2 = _build_csv(CANONICAL_HEADERS, rows2)
 
     c_res = await real_db_client.post(
@@ -1340,7 +1340,7 @@ async def test_commit_wrong_actor_token_rejected(real_db_client: AsyncClient) ->
         "mgr@import-test.com", org_id, "MANAGER"
     )
 
-    rows = [["SITE-ACTOR", "Site Actor", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows = [["PLT-ACTOR", "Plant Actor", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
 
     # Validate as admin
@@ -1365,7 +1365,7 @@ async def test_commit_wrong_actor_token_rejected(real_db_client: AsyncClient) ->
 @pytest.mark.asyncio
 async def test_commit_live_db_state_change_detected(real_db_client: AsyncClient) -> None:
     admin = await _setup_active_admin(real_db_client)
-    rows = [["SITE-COLLIDE", "Collision Site", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows = [["PLT-COLLIDE", "Collision Site", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
 
     # Validate
@@ -1376,7 +1376,7 @@ async def test_commit_live_db_state_change_detected(real_db_client: AsyncClient)
     )
     token = v_res.json()["validation_token"]
 
-    # Now, an external actor creates a location with code 'SITE-COLLIDE' before commit!
+    # Now, an external actor creates a location with code 'PLT-COLLIDE' before commit!
     admin_user = await _get_admin_user(admin["email"])
     settings = make_test_settings()
     engine = create_async_engine(settings.async_database_url)
@@ -1389,8 +1389,8 @@ async def test_commit_live_db_state_change_detected(real_db_client: AsyncClient)
                     id, location_code, name, location_type_id,
                     status, version, created_by_user_id, updated_by_user_id, created_at, updated_at
                 ) VALUES (
-                    :id, 'SITE-COLLIDE', 'Sneaky Interloper',
-                    (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                    :id, 'PLT-COLLIDE', 'Sneaky Interloper',
+                    (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                     'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                 );
                 """
@@ -1426,7 +1426,7 @@ async def test_name_length_160_valid_and_161_rejected(real_db_client: AsyncClien
     name_161 = "N" * 161
 
     # 1. Test 160 characters (valid)
-    rows_valid = [["SITE-160", name_160, "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows_valid = [["PLT-160", name_160, "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_valid = _build_csv(CANONICAL_HEADERS, rows_valid)
     v_res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -1453,13 +1453,13 @@ async def test_name_length_160_valid_and_161_rejected(real_db_client: AsyncClien
     async with session_factory() as session:
         loc = (
             await session.execute(
-                select(Location).where(Location.location_code == "SITE-160")
+                select(Location).where(Location.location_code == "PLT-160")
             )
         ).scalar_one()
         assert len(loc.name) == 160
 
     # 2. Test 161 characters (rejected)
-    rows_invalid = [["SITE-161", name_161, "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows_invalid = [["PLT-161", name_161, "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_invalid = _build_csv(CANONICAL_HEADERS, rows_invalid)
     v_res2 = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -1486,7 +1486,7 @@ async def test_auto_code_format_matches_manual_creation(real_db_client: AsyncCli
     session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
     async with session_factory() as session:
         res = await session.execute(
-            text("SELECT id FROM core.location_types WHERE code = 'SITE'")
+            text("SELECT id FROM core.location_types WHERE code = 'PLANT'")
         )
         site_type_id = str(res.scalar_one())
 
@@ -1513,7 +1513,7 @@ async def test_auto_code_format_matches_manual_creation(real_db_client: AsyncCli
         ).scalar_one()
 
     # 4. Dry-run import with empty code in AUTO mode
-    rows = [["", "Imported AUTO Site", "SITE", "", "ACTIVE", "", "", "Asia/Kolkata", "", ""]]
+    rows = [["", "Imported AUTO Site", "PLANT", "", "ACTIVE", "", "", "Asia/Kolkata", "", ""]]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     v_res = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -1556,8 +1556,8 @@ async def test_atomic_rollback_on_mid_batch_failure(real_db_client: AsyncClient)
     admin = await _setup_active_admin(real_db_client)
 
     rows = [
-        ["SITE-RB1", "Site Rollback 1", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["BLD-RB1", "Bld Rollback 1", "BUILDING", "SITE-RB1", "ACTIVE", "", "", "", "", ""],
+        ["PLT-RB1", "Plant Rollback 1", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-RB1", "Bld Rollback 1", "BUILDING", "PLT-RB1", "ACTIVE", "", "", "", "", ""],
         ["ROOM-RB1", "Room Rollback 1", "ROOM", "BLD-RB1", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
@@ -1601,7 +1601,7 @@ async def test_atomic_rollback_on_mid_batch_failure(real_db_client: AsyncClient)
             await session.execute(
                 text(
                     "SELECT count(*) FROM core.locations "
-                    "WHERE location_code IN ('SITE-RB1', 'BLD-RB1', 'ROOM-RB1')"
+                    "WHERE location_code IN ('PLT-RB1', 'BLD-RB1', 'ROOM-RB1')"
                 )
             )
         ).scalar_one()
@@ -1613,7 +1613,7 @@ async def test_atomic_rollback_on_mid_batch_failure(real_db_client: AsyncClient)
                     "SELECT count(*) FROM core.audit_logs "
                     "WHERE event_code IN ('LOCATION_CREATED', 'LOCATION_IMPORT_COMMITTED') "
                     "AND target_type = 'location' "
-                    "AND (metadata->>'location_code' IN ('SITE-RB1', 'BLD-RB1', 'ROOM-RB1'))"
+                    "AND (metadata->>'location_code' IN ('PLT-RB1', 'BLD-RB1', 'ROOM-RB1'))"
                 )
             )
         ).scalar_one()
@@ -1625,8 +1625,8 @@ async def test_atomic_rollback_on_per_location_audit_failure(real_db_client: Asy
     admin = await _setup_active_admin(real_db_client)
 
     rows = [
-        ["SITE-AUD1", "Site Audit 1", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["BLD-AUD1", "Bld Audit 1", "BUILDING", "SITE-AUD1", "ACTIVE", "", "", "", "", ""],
+        ["PLT-AUD1", "Plant Audit 1", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-AUD1", "Bld Audit 1", "BUILDING", "PLT-AUD1", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     v_res = await real_db_client.post(
@@ -1665,7 +1665,7 @@ async def test_atomic_rollback_on_per_location_audit_failure(real_db_client: Asy
             await session.execute(
                 text(
                     "SELECT count(*) FROM core.locations "
-                    "WHERE location_code IN ('SITE-AUD1', 'BLD-AUD1')"
+                    "WHERE location_code IN ('PLT-AUD1', 'BLD-AUD1')"
                 )
             )
         ).scalar_one()
@@ -1676,7 +1676,7 @@ async def test_atomic_rollback_on_per_location_audit_failure(real_db_client: Asy
                 text(
                     "SELECT count(*) FROM core.audit_logs "
                     "WHERE event_code = 'LOCATION_CREATED' "
-                    "AND (metadata->>'location_code' IN ('SITE-AUD1', 'BLD-AUD1'))"
+                    "AND (metadata->>'location_code' IN ('PLT-AUD1', 'BLD-AUD1'))"
                 )
             )
         ).scalar_one()
@@ -1688,8 +1688,8 @@ async def test_atomic_rollback_on_batch_audit_failure(real_db_client: AsyncClien
     admin = await _setup_active_admin(real_db_client)
 
     rows = [
-        ["SITE-AUD2", "Site Audit 2", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["BLD-AUD2", "Bld Audit 2", "BUILDING", "SITE-AUD2", "ACTIVE", "", "", "", "", ""],
+        ["PLT-AUD2", "Plant Audit 2", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-AUD2", "Bld Audit 2", "BUILDING", "PLT-AUD2", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     v_res = await real_db_client.post(
@@ -1728,7 +1728,7 @@ async def test_atomic_rollback_on_batch_audit_failure(real_db_client: AsyncClien
             await session.execute(
                 text(
                     "SELECT count(*) FROM core.locations "
-                    "WHERE location_code IN ('SITE-AUD2', 'BLD-AUD2')"
+                    "WHERE location_code IN ('PLT-AUD2', 'BLD-AUD2')"
                 )
             )
         ).scalar_one()
@@ -1740,7 +1740,7 @@ async def test_atomic_rollback_on_batch_audit_failure(real_db_client: AsyncClien
                     "SELECT count(*) FROM core.audit_logs "
                     "WHERE event_code IN ('LOCATION_CREATED', 'LOCATION_IMPORT_COMMITTED') "
                     "AND ("
-                    "  metadata->>'location_code' IN ('SITE-AUD2', 'BLD-AUD2') "
+                    "  metadata->>'location_code' IN ('PLT-AUD2', 'BLD-AUD2') "
                     "  OR metadata->>'jti' = :jti"
                     ")"
                 ),
@@ -1756,8 +1756,8 @@ async def test_concurrent_imports_same_manual_code_serializes_and_rejects_second
 ) -> None:
     admin = await _setup_active_admin(real_db_client)
 
-    rows1 = [["SITE-CONC-CODE", "Conc Site 1", "SITE", "", "ACTIVE", "", "", "", "", ""]]
-    rows2 = [["SITE-CONC-CODE", "Conc Site 2", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows1 = [["PLT-CONC-CODE", "Conc Plant 1", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
+    rows2 = [["PLT-CONC-CODE", "Conc Plant 2", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv1 = _build_csv(CANONICAL_HEADERS, rows1)
     csv2 = _build_csv(CANONICAL_HEADERS, rows2)
 
@@ -1801,7 +1801,7 @@ async def test_concurrent_imports_same_manual_code_serializes_and_rejects_second
             await session.execute(
                 text(
                     "SELECT count(*) FROM core.locations "
-                    "WHERE location_code = 'SITE-CONC-CODE'"
+                    "WHERE location_code = 'PLT-CONC-CODE'"
                 )
             )
         ).scalar_one()
@@ -1814,8 +1814,8 @@ async def test_concurrent_imports_same_barcode_serializes_and_rejects_second(
 ) -> None:
     admin = await _setup_active_admin(real_db_client)
 
-    rows1 = [["SITE-BC-1", "Site BC 1", "SITE", "", "ACTIVE", "", "", "", "", "BC-CONC-SHARED"]]
-    rows2 = [["SITE-BC-2", "Site BC 2", "SITE", "", "ACTIVE", "", "", "", "", "BC-CONC-SHARED"]]
+    rows1 = [["PLT-BC-1", "Plant BC 1", "PLANT", "", "ACTIVE", "", "", "", "", "BC-CONC-SHARED"]]
+    rows2 = [["PLT-BC-2", "Plant BC 2", "PLANT", "", "ACTIVE", "", "", "", "", "BC-CONC-SHARED"]]
     csv1 = _build_csv(CANONICAL_HEADERS, rows1)
     csv2 = _build_csv(CANONICAL_HEADERS, rows2)
 
@@ -1882,8 +1882,8 @@ async def test_concurrent_imports_parent_status_changed_during_commit_rejects(
                     id, location_code, name, location_type_id,
                     status, version, created_by_user_id, updated_by_user_id, created_at, updated_at
                 ) VALUES (
-                    :id, 'SITE-ACTIVE-PARENT', 'Active Parent Site',
-                    (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                    :id, 'PLT-ACTIVE-PARENT', 'Active Parent Plant',
+                    (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                     'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                 );
                 """
@@ -1893,7 +1893,7 @@ async def test_concurrent_imports_parent_status_changed_during_commit_rejects(
         await session.commit()
 
     rows = [
-        ["BLD-DEACT-P", "Bld Child", "BUILDING", "SITE-ACTIVE-PARENT", "ACTIVE", "", "", "", "", ""]
+        ["BLD-DEACT-P", "Bld Child", "BUILDING", "PLT-ACTIVE-PARENT", "ACTIVE", "", "", "", "", ""]
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     v_res = await real_db_client.post(
@@ -1909,7 +1909,7 @@ async def test_concurrent_imports_parent_status_changed_during_commit_rejects(
         await session.execute(
             text(
                 "UPDATE core.locations SET status = 'INACTIVE' "
-                "WHERE location_code = 'SITE-ACTIVE-PARENT';"
+                "WHERE location_code = 'PLT-ACTIVE-PARENT';"
             )
         )
         await session.commit()
@@ -1948,7 +1948,7 @@ async def test_import_max_file_size_setting_configurable(real_db_client: AsyncCl
 
     try:
         # Create a file slightly larger than 1 MB (1.1 MB)
-        line = "SITE-BIG,Big Site Name,SITE,,ACTIVE,,,Asia/Kolkata,,\r\n"
+        line = "PLT-BIG,Big Plant Name,SITE,,ACTIVE,,,Asia/Kolkata,,\r\n"
         repetitions = (1100 * 1024) // len(line)
         header = (
             "location_code,name,type_code,parent_code,status,"
@@ -1996,8 +1996,8 @@ async def test_concurrent_parent_deactivation_vs_import_commit_with_barriers(
                     id, location_code, name, location_type_id,
                     status, version, created_by_user_id, updated_by_user_id, created_at, updated_at
                 ) VALUES (
-                    :id, 'SITE-PAR-BARRIER', 'Parent For Barrier Test',
-                    (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                    :id, 'PLT-PAR-BARRIER', 'Parent For Barrier Test',
+                    (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                     'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                 );
                 """
@@ -2009,7 +2009,7 @@ async def test_concurrent_parent_deactivation_vs_import_commit_with_barriers(
     rows = [
         [
             "BLD-CH-BARRIER", "Child Barrier", "BUILDING",
-            "SITE-PAR-BARRIER", "ACTIVE", "", "", "", "", "",
+            "PLT-PAR-BARRIER", "ACTIVE", "", "", "", "", "",
         ]
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
@@ -2111,8 +2111,8 @@ async def test_concurrent_imports_same_manual_code_simultaneous_preinsert_valida
 ) -> None:
     admin = await _setup_active_admin(real_db_client)
 
-    rows1 = [["SITE-SIMULT-CODE", "Simult Site 1", "SITE", "", "ACTIVE", "", "", "", "", ""]]
-    rows2 = [["SITE-SIMULT-CODE", "Simult Site 2", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows1 = [["PLT-SIMULT-CODE", "Simult Plant 1", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
+    rows2 = [["PLT-SIMULT-CODE", "Simult Plant 2", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv1 = _build_csv(CANONICAL_HEADERS, rows1)
     csv2 = _build_csv(CANONICAL_HEADERS, rows2)
 
@@ -2184,7 +2184,7 @@ async def test_concurrent_imports_same_manual_code_simultaneous_preinsert_valida
             await session.execute(
                 text(
                     "SELECT count(*) FROM core.locations "
-                    "WHERE location_code = 'SITE-SIMULT-CODE'"
+                    "WHERE location_code = 'PLT-SIMULT-CODE'"
                 )
             )
         ).scalar_one()
@@ -2197,8 +2197,8 @@ async def test_concurrent_imports_same_barcode_simultaneous_preinsert_validation
 ) -> None:
     admin = await _setup_active_admin(real_db_client)
 
-    rows1 = [["SITE-BC-S1", "Site BC S1", "SITE", "", "ACTIVE", "", "", "", "", "BC-SIMULT-RACE"]]
-    rows2 = [["SITE-BC-S2", "Site BC S2", "SITE", "", "ACTIVE", "", "", "", "", "BC-SIMULT-RACE"]]
+    rows1 = [["PLT-BC-S1", "Plant BC S1", "PLANT", "", "ACTIVE", "", "", "", "", "BC-SIMULT-RACE"]]
+    rows2 = [["PLT-BC-S2", "Plant BC S2", "PLANT", "", "ACTIVE", "", "", "", "", "BC-SIMULT-RACE"]]
     csv1 = _build_csv(CANONICAL_HEADERS, rows1)
     csv2 = _build_csv(CANONICAL_HEADERS, rows2)
 
@@ -2301,8 +2301,8 @@ async def test_manager_can_import_hierarchy_with_explicit_codes_in_auto_mode(
         await session.commit()
 
     rows = [
-        ["SITE-MGR-AUTO", "Manager Site", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["BLD-MGR-AUTO", "Manager Bld", "BUILDING", "SITE-MGR-AUTO", "ACTIVE", "", "", "", "", ""],
+        ["PLT-MGR-AUTO", "Manager Site", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["BLD-MGR-AUTO", "Manager Bld", "BUILDING", "PLT-MGR-AUTO", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
 
@@ -2332,7 +2332,7 @@ async def test_manager_can_import_hierarchy_with_explicit_codes_in_auto_mode(
             await session.execute(
                 text(
                     "SELECT count(*) FROM core.locations "
-                    "WHERE location_code IN ('SITE-MGR-AUTO', 'BLD-MGR-AUTO')"
+                    "WHERE location_code IN ('PLT-MGR-AUTO', 'BLD-MGR-AUTO')"
                 )
             )
         ).scalar_one()
@@ -2349,7 +2349,7 @@ async def test_manager_can_import_with_auto_generated_codes(
     )
 
     rows = [
-        ["", "Manager Auto Site", "SITE", "", "ACTIVE", "", "", "", "", ""]
+        ["", "Manager Auto Site", "PLANT", "", "ACTIVE", "", "", "", "", ""]
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
 
@@ -2389,7 +2389,7 @@ async def test_missing_explicit_code_for_in_file_parent_rejected(
     admin = await _setup_active_admin(real_db_client)
 
     rows = [
-        ["", "Parent No Code", "SITE", "", "ACTIVE", "", "", "", "", ""],
+        ["", "Parent No Code", "PLANT", "", "ACTIVE", "", "", "", "", ""],
         ["BLD-CH-NOCODE", "Child", "BUILDING", "PARENT-NO-CODE", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
@@ -2427,8 +2427,8 @@ async def test_existing_location_code_modification_forbidden_without_change_code
                     id, location_code, name, location_type_id,
                     status, version, created_by_user_id, updated_by_user_id, created_at, updated_at
                 ) VALUES (
-                    :id, 'SITE-ORIG-CODE', 'Original Location',
-                    (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                    :id, 'PLT-ORIG-CODE', 'Original Location',
+                    (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                     'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                 );
                 """
@@ -2441,7 +2441,7 @@ async def test_existing_location_code_modification_forbidden_without_change_code
     patch_res = await real_db_client.patch(
         f"/api/v1/locations/{loc_id}",
         headers={"Authorization": f"Bearer {mgr['token']}"},
-        json={"location_code": "SITE-MODIFIED-CODE", "version": 1},
+        json={"location_code": "PLT-MODIFIED-CODE", "version": 1},
     )
     assert patch_res.status_code == 422
     assert "locations.change_code" in patch_res.text.lower()
@@ -2455,8 +2455,8 @@ async def test_case_insensitive_duplicate_codes_rejected_in_auto_mode(
 
     # 1. In-file duplicate case-insensitive
     rows = [
-        ["SITE-CI-DUP", "Site Upper", "SITE", "", "ACTIVE", "", "", "", "", ""],
-        ["site-ci-dup", "Site Lower", "SITE", "", "ACTIVE", "", "", "", "", ""],
+        ["PLT-CI-DUP", "Plant Upper", "PLANT", "", "ACTIVE", "", "", "", "", ""],
+        ["plt-ci-dup", "Plant Lower", "PLANT", "", "ACTIVE", "", "", "", "", ""],
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
     v_res = await real_db_client.post(
@@ -2478,7 +2478,7 @@ async def test_admin_and_manager_code_permission_parity_in_import(
     )
 
     # Both ADMIN and MANAGER can import new locations with explicit codes
-    rows_admin = [["SITE-PAR-ADM", "Site Admin", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows_admin = [["PLT-PAR-ADM", "Plant Admin", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_admin = _build_csv(CANONICAL_HEADERS, rows_admin)
     v_adm = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -2487,7 +2487,7 @@ async def test_admin_and_manager_code_permission_parity_in_import(
     )
     assert v_adm.status_code == 200 and v_adm.json()["can_commit"] is True
 
-    rows_mgr = [["SITE-PAR-MGR", "Site Mgr", "SITE", "", "ACTIVE", "", "", "", "", ""]]
+    rows_mgr = [["PLT-PAR-MGR", "Plant Mgr", "PLANT", "", "ACTIVE", "", "", "", "", ""]]
     csv_mgr = _build_csv(CANONICAL_HEADERS, rows_mgr)
     v_mgr = await real_db_client.post(
         "/api/v1/locations/import/validate",
@@ -2516,8 +2516,8 @@ async def test_concurrent_parent_deactivation_first_then_import_commit_with_barr
                     id, location_code, name, location_type_id,
                     status, version, created_by_user_id, updated_by_user_id, created_at, updated_at
                 ) VALUES (
-                    :id, 'SITE-REV-PAR', 'Reverse Race Parent',
-                    (SELECT id FROM core.location_types WHERE code = 'SITE'),
+                    :id, 'PLT-REV-PAR', 'Reverse Race Parent',
+                    (SELECT id FROM core.location_types WHERE code = 'PLANT'),
                     'ACTIVE', 1, :actor_id, :actor_id, now(), now()
                 );
                 """
@@ -2529,7 +2529,7 @@ async def test_concurrent_parent_deactivation_first_then_import_commit_with_barr
     rows = [
         [
             "BLD-REV-CH", "Child Reverse Race", "BUILDING",
-            "SITE-REV-PAR", "ACTIVE", "", "", "", "", "",
+            "PLT-REV-PAR", "ACTIVE", "", "", "", "", "",
         ]
     ]
     csv_bytes = _build_csv(CANONICAL_HEADERS, rows)
@@ -2550,7 +2550,7 @@ async def test_concurrent_parent_deactivation_first_then_import_commit_with_barr
 
     async def hooked_get_update(self, location_id, *args, **kwargs):
         loc = await orig_get_update(self, location_id, *args, **kwargs)
-        if loc and loc.location_code == "SITE-REV-PAR":
+        if loc and loc.location_code == "PLT-REV-PAR":
             # Deactivation holds row lock on parent!
             barrier_deact_locked.set()
             await barrier_import_waiting.wait()

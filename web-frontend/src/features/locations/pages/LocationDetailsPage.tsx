@@ -31,6 +31,10 @@ import { LocationDocumentPanel } from '@/features/locations/components/LocationD
 import { EditLocationModal } from '@/features/locations/components/dialogs/EditLocationModal';
 import { MoveLocationDialog } from '@/features/locations/components/dialogs/MoveLocationDialog';
 import { AssignTeamModal } from '@/features/locations/components/dialogs/AssignTeamModal';
+import { LocationLifecycleDialog } from '@/features/locations/components/dialogs/LocationLifecycleDialog';
+import { LocationSubtreeActionDialog } from '@/features/locations/components/dialogs/LocationSubtreeActionDialog';
+import type { LocationLifecycleAction } from '@/features/locations/types/location.types';
+import type { SubtreeOperationType } from '@/features/locations/hooks/useSubtreeActionMutation';
 
 export type LocationDetailTab = 'overview' | 'teams' | 'documents';
 
@@ -43,6 +47,8 @@ export const LocationDetailsPage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
   const [isAssignTeamOpen, setIsAssignTeamOpen] = useState(false);
+  const [lifecycleAction, setLifecycleAction] = useState<LocationLifecycleAction | null>(null);
+  const [subtreeOperation, setSubtreeOperation] = useState<SubtreeOperationType | null>(null);
 
   // RBAC Permission checks
   const canUpdate = hasPermission('locations.update');
@@ -51,6 +57,11 @@ export const LocationDetailsPage: React.FC = () => {
   const canManageTeams = hasPermission('locations.manage_responsibility');
   const canUploadDocs = hasPermission('locations.documents.upload');
   const canReadDocs = hasPermission('locations.documents.read');
+  const canDeactivate = hasPermission('locations.deactivate');
+  const canReactivate = hasPermission('locations.reactivate');
+  const canArchive = hasPermission('locations.archive');
+  const canDeactivateSubtree = hasPermission('locations.deactivate_subtree');
+  const canArchiveSubtree = hasPermission('locations.archive_subtree');
 
   // Detail query
   const {
@@ -172,8 +183,18 @@ export const LocationDetailsPage: React.FC = () => {
         location={location}
         canEdit={canUpdate}
         canMove={canMove}
+        canDeactivate={canDeactivate}
+        canReactivate={canReactivate}
+        canArchive={canArchive}
+        canDeactivateSubtree={canDeactivateSubtree}
+        canArchiveSubtree={canArchiveSubtree}
         onOpenEdit={() => setIsEditModalOpen(true)}
         onOpenMove={() => setIsMoveDialogOpen(true)}
+        onOpenDeactivate={() => setLifecycleAction('DEACTIVATE')}
+        onOpenReactivate={() => setLifecycleAction('REACTIVATE')}
+        onOpenArchive={() => setLifecycleAction('ARCHIVE')}
+        onOpenSubtreeDeactivate={() => setSubtreeOperation('DEACTIVATE_SUBTREE')}
+        onOpenSubtreeArchive={() => setSubtreeOperation('ARCHIVE_SUBTREE')}
       />
 
       {/* Navigation Tabs */}
@@ -281,6 +302,26 @@ export const LocationDetailsPage: React.FC = () => {
           isOpen={isAssignTeamOpen}
           onClose={() => setIsAssignTeamOpen(false)}
           location={location}
+        />
+      )}
+
+      {lifecycleAction && (
+        <LocationLifecycleDialog
+          isOpen={Boolean(lifecycleAction)}
+          onClose={() => setLifecycleAction(null)}
+          location={location}
+          action={lifecycleAction}
+          onSuccess={() => void refetch()}
+        />
+      )}
+
+      {subtreeOperation && (
+        <LocationSubtreeActionDialog
+          isOpen={Boolean(subtreeOperation)}
+          onClose={() => setSubtreeOperation(null)}
+          location={location}
+          operation={subtreeOperation}
+          onSuccess={() => void refetch()}
         />
       )}
     </div>

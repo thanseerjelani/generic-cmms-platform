@@ -745,7 +745,7 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
       );
 
       // Verify Header
-      expect(await screen.findByText('Locations & Sites')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Locations' })).toBeInTheDocument();
 
       // Verify Tree is rendered
       expect((await screen.findAllByText('Houston Plant')).length).toBeGreaterThanOrEqual(1);
@@ -773,7 +773,7 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
       });
     });
 
-    it('communicates deferred workflows accessibly on Import button and activates New Location in Phase 5C', async () => {
+    it('activates Import button in Phase 5F and New Location in Phase 5C', async () => {
       vi.spyOn(locationsApi, 'getLocationTree').mockResolvedValue(mockTreeData);
       vi.spyOn(locationsApi, 'listLocations').mockResolvedValue(mockListResponse);
       vi.spyOn(locationsApi, 'listLocationTypes').mockResolvedValue(mockLocationTypes);
@@ -788,24 +788,12 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
         </MemoryRouter>,
       );
 
-      // 1. Focusable wrapper region exists for deferred Import action
-      const importWrapper = screen.getByRole('region', { name: /Import locations action\. Available in Phase 5F\./i });
-      expect(importWrapper).toHaveAttribute('tabindex', '0');
-      expect(importWrapper).toHaveAttribute('aria-describedby', 'deferred-import-msg');
+      // 1. In Phase 5F, Import button is active and enabled for users holding locations.import
+      const importBtn = screen.getByTestId('import-locations-btn');
+      expect(importBtn).toBeInTheDocument();
+      expect(importBtn).not.toBeDisabled();
 
-      // 2. Import button remains strictly non-operational and disabled
-      const importBtn = screen.getByText('Import').closest('button')!;
-      expect(importBtn).toBeDisabled();
-
-      // 3. Screen reader explanation exists and is connected via ID
-      const importMsg = document.getElementById('deferred-import-msg');
-      expect(importMsg).toHaveTextContent('Available in Phase 5F.');
-
-      // 4. Keyboard focus can navigate to the import wrapper region
-      importWrapper.focus();
-      expect(document.activeElement).toBe(importWrapper);
-
-      // 5. In Phase 5C, New Location button is activated for users with locations.create
+      // 2. In Phase 5C, New Location button is activated for users with locations.create
       const newLocBtn = screen.getByRole('button', { name: /new location/i });
       expect(newLocBtn).not.toBeDisabled();
     });

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
 from httpx import AsyncClient
 
@@ -10,68 +12,69 @@ from tests.api.test_access_control import _setup_active_admin
 
 @pytest.mark.anyio
 async def test_location_root_and_child_creation(real_db_client: AsyncClient) -> None:
-    """Verify creating valid root and child locations, and rejecting invalid transitions."""
+    """Verify creating valid root and child locations, multiple Plant roots, and rejecting invalid transitions."""
     admin = await _setup_active_admin(real_db_client)
 
-    # 1. Fetch location types
+    # 1. Fetch location types (defaults to 6 operational types)
     types_res = await real_db_client.get(
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
     assert types_res.status_code == 200
     types_map = {t["code"]: t["id"] for t in types_res.json()}
+    assert "SITE" not in types_map
+    assert "PLANT" in types_map
 
-    # 2. Create Site root
-    site_res = await real_db_client.post(
+    # 2. Create Plant root (Plant A)
+    plant_a_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Main Manufacturing Campus",
-            "location_type_id": types_map["SITE"],
-            "location_code": "SITE-HQ",
+            "name": "Manufacturing Plant A",
+            "location_type_id": types_map["PLANT"],
+            "location_code": "PLANT-A",
             "timezone": "Asia/Kolkata",
         },
     )
-    assert site_res.status_code == 201
-    site_data = site_res.json()
-    assert site_data["location_code"] == "SITE-HQ"
-    assert site_data["name"] == "Main Manufacturing Campus"
-    assert site_data["parent_location_id"] is None
-    assert site_data["version"] == 1
-    assert site_data["status"] == "ACTIVE"
-    site_id = site_data["id"]
+    assert plant_a_res.status_code == 201
+    plant_a = plant_a_res.json()
+    assert plant_a["location_code"] == "PLANT-A"
+    assert plant_a["parent_location_id"] is None
+    assert plant_a["version"] == 1
+    assert plant_a["status"] == "ACTIVE"
+    plant_a_id = plant_a["id"]
 
-    # 3. Create Plant under Site (valid transition)
-    plant_res = await real_db_client.post(
+    # 3. Create second Plant root (Plant B) — MULTIPLE ROOTS MUST SUCCEED
+    plant_b_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Assembly Plant 1",
+            "name": "Assembly Plant B",
             "location_type_id": types_map["PLANT"],
-            "parent_location_id": site_id,
-            "location_code": "PLANT-01",
+            "location_code": "PLANT-B",
         },
     )
-    assert plant_res.status_code == 201
-    plant_data = plant_res.json()
-    assert plant_data["parent_location_id"] == site_id
-    plant_id = plant_data["id"]
+    assert plant_b_res.status_code == 201
+    plant_b = plant_b_res.json()
+    assert plant_b["parent_location_id"] is None
 
-    # 4. Create Standalone Plant as root (valid root type)
-    standalone_plant = await real_db_client.post(
+    # 4. Create Area under Plant A (valid transition)
+    area_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Standalone Foundry Plant",
-            "location_type_id": types_map["PLANT"],
-            "location_code": "PLANT-STANDALONE",
+            "name": "Fabrication Area",
+            "location_type_id": types_map["AREA"],
+            "parent_location_id": plant_a_id,
+            "location_code": "AREA-A1",
         },
     )
-    assert standalone_plant.status_code == 201
-    assert standalone_plant.json()["parent_location_id"] is None
+    assert area_res.status_code == 201
+    area_data = area_res.json()
+    assert area_data["parent_location_id"] == plant_a_id
 
     # 5. Reject invalid root type: Room cannot be root
-    invalid_root = await real_db_client.post(
+    invalid_root_room = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
@@ -80,17 +83,30 @@ async def test_location_root_and_child_creation(real_db_client: AsyncClient) -> 
             "location_code": "ROOM-ROOT-INVALID",
         },
     )
-    assert invalid_root.status_code == 422
-    assert "not permitted as a root location" in invalid_root.json()["message"]
+    assert invalid_root_room.status_code == 422
+    assert "not permitted as a root location" in invalid_root_room.json()["message"]
 
-    # 6. Reject invalid transition: Room directly under Plant
+    # 6. Reject invalid root type: Area cannot be root
+    invalid_root_area = await real_db_client.post(
+        "/api/v1/locations",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={
+            "name": "Standalone Area",
+            "location_type_id": types_map["AREA"],
+            "location_code": "AREA-ROOT-INVALID",
+        },
+    )
+    assert invalid_root_area.status_code == 422
+    assert "not permitted as a root location" in invalid_root_area.json()["message"]
+
+    # 7. Reject invalid transition: Room directly under Plant
     invalid_child = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
             "name": "Invalid Room Under Plant",
             "location_type_id": types_map["ROOM"],
-            "parent_location_id": plant_id,
+            "parent_location_id": plant_a_id,
             "location_code": "ROOM-INVALID-TRANS",
         },
     )
@@ -114,8 +130,8 @@ async def test_location_code_generation_and_uniqueness(real_db_client: AsyncClie
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Auto Site 1",
-            "location_type_id": types_map["SITE"],
+            "name": "Auto Plant 1",
+            "location_type_id": types_map["PLANT"],
         },
     )
     assert auto1_res.status_code == 201
@@ -127,8 +143,8 @@ async def test_location_code_generation_and_uniqueness(real_db_client: AsyncClie
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Auto Site 2",
-            "location_type_id": types_map["SITE"],
+            "name": "Auto Plant 2",
+            "location_type_id": types_map["PLANT"],
         },
     )
     assert auto2_res.status_code == 201
@@ -141,8 +157,8 @@ async def test_location_code_generation_and_uniqueness(real_db_client: AsyncClie
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Duplicate Code Site",
-            "location_type_id": types_map["SITE"],
+            "name": "Duplicate Code Plant",
+            "location_type_id": types_map["PLANT"],
             "location_code": auto1_code.lower(),  # lowercase duplicate
         },
     )
@@ -159,16 +175,16 @@ async def test_location_update_and_optimistic_concurrency(real_db_client: AsyncC
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # Create location
     create_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Original Site Name",
-            "location_type_id": site_type_id,
-            "location_code": "SITE-CONCURRENCY",
+            "name": "Original Plant Name",
+            "location_type_id": plant_type_id,
+            "location_code": "PLANT-CONCURRENCY",
         },
     )
     assert create_res.status_code == 201
@@ -194,13 +210,13 @@ async def test_location_update_and_optimistic_concurrency(real_db_client: AsyncC
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
             "version": 1,
-            "name": "Updated Site Name",
+            "name": "Updated Plant Name",
             "description": "Updated facility description",
         },
     )
     assert update_res.status_code == 200
     updated = update_res.json()
-    assert updated["name"] == "Updated Site Name"
+    assert updated["name"] == "Updated Plant Name"
     assert updated["description"] == "Updated facility description"
     assert updated["version"] == 2
 
@@ -238,15 +254,15 @@ async def test_location_barcode_uniqueness_and_department(real_db_client: AsyncC
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # 2. Create location with barcode and department
     loc1_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Site with Barcode",
-            "location_type_id": site_type_id,
+            "name": "Plant with Barcode",
+            "location_type_id": plant_type_id,
             "department_id": dept_id,
             "barcode_value": "BAR-LOC-12345",
         },
@@ -260,11 +276,10 @@ async def test_location_barcode_uniqueness_and_department(real_db_client: AsyncC
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Another Site Same Barcode",
-            "location_type_id": site_type_id,
+            "name": "Another Plant Same Barcode",
+            "location_type_id": plant_type_id,
             "barcode_value": "BAR-LOC-12345",
         },
     )
     assert dup_barcode.status_code == 409
     assert "already in use" in dup_barcode.json()["message"]
-

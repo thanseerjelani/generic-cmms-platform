@@ -9,6 +9,18 @@
 
 ### Change log
 
+**V1.2 → V1.2.1 (Plant-First Architecture Enhancement - Milestones L1–L4)**
+
+| Area | Change |
+|---|---|
+| Architecture | **Plant-First Default Model**: Single-plant factory is the primary installation baseline. Controlled by `location.multi_site_enabled` in canonical `core.organization_settings.settings_json` (defaults to `false`, missing resolves to `false`). |
+| Catalogue | **6-Type Default Operational Catalogue**: In default mode, exactly six operational types (`PLANT`, `AREA`, `BUILDING`, `FLOOR`, `ZONE`, `ROOM`) are returned. `SITE` remains registered in the database but is omitted from operational catalogue and selectors. |
+| Hierarchy | **5-Tier Canonical Chain**: Default transition chain is `PLANT → AREA → BUILDING → FLOOR → ZONE → ROOM`. `FLOOR → ZONE` is active by default. Seven legacy shortcuts removed from default by Migration 0011 (admin-enableable). |
+| Root Plants | **Multiple Root Plants Supported**: Installations natively support multiple independent root Plants (e.g. Plant A, Plant B, Plant C) without requiring a Site ancestor. |
+| Multi-Site | **Dormant SITE Transitions**: Three transitions (`SITE → PLANT`, `SITE → AREA`, `SITE → BUILDING`) are preserved in database. Multi-site activation is controlled exclusively by MaintOps operator. |
+| Concurrency | **Advisory Transaction Locking**: Coordinated shared/exclusive PostgreSQL transaction locks (`HIERARCHY_CONFIG_LOCK_KEY`) prevent races between configuration updates and location mutations. |
+| Safety & Migration | **Migration 0011**: Conditional upgrade with 5-point safety check; deliberate non-destructive downgrade no-op preserving customer transition matrices. Existing-customer conversion explicitly deferred. |
+
 **V1.1 → V1.2**
 
 | Area | Change |
@@ -112,53 +124,49 @@ Use shared PostgreSQL-backed file storage behind a storage interface. Store atta
 
 ### 3.1 Decisions
 
-- **Root types:** `Site` and `Plant` can each be a root.
-  - A small factory uses a standalone Plant as its root.
-  - A company with several factories creates several Site roots.
-  - A large campus uses one Site containing several Plants.
-- **Level skipping is allowed.** For example Plant → Area → Room with no Building is legal. Legality is defined entirely by the transitions matrix.
-- **Zone** is a logical subdivision (maintenance region, safety area, production section, restricted-access area). By default it sits under Area or Building only, and may contain Rooms.
-- **No arbitrary combinations.** A self-referencing foreign key does not make every pairing legal. The service validates against the matrix on create and move.
-- **Per-customer configuration.** The matrix ships as a default seed and may be adjusted by an authorized administrator. An edit that would invalidate any existing parent-child row is blocked.
+- **Plant-First Default Model:** MaintOps is primarily deployed as an on-premises solution for single-facility factory operations.
+  - When multi-site is disabled (`location.multi_site_enabled = false`, default), `PLANT` is the primary operational root type.
+  - `SITE` is omitted from the operational type catalogue, type selectors, and import wizards.
+- **Multiple Independent Root Plants:** A single customer installation can contain multiple independent root Plants (e.g. HAL Tumkur: Plant A, Plant B, Plant C). No single-root-plant restriction or uniqueness constraint exists.
+- **Root types:**
+  - Single-factory mode: `PLANT` is the root type (`is_root_type = true`).
+  - Multi-site mode: `SITE` is the root type (`is_root_type = true`).
+- **Canonical 5-tier chain:** The approved default hierarchy is:
+  `PLANT → AREA → BUILDING → FLOOR → ZONE → ROOM`
+- **Zone:** Sits canonically under `FLOOR` (`FLOOR → ZONE` active by default per Migration 0011) and contains `ROOM` (`ZONE → ROOM`).
+- **No arbitrary combinations:** A self-referencing foreign key does not make every pairing legal. The backend validates against the authoritative transitions matrix on create, move, and bulk import.
+- **Per-customer configuration:** The matrix ships with safe defaults and remains configurable by authorized administrators via the transition matrix editor.
 
-### 3.2 Default seeded matrix
+### 3.2 Default Plant-first transition matrix (L2 / Migration 0011)
 
-| Parent type | Allowed child types |
-|---|---|
-| Site | Plant, Area, Building |
-| Plant | Area, Building |
-| Area | Building, Floor, Room, Zone |
-| Building | Floor, Room, Zone |
-| Floor | Room |
-| Zone | Room |
-| Room | none |
+In default mode (`location.multi_site_enabled = false`), the operational catalogue consists of 6 types and 5 active canonical transitions:
 
-Disabled by default (an administrator can enable each through the matrix editor):
+| Parent type | Allowed child types | Status in Default Mode |
+|---|---|---|
+| Plant | Area | Active (Canonical L2 chain) |
+| Area | Building | Active (Canonical L2 chain) |
+| Building | Floor | Active (Canonical L2 chain) |
+| Floor | Zone | Active (Canonical L2 chain; enabled in Migration 0011) |
+| Zone | Room | Active (Canonical L2 chain) |
+| Site | Plant, Area, Building | Dormant in DB; active only when multi-site is enabled |
+| Room | none | Terminal leaf type |
 
-- Area → Area (nested production areas)
-- Site → Zone
-- Plant → Zone
-- Floor → Zone (for example a cleanroom zone on a specific floor)
-- Zone → Zone
+Disabled by default in Migration 0011 (administrators can re-enable shortcuts through the matrix editor if operationally required):
+- `Plant → Building`
+- `Area → Floor`, `Area → Room`, `Area → Zone`, `Area → Area`
+- `Building → Room`, `Building → Zone`
+- `Floor → Room`
+- `Site → Zone`, `Plant → Zone`, `Zone → Zone`
 
 ```mermaid
 flowchart TD
-    S[Site - root] --> P[Plant]
-    S --> A[Area]
-    S --> B[Building]
-    P0[Plant - standalone root] --> A
-    P0 --> B
-    P --> A
-    P --> B
-    A --> B
-    A --> F[Floor]
-    A --> Z[Zone]
-    A --> R[Room]
-    B --> F
-    B --> Z
-    B --> R
-    F --> R
-    Z --> R
+    P1["Plant A (Root)"] --> A1["Area"]
+    P2["Plant B (Root)"] --> A2["Area"]
+    P3["Plant C (Root)"] --> A3["Area"]
+    A1 --> B["Building"]
+    B --> F["Floor"]
+    F --> Z["Zone"]
+    Z --> R["Room"]
 ```
 
 ### 3.3 Site resolution and `is_site_level`
@@ -182,6 +190,23 @@ An administrator may mark Plant as site-level if a Plant under a Site should its
 ### 3.4 Implementation approach
 
 Use a configurable `location_types` catalogue and an allowed-rows-only `location_type_transitions` table. Seed both through migration. The service validates type compatibility on create and move. Storage stays recursive; changing the chain is a configuration change, not a schema change.
+
+### 3.5 Multi-Site Configuration Mode and Concurrency Locking
+
+#### 3.5.1 Multi-site configuration flag
+- Stored exclusively in `core.organization_settings.settings_json` under key `location.multi_site_enabled`.
+- Resolves strictly to `false` when missing or when not explicitly boolean `true`.
+- Default for all fresh customer installations is `false`.
+- The MaintOps operator controls activation directly in the customer database; there is no customer-facing toggle or separate settings table.
+
+#### 3.5.2 Transition safety rules
+- **Enabling multi-site:** Blocked with `409 Conflict` if any non-archived root Plant locations exist. A controlled conversion to assign Site parents is required before multi-site can be enabled. Existing-customer conversion is deferred.
+- **Disabling multi-site:** Blocked with `409 Conflict` if any non-archived Site locations exist.
+
+#### 3.5.3 Hierarchy configuration advisory locking
+To prevent race conditions between configuration mode changes, transition matrix edits, and concurrent location operations, MaintOps enforces PostgreSQL transaction-level advisory locks using a deterministic key (`HIERARCHY_CONFIG_LOCK_KEY` = SHA-256("core.locations.hierarchy_configuration")[:8]):
+- **Shared Lock (`pg_advisory_xact_lock_shared`):** Acquired during `create_location`, `move_location`, and `commit_import`. Allows concurrent location mutations while blocking during configuration or matrix updates.
+- **Exclusive Lock (`pg_advisory_xact_lock`):** Acquired during `update_organization_settings` (when `location.multi_site_enabled` changes) and `replace_transition_matrix`. Blocks all concurrent hierarchy mutations until transaction commit or rollback.
 
 ---
 
@@ -537,6 +562,7 @@ Stored in the shared installation settings mechanism, not per organization:
 
 | Key | Default | Purpose |
 |---|---|---|
+| `location.multi_site_enabled` | `false` | Enables multi-site hierarchy mode (SITE type active, Sites contain Plants). Controlled strictly by MaintOps operator; missing resolves to `false` |
 | `location.code_mode` | `AUTO` | `AUTO` or `MANUAL` code entry |
 | `location.code_prefix` | `LOC-` | Prefix for generated codes |
 | `location.mandatory_site_in_asset` | `false` | Assets must resolve to a site per Section 3.3 |
@@ -801,6 +827,12 @@ The backend enforces these and applies subtree scope.
 | 20 | Import | CSV/Excel with mandatory dry-run in V1. |
 | 21 | Access scope | Subtree-based, enforced in the backend. |
 | 22 | Concurrency | Optimistic via `version` column. |
+| 23 | Plant-First Model | Default installation model is single-factory with `location.multi_site_enabled = false`. Operational catalogue has 6 types (`PLANT`, `AREA`, `BUILDING`, `FLOOR`, `ZONE`, `ROOM`); `SITE` is omitted from operational catalogue and UI selectors. |
+| 24 | Multiple Root Plants | Installations natively support multiple independent root Plants (e.g. Plant A, Plant B, Plant C) without requiring a Site ancestor. |
+| 25 | Default 5-Tier Chain | Canonical hierarchy `PLANT → AREA → BUILDING → FLOOR → ZONE → ROOM`. `FLOOR → ZONE` is active by default. Seven legacy shortcuts removed from default by Migration 0011 (admin-re-enableable via matrix editor). |
+| 26 | Dormant Site Transitions | Three Site transitions (`SITE → PLANT`, `SITE → AREA`, `SITE → BUILDING`) are preserved in database for future multi-site mode activation. |
+| 27 | Advisory Transaction Locking | Deterministic PostgreSQL transaction-level advisory locks (`HIERARCHY_CONFIG_LOCK_KEY`). Shared locks for normal mutations; exclusive locks for multi-site setting changes and transition matrix replacements. |
+| 28 | Existing-Customer Conversion | Explicitly deferred. Enabling multi-site when root Plants exist is rejected with 409 Conflict until a dedicated conversion workflow is designed. |
 
 ### Still open
 

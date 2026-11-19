@@ -470,8 +470,8 @@ async def test_location_creation_scope_boundaries(real_db_client: AsyncClient) -
         headers={"Authorization": f"Bearer {token_a}"},
         json={
             "name": "Restricted Root Attempt",
-            "location_type_id": types_map["SITE"],
-            "location_code": "SITE-FORBIDDEN",
+            "location_type_id": types_map["PLANT"],
+            "location_code": "PLANT-FORBIDDEN",
         },
     )
     assert res_root.status_code == 403

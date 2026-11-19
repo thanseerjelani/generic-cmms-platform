@@ -9,7 +9,18 @@
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Edit3, FolderTree, MapPin, Move } from 'lucide-react';
+import {
+  Archive,
+  ArrowLeft,
+  ChevronRight,
+  Edit3,
+  FolderTree,
+  GitBranch,
+  MapPin,
+  Move,
+  Play,
+  PowerOff,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import type { LocationDetail } from '@/features/locations/types/location.types';
 
@@ -17,8 +28,18 @@ export interface LocationDetailsHeaderProps {
   location: LocationDetail;
   canEdit?: boolean;
   canMove?: boolean;
+  canDeactivate?: boolean;
+  canReactivate?: boolean;
+  canArchive?: boolean;
+  canDeactivateSubtree?: boolean;
+  canArchiveSubtree?: boolean;
   onOpenEdit: () => void;
   onOpenMove: () => void;
+  onOpenDeactivate?: () => void;
+  onOpenReactivate?: () => void;
+  onOpenArchive?: () => void;
+  onOpenSubtreeDeactivate?: () => void;
+  onOpenSubtreeArchive?: () => void;
 }
 
 const statusBadgeClasses: Record<string, string> = {
@@ -31,8 +52,18 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
   location,
   canEdit = false,
   canMove = false,
+  canDeactivate = false,
+  canReactivate = false,
+  canArchive = false,
+  canDeactivateSubtree = false,
+  canArchiveSubtree = false,
   onOpenEdit,
   onOpenMove,
+  onOpenDeactivate,
+  onOpenReactivate,
+  onOpenArchive,
+  onOpenSubtreeDeactivate,
+  onOpenSubtreeArchive,
 }) => {
   const navigate = useNavigate();
 
@@ -158,7 +189,74 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Subtree actions */}
+          {location.status === 'ACTIVE' && canDeactivateSubtree && onOpenSubtreeDeactivate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenSubtreeDeactivate}
+              leftIcon={<GitBranch className="h-3.5 w-3.5" />}
+              data-testid="header-deactivate-subtree-btn"
+              title="Deactivate this location and its entire eligible subtree"
+            >
+              Deactivate Subtree
+            </Button>
+          )}
+
+          {location.status === 'INACTIVE' && canArchiveSubtree && onOpenSubtreeArchive && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenSubtreeArchive}
+              leftIcon={<GitBranch className="h-3.5 w-3.5" />}
+              data-testid="header-archive-subtree-btn"
+              title="Archive this location and its entire eligible inactive subtree"
+            >
+              Archive Subtree
+            </Button>
+          )}
+
+          {/* Individual lifecycle actions */}
+          {location.status === 'ACTIVE' && canDeactivate && onOpenDeactivate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenDeactivate}
+              leftIcon={<PowerOff className="h-3.5 w-3.5 text-warning" />}
+              data-testid="header-deactivate-btn"
+              title="Transition location from ACTIVE to INACTIVE"
+            >
+              Deactivate
+            </Button>
+          )}
+
+          {location.status === 'INACTIVE' && canReactivate && onOpenReactivate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onOpenReactivate}
+              leftIcon={<Play className="h-3.5 w-3.5 text-success" />}
+              data-testid="header-reactivate-btn"
+              title="Transition location from INACTIVE to ACTIVE"
+            >
+              Reactivate
+            </Button>
+          )}
+
+          {location.status === 'INACTIVE' && canArchive && onOpenArchive && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={onOpenArchive}
+              leftIcon={<Archive className="h-3.5 w-3.5" />}
+              data-testid="header-archive-btn"
+              title="Permanently archive this inactive location"
+            >
+              Archive
+            </Button>
+          )}
+
           {canMove && (
             <Button
               variant="outline"
@@ -166,6 +264,7 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
               onClick={onOpenMove}
               disabled={isArchived}
               leftIcon={<Move className="h-3.5 w-3.5" />}
+              data-testid="header-move-btn"
               title={
                 isArchived
                   ? 'Cannot move an archived location'
@@ -183,6 +282,7 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
               onClick={onOpenEdit}
               disabled={isArchived}
               leftIcon={<Edit3 className="h-3.5 w-3.5" />}
+              data-testid="header-edit-btn"
               title={
                 isArchived
                   ? 'Cannot edit an archived location'

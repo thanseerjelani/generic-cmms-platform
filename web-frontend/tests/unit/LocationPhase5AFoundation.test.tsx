@@ -356,7 +356,7 @@ describe('M9 Phase 5A — Location Foundation & API Layer', () => {
         </MemoryRouter>,
       );
 
-      expect(await screen.findByText('Locations & Sites')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Locations' })).toBeInTheDocument();
       expect(await screen.findByText('SITE-001')).toBeInTheDocument();
       expect(screen.getByText('HQ Campus')).toBeInTheDocument();
       expect(screen.getByText('(1 total)')).toBeInTheDocument();

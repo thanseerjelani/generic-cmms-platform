@@ -26,6 +26,9 @@ export const locationKeys = {
   detail: (id: string) => [...locationKeys.details(), id] as const,
   teams: (id: string) => [...locationKeys.detail(id), 'teams'] as const,
   documents: (id: string) => [...locationKeys.detail(id), 'documents'] as const,
+  summary: (id: string) => [...locationKeys.detail(id), 'summary'] as const,
+  subtreeDryRun: (id: string, operation: string) =>
+    [...locationKeys.detail(id), 'subtree-dry-run', operation] as const,
 
   // Location Types
   types: ['location-types'] as const,

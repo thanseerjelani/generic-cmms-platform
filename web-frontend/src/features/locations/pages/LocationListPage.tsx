@@ -95,7 +95,7 @@ export function LocationListPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-foreground font-display">
-              Locations & Sites
+              Locations
             </h1>
             <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground border border-border">
               <MapPin className="h-3 w-3" />
@@ -103,7 +103,7 @@ export function LocationListPage() {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Manage your physical and functional asset hierarchy across sites, plants, buildings, and production lines.
+            Manage your location hierarchy across plants, areas, buildings, floors, zones, and rooms.
           </p>
         </div>
 
@@ -121,31 +121,15 @@ export function LocationListPage() {
           </Button>
 
           {canImport && (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Import locations action. Available in Phase 5F."
-              aria-describedby="deferred-import-msg"
-              className="relative group inline-block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Upload className="h-3.5 w-3.5" />}
+              onClick={() => navigate('/locations/import')}
+              data-testid="import-locations-btn"
             >
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
-                disabled
-                tabIndex={-1}
-                aria-hidden="true"
-              >
-                Import
-              </Button>
-              <span
-                id="deferred-import-msg"
-                role="tooltip"
-                className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:block group-focus:block rounded bg-popover px-2 py-1 text-[11px] font-medium text-popover-foreground shadow-md border border-border whitespace-nowrap z-20"
-              >
-                Available in Phase 5F.
-              </span>
-            </div>
+              Import
+            </Button>
           )}
 
           {canCreate && (

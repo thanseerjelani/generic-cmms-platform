@@ -21,12 +21,20 @@ import {
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { useLocationTreeQuery } from '@/features/locations/hooks/useLocationTreeQuery';
-import type { LocationTreeNode } from '@/features/locations/types/location.types';
+import type { LocationStatus, LocationTreeNode } from '@/features/locations/types/location.types';
 
 export interface LocationPickerProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (location: { id: string; name: string; location_code: string; type_code: string } | null) => void;
+  onSelect: (
+    location: {
+      id: string;
+      name: string;
+      location_code: string;
+      type_code: string;
+      status?: LocationStatus;
+    } | null,
+  ) => void;
   selectedParentId?: string | null;
   /** Allowed parent type IDs derived from backend transition data */
   allowedParentTypeIds?: string[] | null;
@@ -34,6 +42,10 @@ export interface LocationPickerProps {
   disallowedLocationIds?: Set<string> | string[];
   /** Whether selecting "Root (No Parent)" is permitted */
   allowRootSelection?: boolean;
+  /** Specific statuses allowed for selection. Defaults to ['ACTIVE']. */
+  allowedStatuses?: LocationStatus[];
+  /** If true, permits selecting locations of any status (ACTIVE, INACTIVE, ARCHIVED). Defaults to false. */
+  allowAnyStatus?: boolean;
   title?: string;
 }
 
@@ -45,6 +57,8 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   allowedParentTypeIds,
   disallowedLocationIds,
   allowRootSelection = false,
+  allowedStatuses,
+  allowAnyStatus = false,
   title = 'Select Parent Location',
 }) => {
   const { data: treeData, isLoading } = useLocationTreeQuery({
@@ -138,7 +152,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   );
 
   // Evaluate if a node is selectable based on backend rules:
-  // 1. Must be ACTIVE
+  // 1. Status eligibility (must match allowedStatuses or allowAnyStatus)
   // 2. Must not be in disallowedLocationIds (self or descendant)
   // 3. Must match permitted parent types (if allowedParentTypeIds is provided)
   const isNodeSelectable = useCallback(
@@ -146,8 +160,11 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
       if (!node) {
         return { selectable: false };
       }
-      if (node.status !== 'ACTIVE') {
-        return { selectable: false, reason: `Location is ${node.status}` };
+      if (!allowAnyStatus) {
+        const permitted = allowedStatuses ?? ['ACTIVE'];
+        if (!permitted.includes(node.status)) {
+          return { selectable: false, reason: `Location is ${node.status}` };
+        }
       }
       if (disallowedSet.has(node.id)) {
         return { selectable: false, reason: 'Cannot select self or descendant location' };
@@ -164,7 +181,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
       }
       return { selectable: true };
     },
-    [allowedParentTypeIds, disallowedSet],
+    [allowAnyStatus, allowedStatuses, allowedParentTypeIds, disallowedSet],
   );
 
   const handleConfirm = () => {
@@ -184,6 +201,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
           name: selectedNode.name,
           location_code: selectedNode.location_code,
           type_code: selectedNode.type_code,
+          status: selectedNode.status,
         });
         onClose();
       }
@@ -269,6 +287,19 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
           <span className="rounded px-1.5 py-0.2 text-[10px] bg-muted text-muted-foreground font-mono shrink-0">
             {node.type_name}
           </span>
+
+          {/* Status badge if not ACTIVE */}
+          {node.status !== 'ACTIVE' && (
+            <span
+              className={`rounded px-1.5 py-0.2 text-[9px] font-mono shrink-0 uppercase ${
+                node.status === 'ARCHIVED'
+                  ? 'bg-destructive/10 text-destructive'
+                  : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {node.status}
+            </span>
+          )}
 
           {/* Depth boundary indicator */}
           {isDepthBoundaryNode && (

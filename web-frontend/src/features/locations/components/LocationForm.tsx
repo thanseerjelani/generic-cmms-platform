@@ -78,6 +78,7 @@ export const LocationForm: React.FC<LocationFormProps> = ({
     watch,
     setValue,
     setError,
+    clearErrors,
     control,
     formState: { errors },
   } = useForm<LocationCreateFormData>({
@@ -124,6 +125,10 @@ export const LocationForm: React.FC<LocationFormProps> = ({
       return;
     }
 
+    if (isRootAllowed) {
+      clearErrors('parent_location_id');
+    }
+
     if (selectedParentDisplay && allowedParentTypeIds) {
       const parentTypeObj = locationTypes?.find(
         (t) => t.code === selectedParentDisplay.type_code,
@@ -138,10 +143,8 @@ export const LocationForm: React.FC<LocationFormProps> = ({
       } else {
         setTransitionWarning(null);
       }
-    } else {
-      setTransitionWarning(null);
     }
-  }, [selectedTypeId, allowedParentTypeIds, selectedParentDisplay, locationTypes, currentType, setValue]);
+  }, [selectedTypeId, allowedParentTypeIds, selectedParentDisplay, locationTypes, currentType, isRootAllowed, setValue, clearErrors]);
 
   const handleParentSelect = (
     loc: { id: string; name: string; location_code: string; type_code: string } | null,
@@ -149,6 +152,7 @@ export const LocationForm: React.FC<LocationFormProps> = ({
     if (loc) {
       setValue('parent_location_id', loc.id, { shouldValidate: true });
       setSelectedParentDisplay(loc);
+      clearErrors('parent_location_id');
     } else {
       setValue('parent_location_id', '', { shouldValidate: true });
       setSelectedParentDisplay(null);
@@ -168,6 +172,17 @@ export const LocationForm: React.FC<LocationFormProps> = ({
       setError('location_code', {
         type: 'manual',
         message: 'Location code is required when organization is configured for MANUAL code entry',
+      });
+      return;
+    }
+
+    // Client-side parent required validation for non-root-capable location types
+    if (selectedTypeId && !isRootAllowed && !data.parent_location_id?.trim()) {
+      setError('parent_location_id', {
+        type: 'manual',
+        message: currentType?.name
+          ? `Parent location is required for ${currentType.name}.`
+          : 'Parent location is required for this location type.',
       });
       return;
     }
@@ -258,10 +273,13 @@ export const LocationForm: React.FC<LocationFormProps> = ({
           <div className="flex gap-2">
             <div
               onClick={() => setIsPickerOpen(true)}
-              className={`flex-1 flex items-center justify-between h-9 rounded-md border px-3 text-xs cursor-pointer transition-colors ${selectedParentDisplay
-                  ? 'border-border bg-card text-foreground font-medium'
-                  : 'border-dashed border-border bg-muted/40 text-muted-foreground'
-                }`}
+              className={`flex-1 flex items-center justify-between h-9 rounded-md border px-3 text-xs cursor-pointer transition-colors ${
+                errors.parent_location_id
+                  ? 'border-destructive bg-background'
+                  : selectedParentDisplay
+                    ? 'border-border bg-card text-foreground font-medium'
+                    : 'border-dashed border-border bg-muted/40 text-muted-foreground'
+              }`}
             >
               <div className="flex items-center gap-1.5 truncate">
                 <FolderTree className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
@@ -299,11 +317,13 @@ export const LocationForm: React.FC<LocationFormProps> = ({
             </Button>
           </div>
 
-          {!isRootAllowed && !selectedParentId && (
+          {errors.parent_location_id ? (
+            <p className="text-[11px] text-destructive">{errors.parent_location_id.message}</p>
+          ) : !isRootAllowed && !selectedParentId ? (
             <p className="text-[11px] text-muted-foreground">
               This location type requires a parent location.
             </p>
-          )}
+          ) : null}
         </div>
 
         {/* Location Code (AUTO / MANUAL) */}
@@ -360,7 +380,7 @@ export const LocationForm: React.FC<LocationFormProps> = ({
           <label htmlFor="timezone" className="text-xs font-semibold text-foreground flex items-center justify-between">
             <span>Timezone</span>
             <span className="font-mono text-[10px] text-muted-foreground">
-              Inherits from Site if blank
+              Inherits from parent location or organization settings if blank
             </span>
           </label>
           <select
