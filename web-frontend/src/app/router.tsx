@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 
 import { AcceptInvitationPage } from '@/features/auth/pages/AcceptInvitationPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -110,8 +110,7 @@ const router = createBrowserRouter([
           },
           {
             path: '/shifts',
-            element: <ProtectedRoute requiredPermission="shifts.read" />,
-            children: [{ index: true, element: <ShiftsPage /> }],
+            element: <Navigate to="/departments" replace />,
           },
           {
             path: '/teams',

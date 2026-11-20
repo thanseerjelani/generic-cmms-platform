@@ -11,6 +11,8 @@ import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
+import { confirmAction } from '@/store/confirm.store';
+import { toast } from '@/store/toast.store';
 import type { Department, Team, TeamMember, UserListItem } from '@/types/api';
 
 const teamSchema = z.object({
@@ -181,14 +183,23 @@ export function TeamsPage() {
   };
 
   const handleRemoveMember = async (userId: string) => {
-    if (!selectedTeam || !window.confirm('Remove this member from the team?')) return;
+    if (!selectedTeam) return;
+    const { confirmed } = await confirmAction({
+      title: 'Confirm Remove',
+      message: 'Are you sure you want to remove this member from the team?',
+      confirmText: 'Remove',
+      variant: 'destructive',
+      showRemarks: false,
+    });
+    if (!confirmed) return;
     try {
       await teamsApi.removeMember(selectedTeam.id, userId);
       const updated = await teamsApi.getTeam(selectedTeam.id);
       setSelectedTeam(updated);
       await loadData();
+      toast.success('Team member removed.');
     } catch {
-      setError('Failed to remove team member.');
+      toast.error('Failed to remove team member.');
     }
   };
 

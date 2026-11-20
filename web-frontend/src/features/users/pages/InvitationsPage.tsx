@@ -10,6 +10,8 @@ import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { userInviteSchema, type UserInviteFormData } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
+import { confirmAction } from '@/store/confirm.store';
+import { toast } from '@/store/toast.store';
 import type { Department, InvitationOut, Role } from '@/types/api';
 
 export function InvitationsPage() {
@@ -130,13 +132,21 @@ export function InvitationsPage() {
   };
 
   const handleRevoke = async (id: string) => {
-    if (!window.confirm('Revoke this invitation? The token will become invalid.')) return;
+    const { confirmed } = await confirmAction({
+      title: 'Confirm Revoke',
+      message: 'Are you sure you want to revoke this invitation? The token will become invalid.',
+      confirmText: 'Revoke',
+      variant: 'destructive',
+      showRemarks: false,
+    });
+    if (!confirmed) return;
     try {
       await usersApi.revokeInvitation(id);
       await loadData();
+      toast.success('Invitation revoked.');
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to revoke invitation.');
+      toast.error(errorObj.response?.data?.message || 'Failed to revoke invitation.');
     }
   };
 

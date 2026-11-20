@@ -9,6 +9,8 @@ import { SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
 import { shiftsApi } from '@/lib/api/shifts.api';
 import { useAuthStore } from '@/store/auth.store';
+import { confirmAction } from '@/store/confirm.store';
+import { toast } from '@/store/toast.store';
 import type { Shift } from '@/types/api';
 
 const shiftSchema = z.object({
@@ -134,12 +136,20 @@ export function ShiftsPage() {
   };
 
   const handleDeactivate = async (id: string) => {
-    if (!window.confirm('Are you sure you want to deactivate this shift?')) return;
+    const { confirmed } = await confirmAction({
+      title: 'Confirm Delete',
+      message: 'Are you sure you want to delete this shift? This cannot be undone.',
+      confirmText: 'Delete',
+      variant: 'destructive',
+      showRemarks: false,
+    });
+    if (!confirmed) return;
     try {
       await shiftsApi.deleteShift(id);
       await loadShifts();
+      toast.success('Shift deleted successfully.');
     } catch {
-      setError('Failed to deactivate shift.');
+      toast.error('Failed to delete shift.');
     }
   };
 

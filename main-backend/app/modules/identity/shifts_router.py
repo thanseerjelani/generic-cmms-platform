@@ -195,15 +195,15 @@ async def update_shift(
 @router.delete(
     "/{shift_id}",
     response_model=ShiftOut,
-    summary="Deactivate shift",
-    description="Deactivate a shift (lifecycle transition without physical deletion).",
+    summary="Delete shift",
+    description="Permanently delete a shift from the organization.",
 )
 async def delete_shift(
     shift_id: UUID,
     db: DbSession,
     current_user: Annotated[User, Depends(require_permission("shifts.manage"))],
 ) -> ShiftOut:
-    """Deactivate shift to preserve historical records."""
+    """Hard-delete a shift."""
     stmt = select(Shift).where(
         Shift.id == shift_id,
         Shift.organization_id == current_user.organization_id,
@@ -212,15 +212,15 @@ async def delete_shift(
     if shift is None:
         raise NotFoundError("Shift not found in this organization.")
 
-    shift.status = "INACTIVE"
-    shift.updated_at = datetime.now(timezone.utc)
+    deleted = ShiftOut.model_validate(shift)
 
     audit = AuditLog(
-        event_code="SHIFT_DEACTIVATED",
+        event_code="SHIFT_DELETED",
         actor_user_id=current_user.id,
         target_type="shift",
         target_id=shift.id,
     )
     db.add(audit)
+    await db.delete(shift)
     await db.commit()
-    return shift
+    return deleted

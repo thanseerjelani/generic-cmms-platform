@@ -44,7 +44,9 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`relative z-10 w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl space-y-4 my-auto ${className}`}
+        className={`relative z-10 w-full rounded-xl border border-border bg-card p-6 shadow-xl space-y-4 my-auto ${
+          /\bmax-w-/.test(className) ? '' : 'max-w-md'
+        } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}
