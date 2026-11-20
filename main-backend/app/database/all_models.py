@@ -5,6 +5,7 @@ Identity, access_control, attachments, and locations modules' models are importe
 
 from __future__ import annotations
 
+import app.events.models
 import app.modules.access_control.models
 import app.modules.attachments.models
 import app.modules.identity.models

@@ -122,6 +122,7 @@ async def test_migration_0011_case_a_fresh_installation(real_db_client: AsyncCli
             codes = {r[0] for r in type_rows}
             assert codes == {"SITE", "PLANT", "AREA", "BUILDING", "FLOOR", "ZONE", "ROOM"}
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -193,6 +194,7 @@ async def test_migration_0011_case_b_existing_installation_untouched_defaults(
             assert loc2[0] == "Phase Line 1"
             assert loc2[1] == plant_id
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -231,6 +233,7 @@ async def test_migration_0011_case_c_customized_matrix(real_db_client: AsyncClie
             # Entire customized matrix must remain unchanged!
             assert await _get_current_transitions(session) == customized
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -279,6 +282,7 @@ async def test_migration_0011_case_d_existing_location_uses_removed_transition(
             # Matrix must NOT be modified; original set preserved!
             assert await _get_current_transitions(session) == ORIGINAL_14_TRANSITIONS
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -333,6 +337,7 @@ async def test_migration_0011_case_e_multi_site_enabled(real_db_client: AsyncCli
             )
             await session.commit()
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -367,6 +372,7 @@ async def test_migration_0011_case_f_site_records_exist(real_db_client: AsyncCli
             # Transitions untouched
             assert await _get_current_transitions(session) == ORIGINAL_14_TRANSITIONS
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -403,6 +409,7 @@ async def test_migration_0011_case_g_unexpected_seed_state(real_db_client: Async
             # Must remain untouched!
             assert await _get_current_transitions(session) == unexpected
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -437,6 +444,7 @@ async def test_migration_0011_case_h_downgrade_preserves_transitions_no_op(
         # 3. Clean up by upgrading back to 0011 head
         command.upgrade(cfg, "0011")
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -512,6 +520,7 @@ async def test_migration_0011_case_i_downgrade_when_upgrade_skipped_with_target_
 
         command.upgrade(cfg, "0011")
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 
 
@@ -565,8 +574,9 @@ async def test_migration_0011_case_j_downgrade_preserves_organization_settings(
             ).scalar()
             assert refetched == test_settings_dict
 
-        # Re-upgrade to 0011
-        command.upgrade(cfg, "0011")
+        # Re-upgrade to head so subsequent test suites have full schema
+        command.upgrade(cfg, "head")
     finally:
+        command.upgrade(cfg, "head")
         await engine.dispose()
 

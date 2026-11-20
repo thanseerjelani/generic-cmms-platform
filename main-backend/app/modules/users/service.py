@@ -17,6 +17,8 @@ from app.core.exceptions import (
 )
 from app.core.security import generate_opaque_token, hash_password, hash_token
 from app.core.validators import EmailNormalizer
+from app.events.outbox import enqueue_outbox_event
+from app.events.schemas import EventEnvelope, UserInvitedV1Payload
 from app.modules.access_control.policy_engine import check_role_assignability
 from app.modules.access_control.repository import AccessControlRepository
 from app.modules.access_control.service import AccessControlService
@@ -141,7 +143,24 @@ class UserService:
             },
         )
 
-        # 8. Check if dev raw token retrieval is permitted
+        # 8. Stage transactional outbox event (user.invited.v1)
+        envelope = EventEnvelope(
+            event_type="user.invited.v1",
+            aggregate_type="user_invitation",
+            aggregate_id=str(invitation.id),
+            organization_id=org_id,
+            payload=UserInvitedV1Payload(
+                invitation_id=invitation.id,
+                invited_user_id=new_user.id,
+                recipient_email=display_email,
+                invited_by_user_id=actor.id,
+                organization_id=org_id,
+                expires_at=invitation.expires_at,
+            ),
+        )
+        enqueue_outbox_event(self.session, envelope)
+
+        # 9. Check if dev raw token retrieval is permitted
         dev_token = None
         if self.settings.expose_invitation_tokens_in_dev and self.settings.app_env in {
             "local",

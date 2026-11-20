@@ -20,6 +20,8 @@ services:
       - postgres_data:/var/lib/postgresql/data
       # Mount schema-init scripts here if needed before Alembic runs.
       # - ./infrastructure/database/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - default
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cmms_app} -d ${POSTGRES_DB:-cmms_core}"]
       interval: 10s
@@ -27,10 +29,34 @@ services:
       retries: 5
       start_period: 10s
 
+  # ── RabbitMQ (Phase 3) ───────────────────────────────────────────────────────
+  # Message broker for asynchronous event delivery and worker processing.
+  rabbitmq:
+    image: rabbitmq:4.4.1-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      # Loopback mappings only for local development/debugging; never expose publicly.
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_4_4_data:/var/lib/rabbitmq
+    networks:
+      - cmms_messaging
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   # ── main-backend ─────────────────────────────────────────────────────────────
   main-backend:
     build:
-      context: ../../main-backend
+      context: ../../../main-backend
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
@@ -41,8 +67,17 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
       POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
-    ports:
-      - "127.0.0.1:8000:8000"
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    # Direct host-port mapping (127.0.0.1:8000:8000) removed in Phase 2.
+    # Main Backend is accessible strictly via internal Docker network by api-gateway.
+    networks:
+      - default
+      - cmms_messaging
     depends_on:
       postgres:
         condition: service_healthy
@@ -53,10 +88,41 @@ services:
       retries: 3
       start_period: 20s
 
+  # ── main-backend-outbox-publisher (Phase 3) ──────────────────────────────────
+  # Background worker process that claims outbox events and publishes to RabbitMQ.
+  main-backend-outbox-publisher:
+    build:
+      context: ../../../main-backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.workers.outbox_publisher"]
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
+      POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
   # ── pm-scheduler ─────────────────────────────────────────────────────────────
   pm-scheduler:
     build:
-      context: ../../pm-scheduler
+      context: ../../../pm-scheduler
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
@@ -67,8 +133,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
       POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
     ports:
       - "127.0.0.1:8001:8000"
+    networks:
+      - default
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,14 +148,41 @@ services:
       retries: 3
       start_period: 20s
 
+  # ── api-gateway ──────────────────────────────────────────────────────────────
+  api-gateway:
+    image: nginx:1.30.7-alpine
+    extra_hosts:
+      - "main-backend:host-gateway"
+    restart: unless-stopped
+    ports:
+      # Expose on localhost loopback only — do not expose 0.0.0.0 in production.
+      - "127.0.0.1:${GATEWAY_HTTP_PORT:-8080}:80"
+    volumes:
+      - ../../../infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../../infrastructure/nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - default
+    depends_on:
+      main-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/health/gateway || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  default:
+    name: cmms_app_network
+  cmms_messaging:
+    name: cmms_messaging
+
 volumes:
   postgres_data:
     # Named volume persists data across container restarts.
     # Run `docker compose down -v` to wipe the local development database.
-
-# ── Usage ──────────────────────────────────────────────────────────────────────
-# 1. Copy ../../.env.example to ../../.env and set POSTGRES_PASSWORD.
-# 2. docker compose up -d postgres       # Start only the database
-# 3. cd ../../main-backend && alembic upgrade head   # Run migrations
-# 4. docker compose up -d                # Start all services
-# 5. curl http://localhost:8000/health/live
+  rabbitmq_data:
+    # Preserved legacy RabbitMQ 4.0 data volume (kept intact; do not wipe).
+  rabbitmq_4_4_data:
+    # Dedicated volume for RabbitMQ 4.4.1 broker message stores and queue definitions.

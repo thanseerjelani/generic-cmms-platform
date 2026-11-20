@@ -64,6 +64,18 @@ class Settings(BaseSettings):
     invitation_token_ttl_days: int = Field(default=7, ge=1, le=90)
     expose_invitation_tokens_in_dev: bool = True
 
+    # ── RabbitMQ & Outbox (Phase 3) ───────────────────────────────────────────
+    rabbitmq_host: str = "localhost"
+    rabbitmq_port: int = 5672
+    rabbitmq_user: str = "cmms_app"
+    rabbitmq_password: str = Field(default="change-me-before-use", repr=False)
+    rabbitmq_vhost: str = "/"
+    rabbitmq_url: str | None = None
+    outbox_batch_size: int = Field(default=50, ge=1, le=500)
+    outbox_poll_interval_seconds: float = Field(default=2.0, ge=0.1, le=60.0)
+    outbox_lease_seconds: int = Field(default=30, ge=5, le=300)
+    outbox_max_retries: int = Field(default=5, ge=1, le=20)
+
     # ── Properties (not env vars) ──────────────────────────────────────────────
 
     @property
@@ -91,6 +103,28 @@ class Settings(BaseSettings):
     def safe_db_repr(self) -> str:
         """Return a credential-free description of the database target for logging."""
         return f"{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+
+    @property
+    def amqp_url(self) -> str:
+        """AMQP connection URL.
+
+        **Never log this value** — it contains the broker password.
+        """
+        if self.rabbitmq_url:
+            return self.rabbitmq_url
+        vhost = self.rabbitmq_vhost
+        if vhost == "/":
+            vhost = "%2f"
+        elif vhost.startswith("/"):
+            vhost = "%2f" + vhost[1:]
+        return (
+            f"amqp://{self.rabbitmq_user}:{self.rabbitmq_password}"
+            f"@{self.rabbitmq_host}:{self.rabbitmq_port}/{vhost}"
+        )
+
+    def safe_rabbitmq_repr(self) -> str:
+        """Return a credential-free description of the RabbitMQ target for logging."""
+        return f"{self.rabbitmq_host}:{self.rabbitmq_port}{self.rabbitmq_vhost}"
 
 
 @lru_cache

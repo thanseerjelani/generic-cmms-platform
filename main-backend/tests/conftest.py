@@ -214,6 +214,14 @@ async def clean_db() -> AsyncIterator[None]:
         await session.execute(text("DELETE FROM core.user_sessions;"))
         await session.execute(text("DELETE FROM core.audit_logs;"))
         await session.execute(text("DELETE FROM core.password_reset_tokens;"))
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'outbox_events'"
+                ") THEN DELETE FROM core.outbox_events; END IF; END $$;"
+            )
+        )
         await session.execute(text("DELETE FROM core.user_invitations;"))
         await session.execute(text("DELETE FROM core.team_memberships;"))
         await session.execute(text("DELETE FROM core.teams;"))

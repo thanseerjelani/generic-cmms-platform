@@ -23,6 +23,12 @@ from app.core.security import (
     verify_password,
 )
 from app.core.validators import EmailNormalizer
+from app.events.outbox import enqueue_outbox_event
+from app.events.schemas import (
+    EventEnvelope,
+    OrganizationSetupCompletedV1Payload,
+    UserWelcomeV1Payload,
+)
 from app.modules.access_control.repository import AccessControlRepository
 from app.modules.access_control.schemas import RoleOut
 from app.modules.identity.models import InstallationSetup, User
@@ -273,6 +279,38 @@ class IdentityService:
             source_ip=ip_address,
             user_agent=user_agent,
         )
+
+        # Stage transactional outbox event (organization.setup_completed.v1)
+        org_envelope = EventEnvelope(
+            event_type="organization.setup_completed.v1",
+            aggregate_type="organization",
+            aggregate_id=str(org.id),
+            organization_id=org.id,
+            payload=OrganizationSetupCompletedV1Payload(
+                organization_id=org.id,
+                organization_name=org.name,
+                initial_admin_user_id=initial_admin.id,
+                initial_admin_email=initial_admin.email,
+                setup_completed_at=setup.completed_at or datetime.now(timezone.utc),
+            ),
+        )
+        enqueue_outbox_event(self.session, org_envelope)
+
+        # Stage transactional outbox event (user.welcome.v1) for first administrator activation
+        welcome_envelope = EventEnvelope(
+            event_type="user.welcome.v1",
+            aggregate_type="user",
+            aggregate_id=str(initial_admin.id),
+            organization_id=org.id,
+            payload=UserWelcomeV1Payload(
+                user_id=initial_admin.id,
+                organization_id=org.id,
+                recipient_email=initial_admin.email,
+                display_name=initial_admin.full_name,
+                activated_at=initial_admin.activated_at or datetime.now(timezone.utc),
+            ),
+        )
+        enqueue_outbox_event(self.session, welcome_envelope)
 
         await self.session.commit()
 
