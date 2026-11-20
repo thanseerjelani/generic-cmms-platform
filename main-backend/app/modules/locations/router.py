@@ -124,6 +124,21 @@ async def update_location_type(
     return updated
 
 
+@router.get(
+    "/location-types/transitions",
+    response_model=TransitionMatrixOut,
+    summary="Get transition matrix",
+    description="Retrieve the current parent-child location type transition matrix.",
+)
+async def get_transition_matrix(
+    db: DbSession,
+    _: Annotated[User, Depends(require_permission("locations.read"))],
+) -> TransitionMatrixOut:
+    """Retrieve parent-child location type transitions."""
+    service = LocationTypeService(db)
+    return await service.get_transition_matrix()
+
+
 @router.put(
     "/location-types/transitions",
     response_model=TransitionMatrixOut,

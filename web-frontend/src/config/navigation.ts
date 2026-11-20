@@ -188,6 +188,15 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'active',
   },
   {
+    id: 'settings-location-types',
+    title: 'Location Types & Hierarchy',
+    icon: Layers,
+    group: 'SETTINGS',
+    path: '/settings/location-types',
+    requiredPermissions: ['location_types.manage'],
+    status: 'active',
+  },
+  {
     id: 'settings',
     title: 'Settings',
     icon: Settings,

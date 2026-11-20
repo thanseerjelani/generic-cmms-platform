@@ -1,5 +1,9 @@
 import apiClient from '@/lib/axios/client';
 import type {
+  UserLocationScopesOut,
+  UserLocationScopesReplaceRequest,
+} from '@/features/locations/types/location.types';
+import type {
   AcceptInvitationRequest,
   EmailChangeVerification,
   InvitationOut,
@@ -175,6 +179,30 @@ export const usersApi = {
     const res = await apiClient.post<{ message: string; user_id: string; email: string }>(
       '/invitations/accept',
       payload
+    );
+    return res.data;
+  },
+
+  // ── Location Scope Administration (Phase 5E) ──────────────────────────────
+
+  getUserLocationScopes: async (
+    userId: string,
+    signal?: AbortSignal,
+  ): Promise<UserLocationScopesOut> => {
+    const res = await apiClient.get<UserLocationScopesOut>(
+      `/users/${userId}/location-scopes`,
+      { signal },
+    );
+    return res.data;
+  },
+
+  replaceUserLocationScopes: async (
+    userId: string,
+    payload: UserLocationScopesReplaceRequest,
+  ): Promise<UserLocationScopesOut> => {
+    const res = await apiClient.put<UserLocationScopesOut>(
+      `/users/${userId}/location-scopes`,
+      payload,
     );
     return res.data;
   },

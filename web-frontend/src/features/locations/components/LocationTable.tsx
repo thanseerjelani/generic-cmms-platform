@@ -8,6 +8,7 @@
  */
 
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -34,6 +35,8 @@ export interface LocationTableProps {
   pageSize: number;
   onPageChange: (newPage: number) => void;
   onSelectLocation?: (locationId: string) => void;
+  onMoveLocation?: (location: LocationSummary) => void;
+  canMove?: boolean;
   selectedLocationId?: string | null;
   hasActiveFilters?: boolean;
   isFilteringByParent?: boolean;
@@ -57,6 +60,8 @@ export const LocationTable: React.FC<LocationTableProps> = ({
   pageSize,
   onPageChange,
   onSelectLocation,
+  onMoveLocation,
+  canMove = false,
   selectedLocationId,
   hasActiveFilters,
   isFilteringByParent,
@@ -209,16 +214,25 @@ export const LocationTable: React.FC<LocationTableProps> = ({
                   >
                     {/* Location Code */}
                     <td className="px-3.5 py-2.5 font-mono font-semibold text-foreground whitespace-nowrap">
-                      {location.location_code}
+                      <Link
+                        to={`/locations/${location.id}`}
+                        className="hover:text-primary hover:underline transition-colors"
+                      >
+                        {location.location_code}
+                      </Link>
                     </td>
 
                     {/* Location Name */}
                     <td className="px-3.5 py-2.5 font-medium text-foreground max-w-xs truncate">
                       <div className="flex items-center gap-1.5">
                         <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span className="truncate" title={location.name}>
+                        <Link
+                          to={`/locations/${location.id}`}
+                          className="truncate hover:text-primary hover:underline transition-colors"
+                          title={location.name}
+                        >
                           {location.name}
-                        </span>
+                        </Link>
                       </div>
                     </td>
 
@@ -258,16 +272,34 @@ export const LocationTable: React.FC<LocationTableProps> = ({
 
                     {/* Action buttons */}
                     <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                      {onSelectLocation && (
-                        <Button
-                          variant={isSelected ? 'secondary' : 'outline'}
-                          size="sm"
-                          onClick={() => onSelectLocation(location.id)}
-                          className="h-7 px-2 text-[11px]"
-                        >
-                          {isSelected ? 'Selected' : 'View Children'}
-                        </Button>
-                      )}
+                      <div className="flex items-center justify-end gap-1.5">
+                        {canMove && onMoveLocation && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onMoveLocation(location)}
+                            disabled={location.status === 'ARCHIVED'}
+                            className="h-7 px-2 text-[11px]"
+                            title={
+                              location.status === 'ARCHIVED'
+                                ? 'Cannot move archived location'
+                                : 'Reparent location'
+                            }
+                          >
+                            Move
+                          </Button>
+                        )}
+                        {onSelectLocation && (
+                          <Button
+                            variant={isSelected ? 'secondary' : 'outline'}
+                            size="sm"
+                            onClick={() => onSelectLocation(location.id)}
+                            className="h-7 px-2 text-[11px]"
+                          >
+                            {isSelected ? 'Selected' : 'View Children'}
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

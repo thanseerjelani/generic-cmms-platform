@@ -1,13 +1,14 @@
 import React from 'react';
-import { ShieldCheck, User as UserIcon, Users } from 'lucide-react';
+import { MapPin, ShieldCheck, User as UserIcon, Users } from 'lucide-react';
 
-export type UserDetailsTabKey = 'overview' | 'permissions' | 'teams';
+export type UserDetailsTabKey = 'overview' | 'permissions' | 'teams' | 'location_scope';
 
 export interface UserDetailsTabsProps {
   activeTab: UserDetailsTabKey;
   onTabChange: (tab: UserDetailsTabKey) => void;
   effectivePermissionCount?: number;
   teamCount: number;
+  canManageScopes?: boolean;
 }
 
 export const UserDetailsTabs: React.FC<UserDetailsTabsProps> = ({
@@ -15,6 +16,7 @@ export const UserDetailsTabs: React.FC<UserDetailsTabsProps> = ({
   onTabChange,
   effectivePermissionCount,
   teamCount,
+  canManageScopes = false,
 }) => {
   return (
     <div className="flex items-center gap-2 border-b border-border">
@@ -64,6 +66,22 @@ export const UserDetailsTabs: React.FC<UserDetailsTabsProps> = ({
         <Users className="h-4 w-4" />
         Team Memberships ({teamCount})
       </button>
+
+      {canManageScopes && (
+        <button
+          type="button"
+          onClick={() => onTabChange('location_scope')}
+          data-testid="tab-location-scope"
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+            activeTab === 'location_scope'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <MapPin className="h-4 w-4" />
+          Location Scope
+        </button>
+      )}
     </div>
   );
 };

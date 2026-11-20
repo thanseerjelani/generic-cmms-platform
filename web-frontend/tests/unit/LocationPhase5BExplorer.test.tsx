@@ -630,13 +630,15 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
   describe('LocationTable Component', () => {
     it('renders table headers and rows with codes, status, and timezone', () => {
       render(
-        <LocationTable
-          data={mockListResponse}
-          isLoading={false}
-          page={1}
-          pageSize={50}
-          onPageChange={vi.fn()}
-        />,
+        <MemoryRouter>
+          <LocationTable
+            data={mockListResponse}
+            isLoading={false}
+            page={1}
+            pageSize={50}
+            onPageChange={vi.fn()}
+          />
+        </MemoryRouter>,
       );
 
       expect(screen.getByText('SITE-01')).toBeInTheDocument();
@@ -658,13 +660,15 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
       };
 
       render(
-        <LocationTable
-          data={multiPageData}
-          isLoading={false}
-          page={2}
-          pageSize={50}
-          onPageChange={handlePageChange}
-        />,
+        <MemoryRouter>
+          <LocationTable
+            data={multiPageData}
+            isLoading={false}
+            page={2}
+            pageSize={50}
+            onPageChange={handlePageChange}
+          />
+        </MemoryRouter>,
       );
 
       expect(screen.getByText('Showing 51 to 100 of 100 records')).toBeInTheDocument();
@@ -741,7 +745,7 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
       );
 
       // Verify Header
-      expect(await screen.findByText('Locations & Sites')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Locations' })).toBeInTheDocument();
 
       // Verify Tree is rendered
       expect((await screen.findAllByText('Houston Plant')).length).toBeGreaterThanOrEqual(1);
@@ -769,7 +773,7 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
       });
     });
 
-    it('communicates deferred workflows accessibly on New Location and Import buttons with keyboard focusable wrappers', async () => {
+    it('activates Import button in Phase 5F and New Location in Phase 5C', async () => {
       vi.spyOn(locationsApi, 'getLocationTree').mockResolvedValue(mockTreeData);
       vi.spyOn(locationsApi, 'listLocations').mockResolvedValue(mockListResponse);
       vi.spyOn(locationsApi, 'listLocationTypes').mockResolvedValue(mockLocationTypes);
@@ -784,35 +788,14 @@ describe('M9 Phase 5B — Location Tree Explorer & Dual-Pane Browsing', () => {
         </MemoryRouter>,
       );
 
-      // 1. Focusable wrapper regions exist with tabIndex=0
-      const newLocWrapper = screen.getByRole('region', { name: /New Location action\. Available in Phase 5C\./i });
-      expect(newLocWrapper).toHaveAttribute('tabindex', '0');
-      expect(newLocWrapper).toHaveAttribute('aria-describedby', 'deferred-create-msg');
+      // 1. In Phase 5F, Import button is active and enabled for users holding locations.import
+      const importBtn = screen.getByTestId('import-locations-btn');
+      expect(importBtn).toBeInTheDocument();
+      expect(importBtn).not.toBeDisabled();
 
-      const importWrapper = screen.getByRole('region', { name: /Import locations action\. Available in Phase 5F\./i });
-      expect(importWrapper).toHaveAttribute('tabindex', '0');
-      expect(importWrapper).toHaveAttribute('aria-describedby', 'deferred-import-msg');
-
-      // 2. Buttons remain strictly non-operational and disabled
-      const newLocBtn = screen.getByText('New Location').closest('button')!;
-      expect(newLocBtn).toBeDisabled();
-
-      const importBtn = screen.getByText('Import').closest('button')!;
-      expect(importBtn).toBeDisabled();
-
-      // 3. Screen reader explanations exist and are connected via IDs
-      const createMsg = document.getElementById('deferred-create-msg');
-      expect(createMsg).toHaveTextContent('Available in Phase 5C.');
-
-      const importMsg = document.getElementById('deferred-import-msg');
-      expect(importMsg).toHaveTextContent('Available in Phase 5F.');
-
-      // 4. Keyboard focus can navigate to the wrapper regions
-      newLocWrapper.focus();
-      expect(document.activeElement).toBe(newLocWrapper);
-
-      importWrapper.focus();
-      expect(document.activeElement).toBe(importWrapper);
+      // 2. In Phase 5C, New Location button is activated for users with locations.create
+      const newLocBtn = screen.getByRole('button', { name: /new location/i });
+      expect(newLocBtn).not.toBeDisabled();
     });
   });
 });

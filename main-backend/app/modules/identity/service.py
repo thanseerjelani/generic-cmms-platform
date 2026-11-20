@@ -528,6 +528,24 @@ class IdentityService:
         if settings_obj is None:
             raise NotFoundError("Organization settings not found.")
 
+        if req.settings_json is not None:
+            if "location.multi_site_enabled" in req.settings_json:
+                val = req.settings_json["location.multi_site_enabled"]
+                if not isinstance(val, bool):
+                    raise ValidationError(
+                        "Setting 'location.multi_site_enabled' must be a boolean."
+                    )
+                from app.modules.locations.services.configuration import (
+                    acquire_hierarchy_exclusive_lock,
+                    validate_multi_site_transition,
+                )
+
+                await acquire_hierarchy_exclusive_lock(self.session)
+                curr_json = settings_obj.settings_json or {}
+                current_enabled = curr_json.get("location.multi_site_enabled") is True
+                if val != current_enabled:
+                    await validate_multi_site_transition(self.session, val)
+
         for field, value in req.model_dump(exclude_unset=True).items():
             setattr(settings_obj, field, value)
 

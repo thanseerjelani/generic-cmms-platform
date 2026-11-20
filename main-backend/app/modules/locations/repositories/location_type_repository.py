@@ -74,6 +74,27 @@ class LocationTypeRepository:
         res = await self.session.execute(stmt)
         return list(res.scalars().all())
 
+    async def get_transitions_in_use(self) -> set[tuple[UUID, UUID]]:
+        """Query all (parent_type_id, child_type_id) pairs in use by existing locations."""
+        table_exists_stmt = text(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM information_schema.tables "
+            "  WHERE table_schema = 'core' AND table_name = 'locations'"
+            ");"
+        )
+        res = await self.session.execute(table_exists_stmt)
+        if not res.scalar():
+            return set()
+
+        stmt = text(
+            "SELECT DISTINCT p.location_type_id, c.location_type_id "
+            "FROM core.locations c "
+            "JOIN core.locations p ON c.parent_location_id = p.id "
+            "WHERE c.status != 'ARCHIVED' AND p.status != 'ARCHIVED'"
+        )
+        res = await self.session.execute(stmt)
+        return {(row[0], row[1]) for row in res.all()}
+
     async def set_transitions(self, pairs: list[tuple[UUID, UUID]]) -> None:
         """Replace the complete transition matrix (allowed-rows-only convention)."""
         # Clear existing transitions

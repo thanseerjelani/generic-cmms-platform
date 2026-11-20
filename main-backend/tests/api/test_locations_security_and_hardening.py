@@ -80,8 +80,8 @@ async def test_locations_rbac_permission_enforcement(real_db_client: AsyncClient
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
     assert types_res.status_code == 200
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
     plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
+    area_type_id = next(t["id"] for t in types_res.json() if t["code"] == "AREA")
 
     # 2. Create users for different roles
     manager, _ = await _create_role_user(
@@ -98,7 +98,7 @@ async def test_locations_rbac_permission_enforcement(real_db_client: AsyncClient
     site_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Alpha Campus", "location_type_id": site_type_id},
+        json={"name": "Alpha Campus", "location_type_id": plant_type_id},
     )
     assert site_res.status_code == 201
     site_id = site_res.json()["id"]
@@ -172,7 +172,7 @@ async def test_locations_rbac_permission_enforcement(real_db_client: AsyncClient
         headers={"Authorization": f"Bearer {manager['token']}"},
         json={
             "name": "Manager Plant",
-            "location_type_id": plant_type_id,
+            "location_type_id": area_type_id,
             "parent_location_id": site_id,
         },
     )
@@ -186,7 +186,7 @@ async def test_locations_rbac_permission_enforcement(real_db_client: AsyncClient
         headers={"Authorization": f"Bearer {manager['token']}"},
         json={
             "name": "Manager Custom Code Plant",
-            "location_type_id": plant_type_id,
+            "location_type_id": area_type_id,
             "parent_location_id": site_id,
             "location_code": "MGR-CODE-OVERRIDE",
         },
@@ -213,13 +213,13 @@ async def test_locations_mandatory_optimistic_concurrency(real_db_client: AsyncC
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # Create location
     create_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Concurrency Test Site", "location_type_id": site_type_id},
+        json={"name": "Concurrency Test Site", "location_type_id": plant_type_id},
     )
     assert create_res.status_code == 201
     loc_id = create_res.json()["id"]
@@ -280,26 +280,34 @@ async def test_locations_audit_trail_persistence(real_db_client: AsyncClient) ->
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
-
     plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
+    area_type_id = next(t["id"] for t in types_res.json() if t["code"] == "AREA")
 
-    # 1. Create a location -> LOCATION_CREATED
+    # 1. Create root Plant A -> LOCATION_CREATED
     site_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Audit Verification Facility", "location_type_id": site_type_id},
+        json={"name": "Audit Verification Facility", "location_type_id": plant_type_id},
     )
     assert site_res.status_code == 201
     site_id = site_res.json()["id"]
 
-    # Create a child plant under site
+    # Create root Plant B
+    plant_b_res = await real_db_client.post(
+        "/api/v1/locations",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"name": "Audit Plant B", "location_type_id": plant_type_id},
+    )
+    assert plant_b_res.status_code == 201
+    plant_b_id = plant_b_res.json()["id"]
+
+    # Create a child area under plant A
     plant_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Audit Verification Plant",
-            "location_type_id": plant_type_id,
+            "name": "Audit Verification Area",
+            "location_type_id": area_type_id,
             "parent_location_id": site_id,
         },
     )
@@ -314,11 +322,11 @@ async def test_locations_audit_trail_persistence(real_db_client: AsyncClient) ->
     )
     assert update_res.status_code == 200
 
-    # 3. Move location (plant to root) -> LOCATION_MOVED
+    # 3. Move location (area from plant A to plant B) -> LOCATION_MOVED
     move_res = await real_db_client.patch(
         f"/api/v1/locations/{plant_id}/parent",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"version": 1, "new_parent_location_id": None},
+        json={"version": 1, "new_parent_location_id": plant_b_id},
     )
     assert move_res.status_code == 200
 
@@ -408,13 +416,13 @@ async def test_locations_shared_file_attachment_deletion_safety(
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # 1. Create Location A and Location B
     loc_a_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Building Alpha", "location_type_id": site_type_id},
+        json={"name": "Building Alpha", "location_type_id": plant_type_id},
     )
     assert loc_a_res.status_code == 201
     loc_a_id = UUID(loc_a_res.json()["id"])
@@ -422,7 +430,7 @@ async def test_locations_shared_file_attachment_deletion_safety(
     loc_b_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Building Beta", "location_type_id": site_type_id},
+        json={"name": "Building Beta", "location_type_id": plant_type_id},
     )
     assert loc_b_res.status_code == 201
     loc_b_id = UUID(loc_b_res.json()["id"])
@@ -519,7 +527,7 @@ async def test_locations_code_mode_settings(real_db_client: AsyncClient) -> None
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # 1. Switch organization settings to MANUAL code mode
     settings = get_settings()
@@ -538,7 +546,7 @@ async def test_locations_code_mode_settings(real_db_client: AsyncClient) -> None
     manual_fail = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Manual Missing Code Site", "location_type_id": site_type_id},
+        json={"name": "Manual Missing Code Plant", "location_type_id": plant_type_id},
     )
     assert manual_fail.status_code == 422
     assert (
@@ -551,13 +559,13 @@ async def test_locations_code_mode_settings(real_db_client: AsyncClient) -> None
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Manual Valid Code Site",
-            "location_type_id": site_type_id,
-            "location_code": "SITE-MANUAL-01",
+            "name": "Manual Valid Code Plant",
+            "location_type_id": plant_type_id,
+            "location_code": "PLANT-MANUAL-01",
         },
     )
     assert manual_ok.status_code == 201
-    assert manual_ok.json()["location_code"] == "SITE-MANUAL-01"
+    assert manual_ok.json()["location_code"] == "PLANT-MANUAL-01"
 
     # Reset back to AUTO mode for other tests
     async with session_factory() as session:

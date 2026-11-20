@@ -6,9 +6,16 @@ export interface AlertProps {
   title?: string;
   children: React.ReactNode;
   className?: string;
+  'data-testid'?: string;
 }
 
-export function Alert({ type = 'info', title, children, className = '' }: AlertProps) {
+export function Alert({
+  type = 'info',
+  title,
+  children,
+  className = '',
+  'data-testid': testId,
+}: AlertProps) {
   const configs = {
     info: {
       border: 'border-border bg-muted/50 text-foreground',
@@ -33,6 +40,7 @@ export function Alert({ type = 'info', title, children, className = '' }: AlertP
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
+      data-testid={testId}
       className={`flex items-start gap-3 rounded-md border p-3.5 text-xs ${border} ${className}`}
     >
       <div className="mt-0.5">{icon}</div>

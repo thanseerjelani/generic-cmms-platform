@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-export interface FloatingInputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+export type FloatingInputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 const FloatingInput = React.forwardRef<HTMLInputElement, FloatingInputProps>(
   ({ className, placeholder: _placeholder, ...props }, ref) => {

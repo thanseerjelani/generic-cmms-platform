@@ -39,6 +39,10 @@ from app.modules.locations.schemas.import_schema import (
     ImportDryRunResponse,
     ValidationIssue,
 )
+from app.modules.locations.services.configuration import (
+    acquire_hierarchy_shared_lock,
+    is_multi_site_enabled,
+)
 
 CANONICAL_HEADERS: list[str] = [
     "location_code",
@@ -840,6 +844,7 @@ class LocationImportService:
             for t in res.scalars().all():
                 db_types[t.code.upper()] = t
 
+        multi_site = await is_multi_site_enabled(self.session)
         for r in rows:
             if r.type_code:
                 lt = db_types.get(r.type_code.upper())
@@ -851,6 +856,16 @@ class LocationImportService:
                             field_name="type_code",
                             error_code="INVALID_LOCATION_TYPE",
                             message=f"Location type '{r.type_code}' does not exist or is inactive.",
+                        )
+                    )
+                elif not multi_site and lt.code.upper() == "SITE":
+                    errors.append(
+                        ValidationIssue(
+                            row_number=r.row_number,
+                            location_code=r.location_code,
+                            field_name="type_code",
+                            error_code="TYPE_DISABLED",
+                            message="Location type 'SITE' is not enabled for this installation.",
                         )
                     )
 
@@ -921,18 +936,32 @@ class LocationImportService:
 
             if not r.parent_code:
                 # Root location check
-                if not child_lt.is_root_type:
-                    errors.append(
-                        ValidationIssue(
-                            row_number=r.row_number,
-                            location_code=r.location_code,
-                            field_name="type_code",
-                            error_code="NOT_ROOT_TYPE",
-                            message=(
-                                f"Type '{child_lt.code}' is not permitted as a root location."
-                            ),
+                if not multi_site:
+                    if child_lt.code.upper() != "PLANT":
+                        errors.append(
+                            ValidationIssue(
+                                row_number=r.row_number,
+                                location_code=r.location_code,
+                                field_name="type_code",
+                                error_code="NOT_ROOT_TYPE",
+                                message=(
+                                    f"Type '{child_lt.code}' is not permitted as a root location."
+                                ),
+                            )
                         )
-                    )
+                else:
+                    if child_lt.code.upper() != "SITE":
+                        errors.append(
+                            ValidationIssue(
+                                row_number=r.row_number,
+                                location_code=r.location_code,
+                                field_name="type_code",
+                                error_code="NOT_ROOT_TYPE",
+                                message=(
+                                    f"Type '{child_lt.code}' is not permitted as a root location."
+                                ),
+                            )
+                        )
             else:
                 p_code = r.parent_code.upper()
                 parent_type_id: UUID | None = None
@@ -952,6 +981,19 @@ class LocationImportService:
                         if lt.id == parent_type_id:
                             parent_type_code = lt.code
                             break
+
+                if not multi_site and parent_type_code.upper() == "SITE":
+                    errors.append(
+                        ValidationIssue(
+                            row_number=r.row_number,
+                            location_code=r.location_code,
+                            field_name="parent_code",
+                            error_code="TYPE_DISABLED",
+                            message=(
+                                "Parent location type 'SITE' is not enabled for this installation."
+                            ),
+                        )
+                    )
 
                 if parent_type_id is not None:
                     if (parent_type_id, child_lt.id) not in allowed_transitions:
@@ -1332,6 +1374,9 @@ class LocationImportService:
                 "This validation token has already been consumed. Replay is forbidden.",
                 detail="TOKEN_ALREADY_CONSUMED",
             )
+
+        # 3.1 Acquire transaction-scoped shared hierarchy lock
+        await acquire_hierarchy_shared_lock(self.session)
 
         # 4. Deterministic row locks on existing DB parents in ascending UUID order
         in_file_codes = {r.location_code.upper() for r in rows if r.location_code}
