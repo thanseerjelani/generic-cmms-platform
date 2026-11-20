@@ -14,6 +14,7 @@ import { UserDetailsTabs, type UserDetailsTabKey } from '../components/details/U
 import { UserOverviewTab } from '../components/details/UserOverviewTab';
 import { UserPermissionsTab } from '../components/details/UserPermissionsTab';
 import { UserTeamsTab } from '../components/details/UserTeamsTab';
+import { UserLocationScopeTab } from '../components/details/UserLocationScopeTab';
 import { AddUserToTeamModal } from '../components/details/dialogs/AddUserToTeamModal';
 import { AssignRoleModal } from '../components/details/dialogs/AssignRoleModal';
 import { ChangeUserEmailModal } from '../components/details/dialogs/ChangeUserEmailModal';
@@ -30,6 +31,7 @@ export function UserDetailsPage() {
   const canAssignRoles = hasPermission('users.assign_roles');
   const canReadTeams = hasPermission('teams.read');
   const canManageMembers = hasPermission('teams.manage_members');
+  const canManageScopes = hasPermission('locations.manage_scopes');
 
   const [activeTab, setActiveTab] = useState<UserDetailsTabKey>('overview');
 
@@ -61,7 +63,7 @@ export function UserDetailsPage() {
   const isSelf = Boolean(
     currentUser &&
     user &&
-    (currentUser.id === user.id || currentUser.user_code === user.user_code)
+    currentUser.id === user.id
   );
 
   const {
@@ -176,6 +178,7 @@ export function UserDetailsPage() {
         onTabChange={setActiveTab}
         effectivePermissionCount={effectivePerms?.total_permissions}
         teamCount={userTeams.length}
+        canManageScopes={canManageScopes}
       />
 
       {/* ── Active Tab Content ────────────────────────────────────────────── */}
@@ -214,6 +217,10 @@ export function UserDetailsPage() {
           onOpenAddTeam={() => setAddTeamModalOpen(true)}
           onOpenRemoveTeam={(team) => setTeamToRemove(team)}
         />
+      )}
+
+      {activeTab === 'location_scope' && (
+        <UserLocationScopeTab user={user} isSelf={isSelf} />
       )}
 
       {/* ── MODALS & FORMS ───────────────────────────────────────────────── */}

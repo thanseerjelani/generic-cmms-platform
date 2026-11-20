@@ -27,6 +27,10 @@ from app.modules.locations.schemas.location import (
     LocationTreeNode,
     LocationUpdateRequest,
 )
+from app.modules.locations.services.configuration import (
+    acquire_hierarchy_shared_lock,
+    is_multi_site_enabled,
+)
 
 
 class LocationService:
@@ -72,6 +76,9 @@ class LocationService:
         # 0. User location scope validation
         await self.validate_can_create_location(actor.id, payload.parent_location_id)
 
+        # 0.1 Transaction-scoped shared hierarchy lock
+        await acquire_hierarchy_shared_lock(self.session)
+
         # 1. Location Type validation
         loc_type = await self.type_repo.get_by_id(payload.location_type_id)
         if loc_type is None or not loc_type.is_active:
@@ -79,12 +86,22 @@ class LocationService:
                 f"Location type '{payload.location_type_id}' does not exist or is inactive."
             )
 
+        multi_site = await is_multi_site_enabled(self.session)
+        if not multi_site and loc_type.code.upper() == "SITE":
+            raise ValidationError("Location type 'SITE' is not enabled for this installation.")
+
         # 2. Parent-child transition & root validation
         if payload.parent_location_id is None:
-            if not loc_type.is_root_type:
-                raise ValidationError(
-                    f"Location type '{loc_type.code}' is not permitted as a root location."
-                )
+            if not multi_site:
+                if loc_type.code.upper() != "PLANT":
+                    raise ValidationError(
+                        f"Location type '{loc_type.code}' is not permitted as a root location."
+                    )
+            else:
+                if loc_type.code.upper() != "SITE":
+                    raise ValidationError(
+                        f"Location type '{loc_type.code}' is not permitted as a root location."
+                    )
         else:
             parent = await self.repo.get_by_id_for_update(payload.parent_location_id)
             if parent is None:
@@ -94,9 +111,12 @@ class LocationService:
                     f"Cannot create child under parent with status '{parent.status}'. "
                     "Parent must be ACTIVE."
                 )
+            parent_type = await self.type_repo.get_by_id(parent.location_type_id)
+            if not multi_site and parent_type and parent_type.code.upper() == "SITE":
+                raise ValidationError("Location type 'SITE' is not enabled for this installation.")
+
             allowed = await self.repo.is_transition_allowed(parent.location_type_id, loc_type.id)
             if not allowed:
-                parent_type = await self.type_repo.get_by_id(parent.location_type_id)
                 parent_code = parent_type.code if parent_type else "UNKNOWN"
                 raise ValidationError(
                     f"Hierarchy transition from '{parent_code}' to '{loc_type.code}' "
@@ -289,6 +309,9 @@ class LocationService:
             actor.id, location_id, payload.new_parent_location_id
         )
 
+        # 0.1 Transaction-scoped shared hierarchy lock
+        await acquire_hierarchy_shared_lock(self.session)
+
         # Direct self parent check
         if payload.new_parent_location_id == location_id:
             raise ValidationError("A location cannot be its own parent.")
@@ -327,13 +350,24 @@ class LocationService:
         if loc_type is None:
             raise ValidationError("Invalid location type.")
 
+        multi_site = await is_multi_site_enabled(self.session)
+        if not multi_site and loc_type.code.upper() == "SITE":
+            raise ValidationError("Location type 'SITE' is not enabled for this installation.")
+
         if payload.new_parent_location_id is None:
             # Moving to root: verify type is allowed as root
-            if not loc_type.is_root_type:
-                raise ValidationError(
-                    f"Location type '{loc_type.code}' cannot be moved to root "
-                    "(not an allowed root type)."
-                )
+            if not multi_site:
+                if loc_type.code.upper() != "PLANT":
+                    raise ValidationError(
+                        f"Location type '{loc_type.code}' cannot be moved to root "
+                        "(not an allowed root type)."
+                    )
+            else:
+                if loc_type.code.upper() != "SITE":
+                    raise ValidationError(
+                        f"Location type '{loc_type.code}' cannot be moved to root "
+                        "(not an allowed root type)."
+                    )
         else:
             # Moving under target parent: verify target exists and is active
             target_parent = locked_map[payload.new_parent_location_id]
@@ -341,6 +375,10 @@ class LocationService:
                 raise ConflictError(
                     f"Target parent is not active (status is '{target_parent.status}')."
                 )
+
+            target_parent_type = await self.type_repo.get_by_id(target_parent.location_type_id)
+            if not multi_site and target_parent_type and target_parent_type.code.upper() == "SITE":
+                raise ValidationError("Location type 'SITE' is not enabled for this installation.")
 
             # Cycle detection: target parent must not be a descendant of this location
             is_desc = await self.repo.is_descendant(

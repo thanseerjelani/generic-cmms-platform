@@ -33,13 +33,13 @@ async def test_concurrent_shared_file_attachment_deletion(real_db_client: AsyncC
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # 1. Create Location A and Location B
     loc_a_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Plant Section A", "location_type_id": site_type_id},
+        json={"name": "Plant Section A", "location_type_id": plant_type_id},
     )
     assert loc_a_res.status_code == 201
     loc_a_id = UUID(loc_a_res.json()["id"])
@@ -47,7 +47,7 @@ async def test_concurrent_shared_file_attachment_deletion(real_db_client: AsyncC
     loc_b_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Plant Section B", "location_type_id": site_type_id},
+        json={"name": "Plant Section B", "location_type_id": plant_type_id},
     )
     assert loc_b_res.status_code == 201
     loc_b_id = UUID(loc_b_res.json()["id"])
@@ -152,7 +152,7 @@ async def test_progressive_detachment_preserves_file_until_last_reference(
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # Create 3 locations: X, Y, Z
     loc_ids: list[UUID] = []
@@ -160,7 +160,7 @@ async def test_progressive_detachment_preserves_file_until_last_reference(
         r = await real_db_client.post(
             "/api/v1/locations",
             headers={"Authorization": f"Bearer {admin['token']}"},
-            json={"name": name, "location_type_id": site_type_id},
+            json={"name": name, "location_type_id": plant_type_id},
         )
         assert r.status_code == 201
         loc_ids.append(UUID(r.json()["id"]))
@@ -251,20 +251,20 @@ async def test_concurrent_attachment_creation_vs_deletion(
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     # Create Location 1 and Location 2
     l1_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Race Loc 1", "location_type_id": site_type_id},
+        json={"name": "Race Loc 1", "location_type_id": plant_type_id},
     )
     l1_id = UUID(l1_res.json()["id"])
 
     l2_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"name": "Race Loc 2", "location_type_id": site_type_id},
+        json={"name": "Race Loc 2", "location_type_id": plant_type_id},
     )
     l2_id = UUID(l2_res.json()["id"])
 

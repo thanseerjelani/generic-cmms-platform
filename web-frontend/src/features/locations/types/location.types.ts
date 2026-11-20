@@ -26,6 +26,10 @@ export interface TransitionPair {
   child_type_id: string;
 }
 
+export interface TransitionMatrixUpdateRequest {
+  transitions: TransitionPair[];
+}
+
 export interface TransitionMatrixOut {
   transitions: TransitionPair[];
   types: LocationType[];
@@ -157,6 +161,87 @@ export interface LocationTreeParams {
   max_depth?: number;
 }
 
+// ── Mutation Requests ───────────────────────────────────────────────────────
+
+export interface LocationCreateRequest {
+  name: string;
+  location_type_id: string;
+  parent_location_id?: string | null;
+  location_code?: string | null;
+  description?: string | null;
+  address?: string | null;
+  timezone?: string | null;
+  department_id?: string | null;
+  barcode_value?: string | null;
+  sort_order?: number;
+}
+
+export interface LocationUpdateRequest {
+  version: number;
+  name?: string | null;
+  description?: string | null;
+  address?: string | null;
+  timezone?: string | null;
+  department_id?: string | null;
+  barcode_value?: string | null;
+  sort_order?: number | null;
+  location_code?: string | null;
+}
+
+export interface LocationMoveRequest {
+  version: number;
+  new_parent_location_id?: string | null;
+}
+
+export interface LocationTeamAssignRequest {
+  team_id: string;
+  responsibility_type: TeamResponsibilityType;
+}
+
+// ── Lifecycle Operations Contracts (Phase 5E) ─────────────────────────────
+
+export type LocationLifecycleAction = 'DEACTIVATE' | 'REACTIVATE' | 'ARCHIVE';
+
+export interface LocationDeactivateRequest {
+  version: number;
+  reason?: string | null;
+}
+
+export interface LocationReactivateRequest {
+  version: number;
+}
+
+export interface LocationArchiveRequest {
+  version: number;
+  reason?: string | null;
+}
+
+export interface LocationSummaryReportOut {
+  id: string;
+  location_code: string;
+  name: string;
+  location_type_id: string;
+  type_code: string;
+  type_name: string;
+  status: LocationStatus;
+  direct_children_count: number;
+  active_children_count: number;
+  inactive_children_count: number;
+  archived_children_count: number;
+  recursive_descendants_count: number;
+  primary_teams_count: number;
+  supporting_teams_count: number;
+  attachments_count: number;
+  resolved_site_id?: string | null;
+  resolved_site_code?: string | null;
+  resolved_site_name?: string | null;
+  timezone: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  archived_at?: string | null;
+}
+
 // ── Subtree Operations Contracts (Phase 5E foundation) ───────────────────────
 
 export interface SubtreeBlocker {
@@ -220,28 +305,31 @@ export interface SubtreeExecuteOut {
   audit_event_count: number;
 }
 
-// ── User Location Scope Contracts (Phase 5E foundation) ─────────────────────
+// ── User Location Scope Contracts (Phase 5E) ───────────────────────────────
 
-export interface UserLocationScopeAssignment {
-  scope_id: string;
-  root_location_id: string;
+export type UserScopeMode = 'GLOBAL' | 'RESTRICTED';
+
+export interface AssignedScopeRootOut {
+  location_id: string;
   location_code: string;
   location_name: string;
-  location_type_code: string;
-  assigned_at: string;
-  assigned_by_user_id?: string | null;
+  location_type: string;
+  status: string;
 }
 
 export interface UserLocationScopesOut {
   user_id: string;
-  user_name: string;
-  email: string;
-  is_globally_scoped: boolean;
-  assigned_root_count: number;
-  assigned_roots: UserLocationScopeAssignment[];
+  scope_mode: UserScopeMode;
+  scopes: AssignedScopeRootOut[];
+  scope_count: number;
 }
 
-// ── Bulk Import Contracts (Phase 5F foundation) ──────────────────────────────
+export interface UserLocationScopesReplaceRequest {
+  scope_mode: UserScopeMode;
+  location_ids: string[];
+}
+
+// ── Bulk Import Contracts (Phase 5F) ──────────────────────────────────────────
 
 export interface ValidationIssue {
   row_number: number;
@@ -249,6 +337,7 @@ export interface ValidationIssue {
   field_name?: string | null;
   error_code: string;
   message: string;
+  severity?: 'ERROR' | 'WARNING';
 }
 
 export interface ImportDryRunResponse {
@@ -267,11 +356,12 @@ export interface ImportDryRunResponse {
 }
 
 export interface ImportCommitResponse {
-  batch_id: string;
-  status: 'COMMITTED';
-  total_rows_imported: number;
-  root_locations_created: number;
-  child_locations_created: number;
+  import_batch_id: string;
+  total_rows: number;
+  created_locations: number;
+  root_locations: number;
+  child_locations: number;
+  source_format: 'csv' | 'xlsx';
+  file_checksum: string;
   audit_correlation_id: string;
-  committed_at: string;
 }

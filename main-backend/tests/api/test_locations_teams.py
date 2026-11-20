@@ -35,14 +35,14 @@ async def test_location_team_assignments(real_db_client: AsyncClient) -> None:
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type_id = next(t["id"] for t in types_res.json() if t["code"] == "SITE")
+    plant_type_id = next(t["id"] for t in types_res.json() if t["code"] == "PLANT")
 
     loc_res = await real_db_client.post(
         "/api/v1/locations",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
             "name": "Team Assignment Campus",
-            "location_type_id": site_type_id,
+            "location_type_id": plant_type_id,
             "location_code": "SITE-TEAMS",
         },
     )

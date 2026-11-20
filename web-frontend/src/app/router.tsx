@@ -12,12 +12,16 @@ import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
 import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBoundary';
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
+import { CreateLocationPage } from '@/features/locations/pages/CreateLocationPage';
+import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
+import { LocationImportPage } from '@/features/locations/pages/LocationImportPage';
 import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
 import { CreateRolePage } from '@/features/roles/pages/CreateRolePage';
 import { RoleDetailPage } from '@/features/roles/pages/RoleDetailPage';
 import { RolesPage } from '@/features/roles/pages/RolesPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
+import { LocationTypeSettingsPage } from '@/features/settings/pages/LocationTypeSettingsPage';
 import { ShiftsPage } from '@/features/shifts/pages/ShiftsPage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { InvitationsPage } from '@/features/users/pages/InvitationsPage';
@@ -79,8 +83,25 @@ const router = createBrowserRouter([
             path: '/locations',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationListPage /> }],
+          },
+          {
             path: '/notifications',
             element: <NotificationsPage />,
+          },
+          {
+            path: '/locations/create',
+            element: <ProtectedRoute requiredPermission="locations.create" />,
+            children: [{ index: true, element: <CreateLocationPage /> }],
+          },
+          {
+            path: '/locations/import',
+            element: <ProtectedRoute requiredPermission="locations.import" />,
+            children: [{ index: true, element: <LocationImportPage /> }],
+          },
+          {
+            path: '/locations/:locationId',
+            element: <ProtectedRoute requiredPermission="locations.read" />,
+            children: [{ index: true, element: <LocationDetailsPage /> }],
           },
           {
             path: '/departments',
@@ -121,6 +142,11 @@ const router = createBrowserRouter([
             path: '/settings/roles',
             element: <ProtectedRoute requiredPermission="rbac.roles.manage" />,
             children: [{ index: true, element: <RolesPage /> }],
+          },
+          {
+            path: '/settings/location-types',
+            element: <ProtectedRoute requiredPermission="location_types.manage" />,
+            children: [{ index: true, element: <LocationTypeSettingsPage /> }],
           },
           {
             path: '/settings/roles/create',

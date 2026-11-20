@@ -15,32 +15,50 @@ from tests.api.test_teams import _create_active_user
 
 @pytest.mark.anyio
 async def test_location_types_list_and_rbac(real_db_client: AsyncClient) -> None:
-    """Verify listing location types with permissions and roles."""
+    """Verify listing location types with permissions, default 6 types, and multi-site 7 types."""
     admin = await _setup_active_admin(real_db_client)
 
     # 1. Unauthenticated request -> 401
     unauth_res = await real_db_client.get("/api/v1/location-types")
     assert unauth_res.status_code == 401
 
-    # 2. Admin can list location types -> 200
+    # 2. Admin lists location types in single-factory mode (default) -> exactly 6 types
     admin_res = await real_db_client.get(
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
     assert admin_res.status_code == 200
     data = admin_res.json()
-    assert len(data) >= 7
+    assert len(data) == 6
 
     codes = [item["code"] for item in data]
-    assert "SITE" in codes
+    assert "SITE" not in codes
     assert "PLANT" in codes
+    assert "AREA" in codes
+    assert "BUILDING" in codes
+    assert "FLOOR" in codes
+    assert "ZONE" in codes
     assert "ROOM" in codes
 
-    # Verify transitions attached to SITE
-    site_type = next(t for t in data if t["code"] == "SITE")
-    assert site_type["is_site_level"] is True
-    assert site_type["is_root_type"] is True
-    assert len(site_type["allowed_child_type_ids"]) > 0
+    # Root capability metadata in single-factory mode:
+    # PLANT is root type; others are not root types
+    plant_type = next(t for t in data if t["code"] == "PLANT")
+    assert plant_type["is_root_type"] is True
+    assert plant_type["is_site_level"] is False
+    assert len(plant_type["allowed_child_type_ids"]) > 0
+
+    for item in data:
+        if item["code"] != "PLANT":
+            assert item["is_root_type"] is False
+
+    # include_inactive=True must NOT expose Site when disabled
+    inactive_res = await real_db_client.get(
+        "/api/v1/location-types?include_inactive=true",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+    )
+    assert inactive_res.status_code == 200
+    inactive_codes = [item["code"] for item in inactive_res.json()]
+    assert "SITE" not in inactive_codes
 
     # 3. Technician (has locations.read) can also list types
     tech = await _create_active_user(
@@ -51,7 +69,41 @@ async def test_location_types_list_and_rbac(real_db_client: AsyncClient) -> None
         headers={"Authorization": f"Bearer {tech['token']}"},
     )
     assert tech_res.status_code == 200
-    assert len(tech_res.json()) == len(data)
+    assert len(tech_res.json()) == 6
+
+    # 4. Multi-site enabled returns 7 types with correct root metadata
+    patch_settings_res = await real_db_client.patch(
+        "/api/v1/organization/settings",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"settings_json": {"location.multi_site_enabled": True}},
+    )
+    assert patch_settings_res.status_code == 200
+
+    ms_res = await real_db_client.get(
+        "/api/v1/location-types",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+    )
+    assert ms_res.status_code == 200
+    ms_data = ms_res.json()
+    assert len(ms_data) == 7
+    ms_codes = [item["code"] for item in ms_data]
+    assert "SITE" in ms_codes
+    assert "PLANT" in ms_codes
+
+    ms_site = next(t for t in ms_data if t["code"] == "SITE")
+    assert ms_site["is_root_type"] is True
+    assert ms_site["is_site_level"] is True
+
+    # Under multi-site mode, PLANT requires a Site parent (not root permitted)
+    ms_plant = next(t for t in ms_data if t["code"] == "PLANT")
+    assert ms_plant["is_root_type"] is False
+
+    # Reset back to single-factory default
+    await real_db_client.patch(
+        "/api/v1/organization/settings",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"settings_json": {"location.multi_site_enabled": False}},
+    )
 
 
 @pytest.mark.anyio
@@ -117,57 +169,37 @@ async def test_location_type_update_and_site_level_immutability(
     """Verify updating location type attributes and site level immutability."""
     admin = await _setup_active_admin(real_db_client)
 
-    # Get SITE type id
+    # Get PLANT type id
     list_res = await real_db_client.get(
         "/api/v1/location-types",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_type = next(t for t in list_res.json() if t["code"] == "SITE")
-    site_id = site_type["id"]
+    plant_type = next(t for t in list_res.json() if t["code"] == "PLANT")
+    plant_id = plant_type["id"]
 
     # 1. Update name and description -> 200 OK
     update_res = await real_db_client.patch(
-        f"/api/v1/location-types/{site_id}",
+        f"/api/v1/location-types/{plant_id}",
         headers={"Authorization": f"Bearer {admin['token']}"},
         json={
-            "name": "Global Site",
-            "description": "Enterprise main site",
-            "sort_order": 1,
+            "name": "Factory / Plant",
+            "description": "Primary manufacturing plant",
+            "sort_order": 2,
         },
     )
     assert update_res.status_code == 200
     updated = update_res.json()
-    assert updated["name"] == "Global Site"
-    assert updated["description"] == "Enterprise main site"
+    assert updated["name"] == "Factory / Plant"
+    assert updated["description"] == "Primary manufacturing plant"
 
-    # 2a. In Phase 1 (no core.locations table/records exist yet),
-    # updating is_site_level is permitted without SQL errors
-    permit_res = await real_db_client.patch(
-        f"/api/v1/location-types/{site_id}",
-        headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"is_site_level": False},
-    )
-    assert permit_res.status_code == 200
-    assert permit_res.json()["is_site_level"] is False
-
-    # Restore is_site_level back to True
-    restore_res = await real_db_client.patch(
-        f"/api/v1/location-types/{site_id}",
-        headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"is_site_level": True},
-    )
-    assert restore_res.status_code == 200
-    assert restore_res.json()["is_site_level"] is True
-
-    # 2b. When locations of this type exist (Phase 2 protection),
-    # changing is_site_level is rejected with 409 Conflict
+    # 2. When locations of this type exist, changing is_site_level is rejected with 409 Conflict
     with patch.object(
         LocationTypeRepository, "has_locations", new_callable=AsyncMock, return_value=True
     ):
         conflict_res = await real_db_client.patch(
-            f"/api/v1/location-types/{site_id}",
+            f"/api/v1/location-types/{plant_id}",
             headers={"Authorization": f"Bearer {admin['token']}"},
-            json={"is_site_level": False},
+            json={"is_site_level": True},
         )
         assert conflict_res.status_code == 409
         assert "locations of this type already exist" in conflict_res.json()["message"]
@@ -184,7 +216,7 @@ async def test_location_type_update_and_site_level_immutability(
 
 @pytest.mark.anyio
 async def test_transition_matrix_update_and_validation(real_db_client: AsyncClient) -> None:
-    """Verify updating the location type transition matrix."""
+    """Verify updating the location type transition matrix, dormant Site preservation, and in-use hierarchy safety."""
     admin = await _setup_active_admin(real_db_client)
 
     list_res = await real_db_client.get(
@@ -192,8 +224,8 @@ async def test_transition_matrix_update_and_validation(real_db_client: AsyncClie
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
     types_by_code = {t["code"]: t["id"] for t in list_res.json()}
-    site_id = types_by_code["SITE"]
     plant_id = types_by_code["PLANT"]
+    area_id = types_by_code["AREA"]
     bldg_id = types_by_code["BUILDING"]
 
     # 1. Manager attempts to update transitions -> 403 Forbidden
@@ -203,7 +235,7 @@ async def test_transition_matrix_update_and_validation(real_db_client: AsyncClie
     forbidden = await real_db_client.put(
         "/api/v1/location-types/transitions",
         headers={"Authorization": f"Bearer {mgr['token']}"},
-        json={"transitions": [{"parent_type_id": site_id, "child_type_id": plant_id}]},
+        json={"transitions": [{"parent_type_id": plant_id, "child_type_id": area_id}]},
     )
     assert forbidden.status_code == 403
 
@@ -215,27 +247,71 @@ async def test_transition_matrix_update_and_validation(real_db_client: AsyncClie
         json={"transitions": [{"parent_type_id": invalid_uuid, "child_type_id": plant_id}]},
     )
     assert invalid_res.status_code == 422
-    assert "Invalid transition" in invalid_res.json()["message"]
+    assert "not permitted for transition editing" in invalid_res.json()["message"]
 
-    # 3. Admin successfully sets new transitions
-    new_transitions = [
-        {"parent_type_id": site_id, "child_type_id": plant_id},
-        {"parent_type_id": site_id, "child_type_id": bldg_id},
+    # 3. Admin successfully sets new active transitions among the 6 active types
+    new_active_transitions = [
+        {"parent_type_id": plant_id, "child_type_id": area_id},
         {"parent_type_id": plant_id, "child_type_id": bldg_id},
+        {"parent_type_id": area_id, "child_type_id": bldg_id},
     ]
     update_res = await real_db_client.put(
         "/api/v1/location-types/transitions",
         headers={"Authorization": f"Bearer {admin['token']}"},
-        json={"transitions": new_transitions},
+        json={"transitions": new_active_transitions},
     )
     assert update_res.status_code == 200
     res_data = update_res.json()
     assert len(res_data["transitions"]) == 3
 
-    # 4. Verify reflected in GET /location-types
-    refreshed = await real_db_client.get(
-        "/api/v1/location-types",
+    # 4. CRITICAL DATA INTEGRITY CHECK: Dormant Site transitions must be preserved in DB!
+    # Enable multi-site mode to inspect the recovered transition matrix
+    await real_db_client.patch(
+        "/api/v1/organization/settings",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"settings_json": {"location.multi_site_enabled": True}},
+    )
+    recovered_res = await real_db_client.get(
+        "/api/v1/location-types/transitions",
         headers={"Authorization": f"Bearer {admin['token']}"},
     )
-    site_refreshed = next(t for t in refreshed.json() if t["code"] == "SITE")
-    assert set(site_refreshed["allowed_child_type_ids"]) == {plant_id, bldg_id}
+    assert recovered_res.status_code == 200
+    all_recovered_transitions = recovered_res.json()["transitions"]
+    # Should contain the 3 updated transitions PLUS the preserved SITE transitions (SITE->PLANT, SITE->AREA, SITE->BUILDING)
+    assert len(all_recovered_transitions) >= 6
+
+    # 5. In-use transition removal protection:
+    # Disable multi-site, create Plant and Area under it
+    await real_db_client.patch(
+        "/api/v1/organization/settings",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"settings_json": {"location.multi_site_enabled": False}},
+    )
+    p_res = await real_db_client.post(
+        "/api/v1/locations",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"name": "Plant Test", "location_type_id": plant_id, "location_code": "PLANT-GUARD"},
+    )
+    assert p_res.status_code == 201
+    p_id = p_res.json()["id"]
+
+    a_res = await real_db_client.post(
+        "/api/v1/locations",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={
+            "name": "Area Test",
+            "location_type_id": area_id,
+            "parent_location_id": p_id,
+            "location_code": "AREA-GUARD",
+        },
+    )
+    assert a_res.status_code == 201
+
+    # Attempt to update transition matrix excluding PLANT -> AREA (which is in use!) -> 409 Conflict
+    conflict_update = await real_db_client.put(
+        "/api/v1/location-types/transitions",
+        headers={"Authorization": f"Bearer {admin['token']}"},
+        json={"transitions": [{"parent_type_id": area_id, "child_type_id": bldg_id}]},
+    )
+    assert conflict_update.status_code == 409
+    assert "Cannot remove transition from 'PLANT' to 'AREA'" in conflict_update.json()["message"]
