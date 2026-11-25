@@ -395,6 +395,7 @@ class Department(Base):
         ),
         UniqueConstraint("organization_id", "department_code", name="departments_org_code_uq"),
         UniqueConstraint("organization_id", "name", name="departments_org_name_uq"),
+        Index("ix_departments_default_location_id", "default_location_id"),
         {"schema": "core"},
     )
 
@@ -410,6 +411,11 @@ class Department(Base):
     department_code: Mapped[str] = mapped_column(String(40), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    default_location_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("core.locations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
@@ -428,6 +434,12 @@ class Department(Base):
         default=lambda: datetime.now(timezone.utc),
         server_default=text("now()"),
         onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+    default_location: Mapped[Any | None] = relationship(
+        "Location",
+        foreign_keys=[default_location_id],
+        lazy="selectin",
     )
 
 

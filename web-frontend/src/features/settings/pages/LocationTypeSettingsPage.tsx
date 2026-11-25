@@ -14,14 +14,8 @@ export function LocationTypeSettingsPage() {
   });
 
   return (
-    <SubPageContainer
-      header={{
-        title: 'Location Types & Hierarchy',
-        subtitle:
-          'View the location type catalogue and administer permitted parent-child structural transitions across the plant.',
-      }}
-    >
-      <div className="space-y-8 max-w-6xl mx-auto py-2">
+    <SubPageContainer>
+      <div className="space-y-8 w-full py-2">
         {/* ── 1. Location Type Catalogue Summary ─────────────────────────────── */}
         <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">

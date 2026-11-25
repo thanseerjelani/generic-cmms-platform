@@ -17,7 +17,6 @@ import {
   Settings,
   ShieldCheck,
   User,
-  UserCheck,
   Users,
   Wrench,
   Zap,
@@ -37,6 +36,8 @@ export interface NavigationItem {
   badge?: string;
   roles?: string[]; // Which role profile(s) should see this entry
   exact?: boolean;
+  /** Nested submenu items rendered under a collapsible parent */
+  children?: NavigationItem[];
 }
 
 export interface NavigationGroup {
@@ -79,35 +80,35 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
 
   // ── 2. PEOPLE & ACCESS (ADMIN) ──────────────────────────────────────────────
   {
-    id: 'admin-users-invitations',
-    title: 'Users & Invitations',
-    icon: User,
-    group: 'PEOPLE & ACCESS',
-    path: '/users',
-    requiredPermissions: ['users.read'],
-    status: 'active',
-    roles: ['ADMIN'],
-  },
-  {
-    id: 'admin-employee-invitations',
-    title: 'Employee Invitations',
-    icon: UserCheck,
-    group: 'PEOPLE & ACCESS',
-    path: '/invitations',
-    requiredPermissions: ['users.invite', 'users.read'],
-    permissionMatch: 'any',
-    status: 'active',
-    roles: ['ADMIN'],
-  },
-  {
-    id: 'admin-teams-members',
-    title: 'Teams & Members',
+    id: 'admin-team',
+    title: 'Team',
     icon: Users,
     group: 'PEOPLE & ACCESS',
-    path: '/teams',
-    requiredPermissions: ['teams.read'],
     status: 'active',
     roles: ['ADMIN'],
+    children: [
+      {
+        id: 'admin-users-invitations',
+        title: 'Users & Invitations',
+        icon: User,
+        group: 'PEOPLE & ACCESS',
+        path: '/users',
+        requiredPermissions: ['users.read', 'users.invite'],
+        permissionMatch: 'any',
+        status: 'active',
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'admin-teams-members',
+        title: 'Teams & Members',
+        icon: Users,
+        group: 'PEOPLE & ACCESS',
+        path: '/teams',
+        requiredPermissions: ['teams.read'],
+        status: 'active',
+        roles: ['ADMIN'],
+      },
+    ],
   },
   {
     id: 'admin-departments-shifts',
@@ -123,14 +124,24 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
 
   // ── 3. RESOURCES (MANAGER) ──────────────────────────────────────────────────
   {
-    id: 'manager-teams-members',
-    title: 'Teams & Members',
+    id: 'manager-team',
+    title: 'Team',
     icon: Users,
     group: 'RESOURCES',
-    path: '/teams',
-    requiredPermissions: ['teams.read'],
     status: 'active',
     roles: ['MANAGER'],
+    children: [
+      {
+        id: 'manager-teams-members',
+        title: 'Teams & Members',
+        icon: Users,
+        group: 'RESOURCES',
+        path: '/teams',
+        requiredPermissions: ['teams.read'],
+        status: 'active',
+        roles: ['MANAGER'],
+      },
+    ],
   },
   {
     id: 'manager-departments-shifts',
@@ -351,6 +362,48 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
  * 5. Multi-role users receive the union of permitted active items and role-relevant planned items.
  * 6. Empty groups with 0 visible items are omitted completely.
  */
+function roleMatchesItem(item: NavigationItem, userRoles: string[]): boolean {
+  return !item.roles || item.roles.length === 0 || item.roles.some((r) => userRoles.includes(r));
+}
+
+function isPermissionGranted(
+  item: NavigationItem,
+  hasPermission: (perm: string) => boolean,
+): boolean {
+  if (!item.requiredPermissions || item.requiredPermissions.length === 0) return true;
+  return item.permissionMatch === 'all'
+    ? item.requiredPermissions.every((p) => hasPermission(p))
+    : item.requiredPermissions.some((p) => hasPermission(p));
+}
+
+function filterVisibleItem(
+  item: NavigationItem,
+  userRoles: string[],
+  hasPermission: (perm: string) => boolean,
+  showPlanned: boolean,
+): NavigationItem | null {
+  if (!roleMatchesItem(item, userRoles)) return null;
+
+  if (item.status === 'planned') {
+    return showPlanned ? item : null;
+  }
+
+  if (item.status !== 'active') return null;
+
+  if (item.children && item.children.length > 0) {
+    const visibleChildren = item.children
+      .map((child) => filterVisibleItem(child, userRoles, hasPermission, showPlanned))
+      .filter((child): child is NavigationItem => child !== null);
+
+    if (visibleChildren.length === 0) return null;
+
+    return { ...item, children: visibleChildren };
+  }
+
+  if (!isPermissionGranted(item, hasPermission)) return null;
+  return item;
+}
+
 export function getVisibleNavigation(
   userRoles: string[] = [],
   hasPermission: (perm: string) => boolean,
@@ -363,34 +416,11 @@ export function getVisibleNavigation(
   for (const item of NAVIGATION_REGISTRY) {
     if (seenIds.has(item.id)) continue;
 
-    // Check Role Profile relevance
-    const roleMatches =
-      !item.roles || item.roles.length === 0 || item.roles.some((r) => userRoles.includes(r));
+    const visible = filterVisibleItem(item, userRoles, hasPermission, showPlanned);
+    if (!visible) continue;
 
-    if (item.status === 'active') {
-      if (!item.requiredPermissions || item.requiredPermissions.length === 0) {
-        if (roleMatches) {
-          visibleItems.push(item);
-          seenIds.add(item.id);
-        }
-      } else {
-        const isPermitted =
-          item.permissionMatch === 'all'
-            ? item.requiredPermissions.every((p) => hasPermission(p))
-            : item.requiredPermissions.some((p) => hasPermission(p));
-
-        if (isPermitted && roleMatches) {
-          visibleItems.push(item);
-          seenIds.add(item.id);
-        }
-      }
-    } else if (item.status === 'planned') {
-      // Only include planned items if the configuration flag is enabled AND role matches
-      if (showPlanned && roleMatches) {
-        visibleItems.push(item);
-        seenIds.add(item.id);
-      }
-    }
+    visibleItems.push(visible);
+    seenIds.add(item.id);
   }
 
   // Canonical Taxonomy Group Order

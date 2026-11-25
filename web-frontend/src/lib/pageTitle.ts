@@ -20,9 +20,20 @@ export function resolvePageTitle(pathname: string): string {
     return 'Dashboard';
   }
 
-  const activeItems = NAVIGATION_REGISTRY.filter(
-    (item) => item.status === 'active' && item.path,
-  ).sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
+  const flattenNav = (items: typeof NAVIGATION_REGISTRY) => {
+    const flat: typeof NAVIGATION_REGISTRY = [];
+    for (const item of items) {
+      if (item.children?.length) {
+        flat.push(...flattenNav(item.children));
+      }
+      if (item.path) flat.push(item);
+    }
+    return flat;
+  };
+
+  const activeItems = flattenNav(NAVIGATION_REGISTRY)
+    .filter((item) => item.status === 'active' && item.path)
+    .sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0));
 
   for (const item of activeItems) {
     const path = item.path!;

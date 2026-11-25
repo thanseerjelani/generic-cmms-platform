@@ -19,6 +19,8 @@ class DepartmentCreateRequest(BaseModel):
     department_code: str
     name: str
     description: str | None = None
+    default_location_id: UUID | None = None
+    address: str | None = None
     status: str = "ACTIVE"
 
     @field_validator("name")
@@ -33,6 +35,14 @@ class DepartmentCreateRequest(BaseModel):
         if not cleaned or len(cleaned) > 40:
             raise ValidationError("Department code must be between 1 and 40 characters.")
         return cleaned
+
+    @field_validator("address")
+    @classmethod
+    def validate_address(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
 
     @field_validator("status")
     @classmethod
@@ -49,12 +59,22 @@ class DepartmentUpdateRequest(BaseModel):
 
     name: str | None = None
     description: str | None = None
+    default_location_id: UUID | None = None
+    address: str | None = None
     status: str | None = None
 
     @field_validator("name")
     @classmethod
     def validate_name_if_present(cls, v: str | None) -> str | None:
         return validate_name(v, max_length=120) if v is not None else None
+
+    @field_validator("address")
+    @classmethod
+    def validate_address_if_present(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
 
     @field_validator("status")
     @classmethod
@@ -78,6 +98,10 @@ class DepartmentOut(BaseModel):
     department_code: str
     name: str
     description: str | None = None
+    default_location_id: UUID | None = None
+    default_location_name: str | None = None
+    default_location_code: str | None = None
+    address: str | None = None
     status: str
     created_at: datetime
     updated_at: datetime

@@ -7,7 +7,7 @@
  * - Scope preservation and permissions verification
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin, Plus, RefreshCw, Upload } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
@@ -21,8 +21,25 @@ import { LocationTree } from '@/features/locations/components/LocationTree';
 import { LocationBreadcrumbs } from '@/features/locations/components/LocationBreadcrumbs';
 import { LocationFilterBar } from '@/features/locations/components/LocationFilterBar';
 import { LocationTable } from '@/features/locations/components/LocationTable';
+import { CreateLocationModal } from '@/features/locations/components/dialogs/CreateLocationModal';
 import { MoveLocationDialog } from '@/features/locations/components/dialogs/MoveLocationDialog';
-import type { LocationSummary } from '@/features/locations/types/location.types';
+import type {
+  LocationSummary,
+  LocationTreeNode,
+} from '@/features/locations/types/location.types';
+
+function findTreeNode(
+  nodes: LocationTreeNode[] | undefined,
+  id: string | null,
+): LocationTreeNode | null {
+  if (!nodes || !id) return null;
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const nested = findTreeNode(node.children, id);
+    if (nested) return nested;
+  }
+  return null;
+}
 
 export function LocationListPage() {
   const navigate = useNavigate();
@@ -32,6 +49,7 @@ export function LocationListPage() {
   const canMove = hasPermission('locations.move');
 
   const [locationToMove, setLocationToMove] = useState<LocationSummary | null>(null);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   // Filter and pagination state management hook
   const {
@@ -88,6 +106,17 @@ export function LocationListPage() {
     [setSelectedParentId],
   );
 
+  const initialParentForCreate = useMemo(() => {
+    const node = findTreeNode(treeData, selectedParentId);
+    if (!node) return null;
+    return {
+      id: node.id,
+      name: node.name,
+      location_code: node.location_code,
+      type_code: node.type_code,
+    };
+  }, [treeData, selectedParentId]);
+
   return (
     <div className="space-y-4">
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
@@ -137,7 +166,7 @@ export function LocationListPage() {
               variant="primary"
               size="sm"
               leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => navigate('/locations/create')}
+              onClick={() => setCreateModalOpen(true)}
               title="Create a new root or child location"
             >
               New Location
@@ -232,6 +261,14 @@ export function LocationListPage() {
           )}
         </div>
       </div>
+
+      {/* Create Location Modal */}
+      <CreateLocationModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        initialParentLocation={initialParentForCreate}
+        onCreated={handleRefreshAll}
+      />
 
       {/* Move Location Dialog */}
       {Boolean(locationToMove) && (
