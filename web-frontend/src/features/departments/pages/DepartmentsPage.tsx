@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Clock,
   Edit2,
+  MapPin,
   MoreVertical,
   Pencil,
   Plus,
@@ -15,6 +16,7 @@ import {
   Power,
   PowerOff,
   RefreshCw,
+  Search,
   Sun,
   Trash2,
   X,
@@ -24,7 +26,10 @@ import { z } from 'zod';
 import { SelectField, TextField, TextareaField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { SelectLocationModal } from '@/features/departments/components/SelectLocationModal';
+import { CreateLocationModal } from '@/features/locations/components/dialogs/CreateLocationModal';
 import { departmentsApi } from '@/lib/api/departments.api';
+import { locationsApi } from '@/lib/api/locations.api';
 import { shiftsApi } from '@/lib/api/shifts.api';
 import { useAuthStore } from '@/store/auth.store';
 import { confirmAction, confirmDelete } from '@/store/confirm.store';
@@ -40,6 +45,9 @@ const deptSchema = z.object({
 
 type DeptFormData = z.infer<typeof deptSchema>;
 
+const TABLE_PAGE_SIZE = 5;
+const EDIT_LOCATION_KEY = '__edit__';
+
 interface ShiftDraft {
   key: string;
   id?: string;
@@ -54,6 +62,10 @@ interface DeptDraft {
   department_code: string;
   name: string;
   description: string;
+  location_id: string | null;
+  location_name: string;
+  location_code: string;
+  address: string;
 }
 
 function makeDraftKey() {
@@ -66,6 +78,10 @@ function emptyDeptDraft(): DeptDraft {
     department_code: '',
     name: '',
     description: '',
+    location_id: null,
+    location_name: '',
+    location_code: '',
+    address: '',
   };
 }
 
@@ -125,6 +141,9 @@ export function DepartmentsPage() {
   const [deptSectionOpen, setDeptSectionOpen] = useState(true);
   const [shiftSectionOpen, setShiftSectionOpen] = useState(true);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState('');
+  const [deptSearch, setDeptSearch] = useState('');
+  const [deptPage, setDeptPage] = useState(1);
+  const [shiftPage, setShiftPage] = useState(1);
   const [deptActionsOpenId, setDeptActionsOpenId] = useState<string | null>(null);
   const [deptMenuPos, setDeptMenuPos] = useState<{ top: number; left: number } | null>(null);
   const deptActionBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -139,6 +158,19 @@ export function DepartmentsPage() {
   const [editingDept, setEditingDept] = useState<Department | null>(null);
   const [isSubmittingDept, setIsSubmittingDept] = useState(false);
   const [deptDrafts, setDeptDrafts] = useState<DeptDraft[]>([emptyDeptDraft()]);
+  const [locationPickerDraftKey, setLocationPickerDraftKey] = useState<string | null>(null);
+  const [createLocationOpen, setCreateLocationOpen] = useState(false);
+  const [editLocation, setEditLocation] = useState<{
+    location_id: string | null;
+    location_name: string;
+    location_code: string;
+    address: string;
+  }>({
+    location_id: null,
+    location_name: '',
+    location_code: '',
+    address: '',
+  });
 
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [shiftDrafts, setShiftDrafts] = useState<ShiftDraft[]>([emptyShiftDraft()]);
@@ -183,6 +215,55 @@ export function DepartmentsPage() {
     () => shifts.filter((s) => s.department_id === selectedDepartmentId),
     [shifts, selectedDepartmentId],
   );
+
+  const filteredDepartments = useMemo(() => {
+    const term = deptSearch.trim().toLowerCase();
+    if (!term) return departments;
+    return departments.filter((d) => {
+      const haystack = [
+        d.department_code,
+        d.name,
+        d.description || '',
+        d.address || '',
+        d.default_location_name || '',
+        d.default_location_code || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [departments, deptSearch]);
+
+  const deptTotalPages = Math.max(1, Math.ceil(filteredDepartments.length / TABLE_PAGE_SIZE));
+  const shiftTotalPages = Math.max(1, Math.ceil(departmentShifts.length / TABLE_PAGE_SIZE));
+
+  const pagedDepartments = useMemo(() => {
+    const page = Math.min(deptPage, deptTotalPages);
+    const start = (page - 1) * TABLE_PAGE_SIZE;
+    return filteredDepartments.slice(start, start + TABLE_PAGE_SIZE);
+  }, [filteredDepartments, deptPage, deptTotalPages]);
+
+  const pagedDepartmentShifts = useMemo(() => {
+    const page = Math.min(shiftPage, shiftTotalPages);
+    const start = (page - 1) * TABLE_PAGE_SIZE;
+    return departmentShifts.slice(start, start + TABLE_PAGE_SIZE);
+  }, [departmentShifts, shiftPage, shiftTotalPages]);
+
+  useEffect(() => {
+    setDeptPage(1);
+  }, [deptSearch]);
+
+  useEffect(() => {
+    setDeptPage((prev) => Math.min(prev, deptTotalPages));
+  }, [deptTotalPages]);
+
+  useEffect(() => {
+    setShiftPage(1);
+  }, [selectedDepartmentId]);
+
+  useEffect(() => {
+    setShiftPage((prev) => Math.min(prev, shiftTotalPages));
+  }, [shiftTotalPages]);
 
   const loadDepartments = useCallback(async () => {
     setIsLoadingDepts(true);
@@ -231,6 +312,12 @@ export function DepartmentsPage() {
   const openCreateDeptModal = () => {
     setEditingDept(null);
     setDeptDrafts([emptyDeptDraft()]);
+    setEditLocation({
+      location_id: null,
+      location_name: '',
+      location_code: '',
+      address: '',
+    });
     setDeptModalOpen(true);
   };
 
@@ -246,7 +333,7 @@ export function DepartmentsPage() {
     setDeptDrafts((prev) => (prev.length <= 1 ? prev : prev.filter((d) => d.key !== key)));
   };
 
-  const openEditDeptModal = (dept: Department) => {
+  const openEditDeptModal = async (dept: Department) => {
     setEditingDept(dept);
     setDeptActionsOpenId(null);
     setDeptMenuPos(null);
@@ -256,7 +343,28 @@ export function DepartmentsPage() {
       description: dept.description || '',
       status: dept.status,
     });
+    setEditLocation({
+      location_id: dept.default_location_id,
+      location_name: '',
+      location_code: '',
+      address: dept.address || '',
+    });
     setDeptModalOpen(true);
+
+    if (dept.default_location_id) {
+      try {
+        const detail = await locationsApi.getLocationDetail(dept.default_location_id);
+        setEditLocation((prev) => ({
+          ...prev,
+          location_id: detail.id,
+          location_name: detail.name,
+          location_code: detail.location_code,
+          address: prev.address || detail.address || '',
+        }));
+      } catch {
+        // Keep ID; name may remain empty if location was removed.
+      }
+    }
   };
 
   const activeDeptForMenu = useMemo(
@@ -278,6 +386,8 @@ export function DepartmentsPage() {
         name: data.name,
         description: data.description || null,
         status: data.status,
+        default_location_id: editLocation.location_id,
+        address: editLocation.address.trim() || null,
       });
       setDeptModalOpen(false);
       await loadDepartments();
@@ -320,6 +430,8 @@ export function DepartmentsPage() {
           department_code: draft.department_code.trim().toUpperCase(),
           name: draft.name.trim(),
           description: draft.description.trim() || null,
+          default_location_id: draft.location_id,
+          address: draft.address.trim() || null,
           status: 'ACTIVE',
         });
         createdList.push(created);
@@ -327,6 +439,7 @@ export function DepartmentsPage() {
 
       setDeptModalOpen(false);
       setDeptDrafts([emptyDeptDraft()]);
+      setLocationPickerDraftKey(null);
       await loadDepartments();
       const last = createdList[createdList.length - 1];
       if (last) {
@@ -687,7 +800,28 @@ export function DepartmentsPage() {
               Manage organization departments and their settings
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="relative min-w-[12rem] flex-1 sm:flex-none sm:w-56">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={deptSearch}
+                onChange={(e) => setDeptSearch(e.target.value)}
+                placeholder="Search departments..."
+                aria-label="Search departments"
+                className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              {deptSearch && (
+                <button
+                  type="button"
+                  onClick={() => setDeptSearch('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <Button
               variant="outline"
               size="sm"
@@ -749,20 +883,37 @@ export function DepartmentsPage() {
                   </Button>
                 )}
               </div>
+            ) : filteredDepartments.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted/60">
+                  <Search className="h-7 w-7 text-muted-foreground/70" />
+                </div>
+                <p className="text-sm text-muted-foreground max-w-sm">
+                  No departments match &quot;{deptSearch.trim()}&quot;.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => setDeptSearch('')}>
+                  Clear search
+                </Button>
+              </div>
             ) : (
-              <div className="rounded-lg border border-border overflow-hidden">
-                <table className="w-full text-left text-xs">
+              <div className="rounded-lg border border-border overflow-x-auto">
+                <table className="w-full min-w-[56rem] text-left text-xs">
                   <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
                     <tr>
+                      <th className="px-4 py-3 w-14">Sl No.</th>
                       <th className="px-4 py-3">Code</th>
                       <th className="px-4 py-3">Name</th>
                       <th className="px-4 py-3">Description</th>
+                      <th className="px-4 py-3">Location</th>
+                      <th className="px-4 py-3">Address</th>
                       <th className="px-4 py-3">Status</th>
                       {canManageDepartments && <th className="px-4 py-3 text-right">Actions</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {departments.map((dept) => (
+                    {pagedDepartments.map((dept, index) => {
+                      const slNo = (Math.min(deptPage, deptTotalPages) - 1) * TABLE_PAGE_SIZE + index + 1;
+                      return (
                       <tr
                         key={dept.id}
                         className={`hover:bg-muted/30 transition-colors cursor-pointer ${
@@ -775,12 +926,32 @@ export function DepartmentsPage() {
                           }
                         }}
                       >
+                        <td className="px-4 py-3 font-mono text-muted-foreground">{slNo}</td>
                         <td className="px-4 py-3 font-mono font-semibold text-foreground">
                           {dept.department_code}
                         </td>
                         <td className="px-4 py-3 font-medium text-foreground">{dept.name}</td>
                         <td className="px-4 py-3 text-muted-foreground max-w-xs truncate">
                           {dept.description || '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          {dept.default_location_name ? (
+                            <div>
+                              <div className="font-medium text-foreground">
+                                {dept.default_location_name}
+                              </div>
+                              {dept.default_location_code && (
+                                <div className="font-mono text-[10px] text-muted-foreground">
+                                  {dept.default_location_code}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground italic">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground max-w-[12rem] truncate">
+                          {dept.address || '—'}
                         </td>
                         <td className="px-4 py-3">
                           <span
@@ -817,9 +988,49 @@ export function DepartmentsPage() {
                           </td>
                         )}
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
+                {filteredDepartments.length > TABLE_PAGE_SIZE && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border bg-muted/20 px-3 py-2 text-xs">
+                    <div className="text-muted-foreground font-mono">
+                      {`Showing ${(Math.min(deptPage, deptTotalPages) - 1) * TABLE_PAGE_SIZE + 1} to ${Math.min(Math.min(deptPage, deptTotalPages) * TABLE_PAGE_SIZE, filteredDepartments.length)} of ${filteredDepartments.length} records`}
+                    </div>
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                      <span className="text-muted-foreground">
+                        Page{' '}
+                        <span className="font-mono font-semibold text-foreground">
+                          {Math.min(deptPage, deptTotalPages)}
+                        </span>{' '}
+                        of{' '}
+                        <span className="font-mono font-semibold text-foreground">
+                          {deptTotalPages}
+                        </span>
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setDeptPage((p) => Math.max(1, p - 1))}
+                          disabled={Math.min(deptPage, deptTotalPages) <= 1}
+                          aria-label="Previous departments page"
+                          className="px-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
+                        >
+                          &lt;
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeptPage((p) => Math.min(deptTotalPages, p + 1))}
+                          disabled={Math.min(deptPage, deptTotalPages) >= deptTotalPages}
+                          aria-label="Next departments page"
+                          className="px-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
+                        >
+                          &gt;
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -953,6 +1164,7 @@ export function DepartmentsPage() {
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
                         <tr>
+                          <th className="px-4 py-3 w-14">Sl No.</th>
                           <th className="px-4 py-3">Code</th>
                           <th className="px-4 py-3">Name</th>
                           <th className="px-4 py-3">Timing</th>
@@ -964,8 +1176,14 @@ export function DepartmentsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
-                        {departmentShifts.map((shift) => (
+                        {pagedDepartmentShifts.map((shift, index) => {
+                          const slNo =
+                            (Math.min(shiftPage, shiftTotalPages) - 1) * TABLE_PAGE_SIZE +
+                            index +
+                            1;
+                          return (
                           <tr key={shift.id} className="hover:bg-muted/30 transition-colors">
+                            <td className="px-4 py-3 font-mono text-muted-foreground">{slNo}</td>
                             <td className="px-4 py-3 font-mono font-semibold text-foreground">
                               {shift.shift_code}
                             </td>
@@ -1019,9 +1237,49 @@ export function DepartmentsPage() {
                               </td>
                             )}
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
+                    {departmentShifts.length > TABLE_PAGE_SIZE && (
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border bg-muted/20 px-3 py-2 text-xs">
+                        <div className="text-muted-foreground font-mono">
+                          {`Showing ${(Math.min(shiftPage, shiftTotalPages) - 1) * TABLE_PAGE_SIZE + 1} to ${Math.min(Math.min(shiftPage, shiftTotalPages) * TABLE_PAGE_SIZE, departmentShifts.length)} of ${departmentShifts.length} records`}
+                        </div>
+                        <div className="flex items-center gap-2 self-end sm:self-auto">
+                          <span className="text-muted-foreground">
+                            Page{' '}
+                            <span className="font-mono font-semibold text-foreground">
+                              {Math.min(shiftPage, shiftTotalPages)}
+                            </span>{' '}
+                            of{' '}
+                            <span className="font-mono font-semibold text-foreground">
+                              {shiftTotalPages}
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setShiftPage((p) => Math.max(1, p - 1))}
+                              disabled={Math.min(shiftPage, shiftTotalPages) <= 1}
+                              aria-label="Previous shifts page"
+                              className="px-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
+                            >
+                              &lt;
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShiftPage((p) => Math.min(shiftTotalPages, p + 1))}
+                              disabled={Math.min(shiftPage, shiftTotalPages) >= shiftTotalPages}
+                              aria-label="Next shifts page"
+                              className="px-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
+                            >
+                              &gt;
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1183,6 +1441,63 @@ export function DepartmentsPage() {
               {...register('description')}
             />
 
+            <div>
+              <label className="mb-1 block text-xs font-medium text-foreground">
+                Default Location
+              </label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setLocationPickerDraftKey(EDIT_LOCATION_KEY)}
+                  className="flex h-9 w-full items-center gap-2 rounded-md border border-border bg-background px-3 text-left text-sm transition-colors hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  {editLocation.location_id ? (
+                    <span className="min-w-0 flex-1 truncate text-foreground">
+                      {editLocation.location_name || 'Selected location'}
+                      {editLocation.location_code ? (
+                        <span className="ml-1 font-mono text-[11px] text-muted-foreground">
+                          ({editLocation.location_code})
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <span className="flex-1 text-muted-foreground">Select a location</span>
+                  )}
+                </button>
+                {editLocation.location_id && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditLocation((prev) => ({
+                        ...prev,
+                        location_id: null,
+                        location_name: '',
+                        location_code: '',
+                      }))
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                    aria-label="Clear location"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-foreground">Address</label>
+              <input
+                type="text"
+                value={editLocation.address}
+                onChange={(e) =>
+                  setEditLocation((prev) => ({ ...prev, address: e.target.value }))
+                }
+                placeholder="Enter department address..."
+                className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+
             <SelectField
               id="status"
               label="Operational Status"
@@ -1233,32 +1548,34 @@ export function DepartmentsPage() {
                     )}
                   </div>
 
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-foreground">
-                      Department Code <span className="text-destructive">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.department_code}
-                      onChange={(e) =>
-                        updateDeptDraft(draft.key, { department_code: e.target.value })
-                      }
-                      placeholder="e.g., DEPT01"
-                      className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
-                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-foreground">
+                        Department Code <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.department_code}
+                        onChange={(e) =>
+                          updateDeptDraft(draft.key, { department_code: e.target.value })
+                        }
+                        placeholder="e.g., DEPT01"
+                        className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-foreground">
-                      Department Name <span className="text-destructive">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.name}
-                      onChange={(e) => updateDeptDraft(draft.key, { name: e.target.value })}
-                      placeholder="e.g., Electrical Dept."
-                      className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-foreground">
+                        Department Name <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.name}
+                        onChange={(e) => updateDeptDraft(draft.key, { name: e.target.value })}
+                        placeholder="e.g., Electrical Dept."
+                        className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -1273,6 +1590,62 @@ export function DepartmentsPage() {
                       placeholder="Enter department description..."
                       rows={2}
                       className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-foreground">
+                      Default Location
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setLocationPickerDraftKey(draft.key)}
+                        className="flex h-9 w-full items-center gap-2 rounded-md border border-border bg-background px-3 text-left text-sm transition-colors hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-ring"
+                      >
+                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        {draft.location_id ? (
+                          <span className="min-w-0 flex-1 truncate text-foreground">
+                            {draft.location_name}
+                            {draft.location_code ? (
+                              <span className="ml-1 font-mono text-[11px] text-muted-foreground">
+                                ({draft.location_code})
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <span className="flex-1 text-muted-foreground">Select a location</span>
+                        )}
+                      </button>
+                      {draft.location_id && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDeptDraft(draft.key, {
+                              location_id: null,
+                              location_name: '',
+                              location_code: '',
+                            })
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                          aria-label="Clear location"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-foreground">
+                      Address
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.address}
+                      onChange={(e) => updateDeptDraft(draft.key, { address: e.target.value })}
+                      placeholder="Enter department address..."
+                      className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                     />
                   </div>
                 </div>
@@ -1315,6 +1688,63 @@ export function DepartmentsPage() {
           </div>
         )}
       </Modal>
+
+      <SelectLocationModal
+        isOpen={Boolean(locationPickerDraftKey)}
+        onClose={() => setLocationPickerDraftKey(null)}
+        selectedLocationId={
+          locationPickerDraftKey === EDIT_LOCATION_KEY
+            ? editLocation.location_id
+            : (deptDrafts.find((d) => d.key === locationPickerDraftKey)?.location_id ?? null)
+        }
+        onSelect={(location) => {
+          if (!locationPickerDraftKey) return;
+          if (locationPickerDraftKey === EDIT_LOCATION_KEY) {
+            setEditLocation((prev) => ({
+              location_id: location.id,
+              location_name: location.name,
+              location_code: location.location_code,
+              address: location.address?.trim() ? location.address : prev.address,
+            }));
+            return;
+          }
+          updateDeptDraft(locationPickerDraftKey, {
+            location_id: location.id,
+            location_name: location.name,
+            location_code: location.location_code,
+            address: location.address?.trim()
+              ? location.address
+              : deptDrafts.find((d) => d.key === locationPickerDraftKey)?.address || '',
+          });
+        }}
+        onAddLocation={() => setCreateLocationOpen(true)}
+      />
+
+      <CreateLocationModal
+        isOpen={createLocationOpen}
+        onClose={() => setCreateLocationOpen(false)}
+        onCreated={(created) => {
+          if (!locationPickerDraftKey || !created) return;
+          if (locationPickerDraftKey === EDIT_LOCATION_KEY) {
+            setEditLocation((prev) => ({
+              location_id: created.id,
+              location_name: created.name,
+              location_code: created.location_code,
+              address: created.address?.trim() ? created.address : prev.address,
+            }));
+          } else {
+            updateDeptDraft(locationPickerDraftKey, {
+              location_id: created.id,
+              location_name: created.name,
+              location_code: created.location_code,
+              address: created.address?.trim()
+                ? created.address
+                : deptDrafts.find((d) => d.key === locationPickerDraftKey)?.address || '',
+            });
+          }
+          setLocationPickerDraftKey(null);
+        }}
+      />
 
       {/* ── Configure Shifts (batch) Modal ─────────────────────────────────── */}
       <Modal

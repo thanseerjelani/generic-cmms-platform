@@ -124,10 +124,10 @@ export function AdminDashboardSection({
         <div className="flex flex-wrap gap-2.5">
           {canInvite && (
             <Button variant="primary" size="sm" asChild className="rounded-md shadow-glow-sm">
-              <Link to="/invitations">
-                <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-                Invite Employee
-              </Link>
+            <Link to="/users?tab=invitations">
+              <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+              Invite Employee
+            </Link>
             </Button>
           )}
           <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">

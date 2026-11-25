@@ -12,7 +12,6 @@ import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
 import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBoundary';
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
-import { CreateLocationPage } from '@/features/locations/pages/CreateLocationPage';
 import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
 import { LocationImportPage } from '@/features/locations/pages/LocationImportPage';
 import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
@@ -22,11 +21,9 @@ import { RoleDetailPage } from '@/features/roles/pages/RoleDetailPage';
 import { RolesPage } from '@/features/roles/pages/RolesPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { LocationTypeSettingsPage } from '@/features/settings/pages/LocationTypeSettingsPage';
-import { ShiftsPage } from '@/features/shifts/pages/ShiftsPage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
-import { InvitationsPage } from '@/features/users/pages/InvitationsPage';
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
-import { UsersPage } from '@/features/users/pages/UsersPage';
+import { UsersAndInvitationsPage } from '@/features/users/pages/UsersAndInvitationsPage';
 import { AppShell } from '@/layouts/AppShell';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 
@@ -90,8 +87,7 @@ const router = createBrowserRouter([
           },
           {
             path: '/locations/create',
-            element: <ProtectedRoute requiredPermission="locations.create" />,
-            children: [{ index: true, element: <CreateLocationPage /> }],
+            element: <Navigate to="/locations" replace />,
           },
           {
             path: '/locations/import',
@@ -120,7 +116,7 @@ const router = createBrowserRouter([
           {
             path: '/users',
             element: <ProtectedRoute requiredPermission="users.read" />,
-            children: [{ index: true, element: <UsersPage /> }],
+            children: [{ index: true, element: <UsersAndInvitationsPage /> }],
           },
           {
             path: '/users/:userIdentifier',
@@ -129,8 +125,7 @@ const router = createBrowserRouter([
           },
           {
             path: '/invitations',
-            element: <ProtectedRoute requiredPermission="users.read" />,
-            children: [{ index: true, element: <InvitationsPage /> }],
+            element: <Navigate to={{ pathname: '/users', search: '?tab=invitations' }} replace />,
           },
           {
             path: '/settings',

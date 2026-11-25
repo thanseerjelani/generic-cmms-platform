@@ -60,9 +60,11 @@ describe('Navigation Registry & Role Taxonomies', () => {
     expect(groupTitles).toContain('SETTINGS');
     expect(groupTitles).toContain('COMING SOON');
 
-    // Resources group contains permitted Teams, Departments, and activated Locations & Sites
+    // Resources group contains Team submenu, Departments, and activated Locations & Sites
     const resGroup = groups.find((g) => g.group === 'RESOURCES');
-    expect(resGroup?.items.some((i) => i.title === 'Teams & Members' && i.status === 'active')).toBe(true);
+    const teamParent = resGroup?.items.find((i) => i.title === 'Team' && i.status === 'active');
+    expect(teamParent).toBeDefined();
+    expect(teamParent?.children?.some((i) => i.title === 'Teams & Members')).toBe(true);
     expect(resGroup?.items.some((i) => i.title === 'Locations & Sites' && i.status === 'active')).toBe(true);
 
     // V1.3 Milestone Badges in Coming Soon
@@ -147,8 +149,9 @@ describe('Navigation Registry & Role Taxonomies', () => {
     const groups = getVisibleNavigation(['MANAGER'], hasPerm, { showPlannedModules: false });
     const resGroup = groups.find((g) => g.group === 'RESOURCES');
 
-    expect(resGroup?.items.some((i) => i.title === 'Teams & Members')).toBe(true);
-    expect(resGroup?.items.some((i) => i.title === 'Departments')).toBe(false);
+    const teamParent = resGroup?.items.find((i) => i.title === 'Team');
+    expect(teamParent?.children?.some((i) => i.title === 'Teams & Members')).toBe(true);
+    expect(resGroup?.items.some((i) => i.title === 'Departments & Shifts')).toBe(false);
   });
 
   it('renders the union of active navigation entries for multi-role users', () => {
