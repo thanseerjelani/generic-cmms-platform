@@ -1,10 +1,12 @@
 services:
-  # ── PostgreSQL ───────────────────────────────────────────────────────────────
-  # This container is the development/testing database only.
-  # If you have an existing local PostgreSQL instance, set POSTGRES_HOST in your
-  # .env to point to it and comment out this service. Do NOT use this container
-  # against a production or shared database.
+  # ── PostgreSQL (Opt-in Container Profile) ───────────────────────────────────
+  # In Option A (Hybrid Local Architecture), the active database is native
+  # Windows PostgreSQL (generic_cmms_v1) accessed via host.docker.internal:5432.
+  # This container service is gated behind an explicit profile so it does not
+  # bind host port 5432 or collide with the native database instance.
   postgres:
+    profiles:
+      - container-postgres
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -18,75 +20,319 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # Mount schema-init scripts here if needed before Alembic runs.
-      # - ./infrastructure/database/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - default
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cmms_app} -d ${POSTGRES_DB:-cmms_core}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cmms_app} -d ${POSTGRES_DB:-cmms_core}" ]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
 
+  # ── RabbitMQ (Phase 3) ───────────────────────────────────────────────────────
+  # Message broker for asynchronous event delivery and worker processing.
+  rabbitmq:
+    image: rabbitmq:4.4.1-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      # Loopback mappings only for local development/debugging; never expose publicly.
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_4_4_data:/var/lib/rabbitmq
+    networks:
+      - cmms_messaging
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Mailpit (Phase 5) ────────────────────────────────────────────────────────
+  # Local SMTP test server and Web UI inspector.
+  # Isolated within Docker cmms_app_network; port 1025 is NOT exposed to the host.
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - default
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:8025/api/v1/info || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
   # ── main-backend ─────────────────────────────────────────────────────────────
   main-backend:
     build:
-      context: ../../main-backend
+      context: ../../../main-backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      POSTGRES_HOST: postgres          # Service name resolves via Docker DNS
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
-      POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
-    ports:
-      - "127.0.0.1:8000:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
+      INVITATION_HANDOFF_KEY: ${INVITATION_HANDOFF_KEY}
+      INVITATION_HANDOFF_KEY_ID: ${INVITATION_HANDOFF_KEY_ID:-k1}
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-dev-internal-service-key-change-in-production}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 20s
 
-  # ── pm-scheduler ─────────────────────────────────────────────────────────────
-  pm-scheduler:
+  # ── main-backend-outbox-publisher (Phase 3) ──────────────────────────────────
+  # Background worker process that claims outbox events and publishes to RabbitMQ.
+  main-backend-outbox-publisher:
     build:
-      context: ../../pm-scheduler
+      context: ../../../main-backend
       dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.outbox_publisher" ]
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-cmms_core}
-      POSTGRES_USER: ${POSTGRES_USER:-cmms_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-before-use}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
+      INVITATION_HANDOFF_KEY: ${INVITATION_HANDOFF_KEY}
+      INVITATION_HANDOFF_KEY_ID: ${INVITATION_HANDOFF_KEY_ID:-k1}
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-dev-internal-service-key-change-in-production}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # ── notification-service-migrate (Phase 4B) ──────────────────────────────────
+  # One-shot migration runner applying independent Notification Service migrations.
+  notification-service-migrate:
+    build:
+      context: ../../../notification-service
+      dockerfile: Dockerfile
+    command: [ "alembic", "upgrade", "head" ]
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-postgres}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+    networks:
+      - default
+
+  # ── notification-service (Phase 4B) ──────────────────────────────────────────
+  # FastAPI health and service layer for Notification Service.
+  notification-service:
+    build:
+      context: ../../../notification-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-postgres}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+    networks:
+      - default
+    depends_on:
+      notification-service-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/ready || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── notification-service-consumer (Phase 4B) ─────────────────────────────────
+  # RabbitMQ background event consumer worker for Notification Service.
+  notification-service-consumer:
+    build:
+      context: ../../../notification-service
+      dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.event_consumer" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-postgres}}
+      NOTIFICATION_RABBITMQ_HOST: rabbitmq
+      NOTIFICATION_RABBITMQ_PORT: 5672
+      NOTIFICATION_RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      NOTIFICATION_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      NOTIFICATION_RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+      NOTIFICATION_CONSUMER_QUEUE: ${NOTIFICATION_CONSUMER_QUEUE:-notification.events}
+      NOTIFICATION_PREFETCH_COUNT: ${NOTIFICATION_PREFETCH_COUNT:-20}
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      notification-service-migrate:
+        condition: service_completed_successfully
+
+  # ── notification-dispatcher (Phase 5) ────────────────────────────────────────
+  # Independent email dispatcher worker for Notification Service.
+  # Isolated behind the 'dispatcher' profile — NOT started by default compose up.
+  notification-dispatcher:
+    profiles:
+      - dispatcher
+    build:
+      context: ../../../notification-service
+      dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.email_dispatcher" ]
+    restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-postgres}}
+      NOTIFICATION_SMTP_HOST: mailpit
+      NOTIFICATION_SMTP_PORT: 1025
+      NOTIFICATION_DISPATCHER_ENABLED: "true"
+      NOTIFICATION_DISPATCHER_POLL_INTERVAL_SECONDS: "2.0"
+      NOTIFICATION_DISPATCHER_BATCH_SIZE: "20"
+      NOTIFICATION_DISPATCHER_MAX_CONCURRENCY: "5"
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+      NOTIFICATION_INTERNAL_SERVICE_API_KEY: ${NOTIFICATION_INTERNAL_SERVICE_API_KEY:-${INTERNAL_SERVICE_API_KEY:-dev-internal-service-key-change-in-production}}
+      NOTIFICATION_MAIN_BACKEND_INTERNAL_URL: http://main-backend:8000
+      NOTIFICATION_APP_PUBLIC_URL: ${CMMS_PUBLIC_URL:-http://localhost}
+    networks:
+      - default
+    depends_on:
+      mailpit:
+        condition: service_healthy
+      notification-service-migrate:
+        condition: service_completed_successfully
+
+  # ── pm-scheduler ─────────────────────────────────────────────────────────────
+  pm-scheduler:
+    build:
+      context: ../../../pm-scheduler
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
     ports:
       - "127.0.0.1:8001:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
+    networks:
+      - default
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # ── api-gateway ──────────────────────────────────────────────────────────────
+  api-gateway:
+    image: nginx:1.30.7-alpine
+    # --remove this to point Docker's internal Dns TO main-backend docker container
+    extra_hosts:
+      - "main-backend:host-gateway"
+    restart: unless-stopped
+    ports:
+      # Expose on localhost loopback only — do not expose 0.0.0.0 in production.
+      - "127.0.0.1:${GATEWAY_HTTP_PORT:-8080}:80"
+    volumes:
+      - ../../../infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../../infrastructure/nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - default
+    depends_on:
+      main-backend:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1/health/gateway || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  default:
+    name: cmms_app_network
+  cmms_messaging:
+    name: cmms_messaging
 
 volumes:
   postgres_data:
     # Named volume persists data across container restarts.
     # Run `docker compose down -v` to wipe the local development database.
-
-# ── Usage ──────────────────────────────────────────────────────────────────────
-# 1. Copy ../../.env.example to ../../.env and set POSTGRES_PASSWORD.
-# 2. docker compose up -d postgres       # Start only the database
-# 3. cd ../../main-backend && alembic upgrade head   # Run migrations
-# 4. docker compose up -d                # Start all services
-# 5. curl http://localhost:8000/health/live
+  rabbitmq_data: # Preserved legacy RabbitMQ 4.0 data volume (kept intact; do not wipe).
+  rabbitmq_4_4_data: # Dedicated volume for RabbitMQ 4.4.1 broker message stores and queue definitions.

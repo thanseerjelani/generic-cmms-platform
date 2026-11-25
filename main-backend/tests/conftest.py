@@ -38,6 +38,12 @@ os.environ.setdefault("APP_ENV", "local")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
 os.environ.setdefault("JWT_SECRET", "ci-test-jwt-secret-not-real-at-least-32-chars-long")
 
+import base64
+import secrets
+
+if not os.environ.get("INVITATION_HANDOFF_KEY"):
+    os.environ["INVITATION_HANDOFF_KEY"] = base64.b64encode(secrets.token_bytes(32)).decode()
+
 import sys
 
 if sys.platform == "win32":
@@ -214,6 +220,14 @@ async def clean_db() -> AsyncIterator[None]:
         await session.execute(text("DELETE FROM core.user_sessions;"))
         await session.execute(text("DELETE FROM core.audit_logs;"))
         await session.execute(text("DELETE FROM core.password_reset_tokens;"))
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'outbox_events'"
+                ") THEN DELETE FROM core.outbox_events; END IF; END $$;"
+            )
+        )
         await session.execute(text("DELETE FROM core.user_invitations;"))
         await session.execute(text("DELETE FROM core.team_memberships;"))
         await session.execute(text("DELETE FROM core.teams;"))

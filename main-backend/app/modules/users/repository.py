@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import distinct, func, or_, select, update
 
+from app.events.models import OutboxEvent
 from app.modules.access_control.models import Role, UserRole
 from app.modules.identity.models import (
     AuditLog,
@@ -275,6 +276,40 @@ class UserRepository:
                 setattr(invitation, key, value)
         await self.session.flush()
         return invitation
+
+    async def get_user_role_names(self, user_id: UUID) -> list[str]:
+        """Fetch active role names assigned to a user."""
+        stmt = (
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == user_id, Role.is_active.is_(True))
+        )
+        res = await self.session.execute(stmt)
+        return list(res.scalars().all())
+
+    async def has_newer_invitation_for_user(self, user_id: UUID, created_at: datetime) -> bool:
+        """Check whether a more recent invitation exists for the user."""
+        stmt = select(func.count(UserInvitation.id)).where(
+            UserInvitation.user_id == user_id,
+            UserInvitation.created_at > created_at,
+        )
+        res = await self.session.execute(stmt)
+        return int(res.scalar_one() or 0) > 0
+
+    async def get_outbox_event_by_aggregate(
+        self, aggregate_type: str, aggregate_id: str
+    ) -> OutboxEvent | None:
+        """Fetch the most recent outbox event record for an aggregate."""
+        stmt = (
+            select(OutboxEvent)
+            .where(
+                OutboxEvent.aggregate_type == aggregate_type,
+                OutboxEvent.aggregate_id == aggregate_id,
+            )
+            .order_by(OutboxEvent.created_at.desc())
+        )
+        res = await self.session.execute(stmt)
+        return res.scalars().first()
 
     async def get_department(self, department_id: UUID, organization_id: UUID) -> Department | None:
         """Check if a department exists and belongs to the given organization."""
