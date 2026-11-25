@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING
-from uuid import UUID
+from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid4
 
 from app.core.config import get_settings
+from app.core.crypto import encrypt_invitation_token, parse_encryption_key
 from app.core.exceptions import (
     AdminSelfProtectionError,
     AuthorizationError,
@@ -17,9 +18,12 @@ from app.core.exceptions import (
 )
 from app.core.security import generate_opaque_token, hash_password, hash_token
 from app.core.validators import EmailNormalizer
+from app.events.outbox import enqueue_outbox_event
+from app.events.schemas import EventEnvelope, UserInvitedV2Payload, UserWelcomeV2Payload
 from app.modules.access_control.policy_engine import check_role_assignability
 from app.modules.access_control.repository import AccessControlRepository
 from app.modules.access_control.service import AccessControlService
+from app.modules.identity.models import Organization
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import (
     EmailChangeInitiateRequest,
@@ -44,6 +48,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.modules.identity.models import User
+    from app.modules.users.schemas import UserEffectivePermissionsOut
 
 
 class UserService:
@@ -141,7 +146,50 @@ class UserService:
             },
         )
 
-        # 8. Check if dev raw token retrieval is permitted
+        # 8. Stage transactional outbox event (user.invited.v2)
+        if not self.settings.invitation_handoff_key:
+            raise ValidationError(
+                "invitation_handoff_key must be configured to generate invitation events."
+            )
+        key_bytes = parse_encryption_key(self.settings.invitation_handoff_key)
+
+        org = await self.session.get(Organization, org_id)
+        org_name = org.name if org else "Generic CMMS Organization"
+        role_names = [role.name for role in roles_to_assign]
+        inviter_display_name = actor.full_name or actor.email
+
+        event_id = uuid4()
+        encrypted_token = encrypt_invitation_token(
+            token=raw_token,
+            key_bytes=key_bytes,
+            kid=self.settings.invitation_handoff_key_id,
+            invitation_id=invitation.id,
+            event_id=event_id,
+        )
+
+        envelope = EventEnvelope(
+            event_id=event_id,
+            event_type="user.invited.v2",
+            event_version=2,
+            aggregate_type="user_invitation",
+            aggregate_id=str(invitation.id),
+            organization_id=org_id,
+            payload=UserInvitedV2Payload(
+                invitation_id=invitation.id,
+                invited_user_id=new_user.id,
+                recipient_email=display_email,
+                invited_by_user_id=actor.id,
+                inviter_display_name=inviter_display_name,
+                organization_id=org_id,
+                organization_name=org_name,
+                roles=role_names,
+                expires_at=invitation.expires_at,
+                encrypted_token=encrypted_token,
+            ),
+        )
+        enqueue_outbox_event(self.session, envelope)
+
+        # 9. Check if dev raw token retrieval is permitted
         dev_token = None
         if self.settings.expose_invitation_tokens_in_dev and self.settings.app_env in {
             "local",
@@ -209,6 +257,29 @@ class UserService:
             accepted_at=now,
         )
 
+        # Enqueue user.welcome.v2 outbox event
+        org = await self.session.get(Organization, invitation.organization_id)
+        org_name = org.name if org else "Generic CMMS Organization"
+        welcome_event_id = uuid4()
+        display_name = user.full_name or user.email
+        welcome_envelope = EventEnvelope(
+            event_id=welcome_event_id,
+            event_type="user.welcome.v2",
+            event_version=2,
+            aggregate_type="user",
+            aggregate_id=str(user.id),
+            organization_id=invitation.organization_id,
+            payload=UserWelcomeV2Payload(
+                user_id=user.id,
+                organization_id=invitation.organization_id,
+                organization_name=org_name,
+                recipient_email=user.email,
+                display_name=display_name,
+                activated_at=now,
+            ),
+        )
+        enqueue_outbox_event(self.session, welcome_envelope)
+
         # Record audit log
         await self.user_repo.record_audit_log(
             event_code="USER_ACTIVATED",
@@ -255,6 +326,49 @@ class UserService:
             token_hash=token_hash,
             expires_at=expires_at,
         )
+
+        # Encrypt token and enqueue user.invited.v2 outbox event
+        if not self.settings.invitation_handoff_key:
+            raise ValidationError(
+                "invitation_handoff_key must be configured to generate invitation events."
+            )
+        key_bytes = parse_encryption_key(self.settings.invitation_handoff_key)
+
+        org = await self.session.get(Organization, invitation.organization_id)
+        org_name = org.name if org else "Generic CMMS Organization"
+        role_names = await self.user_repo.get_user_role_names(user.id)
+        inviter_display_name = actor.full_name or actor.email
+
+        event_id = uuid4()
+        encrypted_token = encrypt_invitation_token(
+            token=raw_token,
+            key_bytes=key_bytes,
+            kid=self.settings.invitation_handoff_key_id,
+            invitation_id=new_invitation.id,
+            event_id=event_id,
+        )
+
+        envelope = EventEnvelope(
+            event_id=event_id,
+            event_type="user.invited.v2",
+            event_version=2,
+            aggregate_type="user_invitation",
+            aggregate_id=str(new_invitation.id),
+            organization_id=new_invitation.organization_id,
+            payload=UserInvitedV2Payload(
+                invitation_id=new_invitation.id,
+                invited_user_id=user.id,
+                recipient_email=user.email,
+                invited_by_user_id=actor.id,
+                inviter_display_name=inviter_display_name,
+                organization_id=new_invitation.organization_id,
+                organization_name=org_name,
+                roles=role_names,
+                expires_at=new_invitation.expires_at,
+                encrypted_token=encrypted_token,
+            ),
+        )
+        enqueue_outbox_event(self.session, envelope)
 
         await self.user_repo.record_audit_log(
             event_code="INVITATION_RESENT",
@@ -334,9 +448,13 @@ class UserService:
     async def _resolve_user(self, actor: User, user_identifier: str | UUID) -> User:
         """Resolve a user by UUID or user_code within the actor's organization."""
         if isinstance(user_identifier, UUID):
-            user = await self.user_repo.get_user_by_id(user_identifier, organization_id=actor.organization_id)
+            user = await self.user_repo.get_user_by_id(
+                user_identifier, organization_id=actor.organization_id
+            )
         else:
-            user = await self.user_repo.get_user_by_identifier(str(user_identifier), organization_id=actor.organization_id)
+            user = await self.user_repo.get_user_by_identifier(
+                str(user_identifier), organization_id=actor.organization_id
+            )
         if user is None:
             raise NotFoundError("User not found in this organization.")
         return user
@@ -389,8 +507,9 @@ class UserService:
     async def _resolve_user_shift(self, user: User):
         """Resolve the operational shift assigned to the user or inherited from their department."""
         from sqlalchemy import select
+
         from app.modules.identity.models import Shift
-        from app.modules.users.schemas import ShiftResolutionStatus, UserShiftDetailOut
+        from app.modules.users.schemas import UserShiftDetailOut
 
         if not user.organization_id:
             return None, "NO_SHIFT"
@@ -423,7 +542,8 @@ class UserService:
                 # Ambiguous department shifts: do NOT fall back to organization default
                 return None, "AMBIGUOUS_DEPARTMENT"
 
-        # 2. Organization-level fallback (when user has no department, or department has zero active shifts)
+        # 2. Organization-level fallback (when user has no department,
+        # or department has zero active shifts)
         stmt = select(Shift).where(
             Shift.organization_id == user.organization_id,
             Shift.department_id.is_(None),
@@ -541,7 +661,9 @@ class UserService:
                     if r_summary not in existing_roles:
                         existing_roles.append(r_summary)
 
-        sorted_perms = sorted(perm_map.values(), key=lambda item: (item[0].module_code, item[0].code))
+        sorted_perms = sorted(
+            perm_map.values(), key=lambda item: (item[0].module_code, item[0].code)
+        )
 
         perm_outs: list[PermissionWithProvenanceOut] = [
             PermissionWithProvenanceOut(
@@ -558,7 +680,7 @@ class UserService:
             for p, granting_roles in sorted_perms
         ]
 
-        modules = sorted(list({p.module_code for p, _ in sorted_perms}))
+        modules = sorted({p.module_code for p, _ in sorted_perms})
 
         return UserEffectivePermissionsOut(
             user_id=user.id,
@@ -568,7 +690,6 @@ class UserService:
             total_permissions=len(perm_outs),
             modules=modules,
         )
-
 
     async def update_user(
         self, actor: User, user_identifier: str | UUID, req: UserUpdateRequest
@@ -590,7 +711,8 @@ class UserService:
             )
             if existing_emp is not None:
                 raise ConflictError(
-                    f"Employee ID '{req.employee_id}' is already assigned to another user in this organization."
+                    f"Employee ID '{req.employee_id}' is already assigned "
+                    "to another user in this organization."
                 )
 
         before_state = {
@@ -610,18 +732,20 @@ class UserService:
                 target_type="user",
                 target_id=user.id,
                 metadata={
-                    "organization_id": str(actor.organization_id) if actor.organization_id else None,
+                    "organization_id": str(actor.organization_id)
+                    if actor.organization_id
+                    else None,
                     "before": before_state,
-                    "after": {k: (str(v) if isinstance(v, UUID) else v) for k, v in updates.items()},
+                    "after": {
+                        k: (str(v) if isinstance(v, UUID) else v) for k, v in updates.items()
+                    },
                 },
             )
 
         return await self.get_user_detail(actor, user.id)
 
-    async def update_my_profile(
-        self, actor: User, req: MyProfileUpdateRequest
-    ) -> MyProfileOut:
-        """Self-service profile update allowing any active user to update their preferred display name."""
+    async def update_my_profile(self, actor: User, req: MyProfileUpdateRequest) -> MyProfileOut:
+        """Self-service profile update allowing user to update their preferred display name."""
         db_user = await self.user_repo.get_user_by_id(actor.id)
         if db_user is None:
             raise NotFoundError("User account not found.")
@@ -636,7 +760,9 @@ class UserService:
                 target_type="user",
                 target_id=actor.id,
                 metadata={
-                    "organization_id": str(actor.organization_id) if actor.organization_id else None,
+                    "organization_id": str(actor.organization_id)
+                    if actor.organization_id
+                    else None,
                     "action": "UPDATE_PREFERRED_NAME",
                     "before": {"preferred_display_name": old_preferred},
                     "after": {"preferred_display_name": db_user.preferred_display_name},
@@ -656,7 +782,9 @@ class UserService:
 
         display_email, normalized_email = EmailNormalizer.normalize(req.new_email)
         if normalized_email == user.normalized_email:
-            raise ValidationError("New email address must be different from the current email address.")
+            raise ValidationError(
+                "New email address must be different from the current email address."
+            )
 
         existing_user = await self.user_repo.get_user_by_normalized_email(normalized_email)
         if existing_user is not None and existing_user.id != user.id:
@@ -745,7 +873,7 @@ class UserService:
     async def resend_email_change(
         self, actor: User, user_identifier: str | UUID
     ) -> EmailChangeVerificationOut:
-        """Resend email verification link by invalidating previous token and generating a fresh one."""
+        """Resend email verification link by invalidating previous token."""
         user = await self._resolve_user(actor, user_identifier)
 
         if actor.organization_id is not None and user.organization_id != actor.organization_id:
@@ -800,9 +928,7 @@ class UserService:
             dev_raw_token=dev_token,
         )
 
-    async def cancel_email_change(
-        self, actor: User, user_identifier: str | UUID
-    ) -> dict[str, str]:
+    async def cancel_email_change(self, actor: User, user_identifier: str | UUID) -> dict[str, str]:
         """Cancel a pending email change."""
         user = await self._resolve_user(actor, user_identifier)
 
@@ -844,7 +970,9 @@ class UserService:
         if user is None:
             raise NotFoundError("User account not found.")
 
-        existing = await self.user_repo.get_user_by_normalized_email(verification.new_normalized_email)
+        existing = await self.user_repo.get_user_by_normalized_email(
+            verification.new_normalized_email
+        )
         if existing is not None and existing.id != user.id:
             raise ConflictError(
                 f"Email '{verification.new_email}' has already been claimed by another user."
@@ -892,7 +1020,8 @@ class UserService:
             # Rule A: Authenticated Admin cannot suspend or deactivate their own account
             if actor.id == user.id:
                 raise AdminSelfProtectionError(
-                    "You cannot suspend or deactivate your own administrator account. Another organization administrator must manage this operation."
+                    "You cannot suspend or deactivate your own administrator account. "
+                    "Another organization administrator must manage this operation."
                 )
 
             # Check if target user has built-in system ADMIN role and is currently ACTIVE
@@ -918,10 +1047,13 @@ class UserService:
 
                 # Rule D: Recount active admins within target organization
                 if target_org_id is not None:
-                    active_admins = await self.user_repo.count_active_organization_admins(target_org_id)
+                    active_admins = await self.user_repo.count_active_organization_admins(
+                        target_org_id
+                    )
                     if active_admins <= 1:
                         raise LastAdminProtectionError(
-                            "This operation cannot be completed because the organization must retain at least one active administrator."
+                            "This operation cannot be completed because the organization "
+                            "must retain at least one active administrator."
                         )
 
             # Revoke all active sessions immediately
@@ -987,8 +1119,9 @@ class UserService:
         return await self.get_user_detail(actor, user.id)
 
     async def get_my_profile(self, user: User) -> MyProfileOut:
-        """Retrieve complete self-profile including organization, department, and team memberships."""
+        """Retrieve complete self-profile including org, department, and team memberships."""
         from sqlalchemy import select
+
         from app.modules.access_control.schemas import RoleOut
         from app.modules.identity.models import Organization, Team, TeamMembership
 
@@ -1028,7 +1161,9 @@ class UserService:
         # 4. Department
         dept_out = None
         if db_user.department_id is not None:
-            dept = await self.user_repo.get_department(db_user.department_id, db_user.organization_id)
+            dept = await self.user_repo.get_department(
+                db_user.department_id, db_user.organization_id
+            )
             if dept is not None:
                 dept_out = MyDepartmentOut(
                     id=dept.id,

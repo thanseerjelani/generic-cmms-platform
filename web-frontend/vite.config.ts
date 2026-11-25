@@ -17,15 +17,15 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
-    // Proxy API requests to the backend during local development.
-    // Avoids CORS issues when the frontend and backend run on different ports.
+    // Proxy API and health requests through the Nginx API Gateway during local development.
+    // Browser -> Vite Proxy (:3000) -> Nginx Gateway (127.0.0.1:8080) -> Services
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
       },
       '/health': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
       },
     },
