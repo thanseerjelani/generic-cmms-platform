@@ -23,7 +23,7 @@ services:
     networks:
       - default
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cmms_app} -d ${POSTGRES_DB:-cmms_core}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cmms_app} -d ${POSTGRES_DB:-cmms_core}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -47,7 +47,7 @@ services:
     networks:
       - cmms_messaging
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -66,7 +66,7 @@ services:
     networks:
       - default
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8025/api/v1/info || exit 1"]
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:8025/api/v1/info || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -101,7 +101,7 @@ services:
       - default
       - cmms_messaging
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -113,7 +113,7 @@ services:
     build:
       context: ../../../main-backend
       dockerfile: Dockerfile
-    command: ["python", "-m", "app.workers.outbox_publisher"]
+    command: [ "python", "-m", "app.workers.outbox_publisher" ]
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -147,7 +147,7 @@ services:
     build:
       context: ../../../notification-service
       dockerfile: Dockerfile
-    command: ["alembic", "upgrade", "head"]
+    command: [ "alembic", "upgrade", "head" ]
     restart: "no"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -189,7 +189,7 @@ services:
       notification-service-migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/ready || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/ready || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -201,7 +201,7 @@ services:
     build:
       context: ../../../notification-service
       dockerfile: Dockerfile
-    command: ["python", "-m", "app.workers.event_consumer"]
+    command: [ "python", "-m", "app.workers.event_consumer" ]
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -240,7 +240,7 @@ services:
     build:
       context: ../../../notification-service
       dockerfile: Dockerfile
-    command: ["python", "-m", "app.workers.email_dispatcher"]
+    command: [ "python", "-m", "app.workers.email_dispatcher" ]
     restart: "no"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -293,7 +293,7 @@ services:
     networks:
       - default
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -302,6 +302,7 @@ services:
   # ── api-gateway ──────────────────────────────────────────────────────────────
   api-gateway:
     image: nginx:1.30.7-alpine
+    # --remove this to point Docker's internal Dns TO main-backend docker container
     extra_hosts:
       - "main-backend:host-gateway"
     restart: unless-stopped
@@ -317,7 +318,7 @@ services:
       main-backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/health/gateway || exit 1"]
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1/health/gateway || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -333,7 +334,5 @@ volumes:
   postgres_data:
     # Named volume persists data across container restarts.
     # Run `docker compose down -v` to wipe the local development database.
-  rabbitmq_data:
-    # Preserved legacy RabbitMQ 4.0 data volume (kept intact; do not wipe).
-  rabbitmq_4_4_data:
-    # Dedicated volume for RabbitMQ 4.4.1 broker message stores and queue definitions.
+  rabbitmq_data: # Preserved legacy RabbitMQ 4.0 data volume (kept intact; do not wipe).
+  rabbitmq_4_4_data: # Dedicated volume for RabbitMQ 4.4.1 broker message stores and queue definitions.
