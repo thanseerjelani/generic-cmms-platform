@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from uuid import UUID
 
 import aio_pika
 import pytest
@@ -41,15 +40,13 @@ async def test_organization_setup_and_invitation_outbox_events_lifecycle(
     admin_token = admin["token"]
 
     # 2. Verify that setup finalization produced:
-    #    - organization.setup_completed.v1
-    #    - user.welcome.v1
+    #    - organization.setup_completed.v2
+    #    - user.welcome.v2
     async with session_factory() as session:
         stmt = (
             select(OutboxEvent)
             .where(
-                OutboxEvent.event_type.in_(
-                    ["organization.setup_completed.v1", "user.welcome.v1"]
-                )
+                OutboxEvent.event_type.in_(["organization.setup_completed.v2", "user.welcome.v2"])
             )
             .order_by(OutboxEvent.created_at.asc())
         )
@@ -58,16 +55,16 @@ async def test_organization_setup_and_invitation_outbox_events_lifecycle(
 
         assert len(setup_events) == 2
         event_types = {e.event_type for e in setup_events}
-        assert "organization.setup_completed.v1" in event_types
-        assert "user.welcome.v1" in event_types
+        assert "organization.setup_completed.v2" in event_types
+        assert "user.welcome.v2" in event_types
 
         for e in setup_events:
             assert e.status == "PENDING"
             assert e.published_at is None
-            if e.event_type == "organization.setup_completed.v1":
+            if e.event_type == "organization.setup_completed.v2":
                 assert e.payload["organization_name"] == "Access Control Facility"
                 assert "initial_admin_email" in e.payload
-            elif e.event_type == "user.welcome.v1":
+            elif e.event_type == "user.welcome.v2":
                 assert e.payload["recipient_email"] == "admin@access-test.com"
                 assert e.payload["display_name"] == "Admin User"
 
@@ -85,10 +82,10 @@ async def test_organization_setup_and_invitation_outbox_events_lifecycle(
     inv_data = invite_res.json()
     invitation_id = inv_data["id"]
 
-    # 4. Verify user.invited.v1 event in outbox
+    # 4. Verify user.invited.v2 event in outbox
     async with session_factory() as session:
         stmt = select(OutboxEvent).where(
-            OutboxEvent.event_type == "user.invited.v1",
+            OutboxEvent.event_type == "user.invited.v2",
             OutboxEvent.aggregate_id == str(invitation_id),
         )
         res = await session.execute(stmt)
@@ -98,6 +95,9 @@ async def test_organization_setup_and_invitation_outbox_events_lifecycle(
         assert invite_event.status == "PENDING"
         assert invite_event.payload["recipient_email"] == "alice.tech@facility.example.com"
         assert invite_event.payload["invitation_id"] == invitation_id
+        assert "encrypted_token" in invite_event.payload
+        assert invite_event.payload["organization_name"] == "Access Control Facility"
+        assert invite_event.payload["inviter_display_name"] == "Admin User"
 
         # CRITICAL SECURITY CHECK: Raw tokens must never appear in outbox payload or metadata
         payload_str = json.dumps(invite_event.payload)
@@ -129,16 +129,13 @@ async def test_organization_setup_and_invitation_outbox_events_lifecycle(
 
     # 6. Verify database records transitioned to PUBLISHED
     async with session_factory() as session:
-        stmt = (
-            select(OutboxEvent)
-            .where(
-                OutboxEvent.event_type.in_(
-                    [
-                        "organization.setup_completed.v1",
-                        "user.welcome.v1",
-                        "user.invited.v1",
-                    ]
-                )
+        stmt = select(OutboxEvent).where(
+            OutboxEvent.event_type.in_(
+                [
+                    "organization.setup_completed.v2",
+                    "user.welcome.v2",
+                    "user.invited.v2",
+                ]
             )
         )
         res = await session.execute(stmt)

@@ -25,6 +25,9 @@ NOTIFICATION_ROUTING_KEYS: tuple[str, ...] = (
     "user.invited.v1",
     "user.welcome.v1",
     "organization.setup_completed.v1",
+    "user.invited.v2",
+    "user.welcome.v2",
+    "organization.setup_completed.v2",
 )
 
 

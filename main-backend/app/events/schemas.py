@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.crypto import EncryptedTokenEnvelope
+
 T = TypeVar("T")
 
 
@@ -62,4 +64,50 @@ class UserWelcomeV1Payload(BaseModel):
     organization_id: UUID
     recipient_email: str
     display_name: str | None = None
+    activated_at: datetime
+
+
+# ── Version 2 Business Event Contracts (Phase 6) ─────────────────────────────
+
+
+class UserInvitedV2Payload(BaseModel):
+    """Payload for user.invited.v2 event."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    invitation_id: UUID
+    invited_user_id: UUID
+    recipient_email: str
+    invited_by_user_id: UUID
+    inviter_display_name: str
+    organization_id: UUID
+    organization_name: str
+    roles: list[str] = Field(default_factory=list)
+    expires_at: datetime
+    encrypted_token: EncryptedTokenEnvelope
+
+
+class OrganizationSetupCompletedV2Payload(BaseModel):
+    """Payload for organization.setup_completed.v2 event."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    organization_id: UUID
+    organization_name: str
+    initial_admin_user_id: UUID
+    initial_admin_email: str
+    initial_admin_display_name: str | None = None
+    setup_completed_at: datetime
+
+
+class UserWelcomeV2Payload(BaseModel):
+    """Payload for user.welcome.v2 event."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    user_id: UUID
+    organization_id: UUID
+    organization_name: str
+    recipient_email: str
+    display_name: str
     activated_at: datetime

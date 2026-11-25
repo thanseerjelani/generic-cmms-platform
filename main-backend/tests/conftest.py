@@ -38,6 +38,12 @@ os.environ.setdefault("APP_ENV", "local")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
 os.environ.setdefault("JWT_SECRET", "ci-test-jwt-secret-not-real-at-least-32-chars-long")
 
+import base64
+import secrets
+
+if not os.environ.get("INVITATION_HANDOFF_KEY"):
+    os.environ["INVITATION_HANDOFF_KEY"] = base64.b64encode(secrets.token_bytes(32)).decode()
+
 import sys
 
 if sys.platform == "win32":

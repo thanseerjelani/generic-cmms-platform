@@ -19,7 +19,7 @@ dependencies = [
     "pydantic[email]>=2.7,<3.0",
     "pydantic-settings>=2.3,<3.0",
     # Database
-    "SQLAlchemy>=2.0.30,<3.0",
+    "SQLAlchemy[asyncio]>=2.0.30,<3.0",
     "psycopg[binary]>=3.1,<4.0",
     "alembic>=1.13,<2.0",
     # Structured logging
@@ -34,6 +34,8 @@ dependencies = [
     "defusedxml>=0.7.1,<1.0",
     # Asynchronous AMQP messaging (Phase 3)
     "aio-pika>=9.5.4,<10.0",
+    # Encryption and token handoff (Phase 6)
+    "cryptography>=42.0,<45.0",
 ]
 
 [project.optional-dependencies]
