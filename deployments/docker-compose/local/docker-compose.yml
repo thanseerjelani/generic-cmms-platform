@@ -55,14 +55,15 @@ services:
 
   # ── Mailpit (Phase 5) ────────────────────────────────────────────────────────
   # Local SMTP test server and Web UI inspector.
-  # Isolated within Docker cmms_app_network; port 1025 is NOT exposed to the host.
+  # Exposed on all interfaces so the entire LAN team can access the centralized Web UI and SMTP.
   mailpit:
     image: axllent/mailpit:v1.34.0
     restart: unless-stopped
     environment:
       MP_MAX_MESSAGES: 500
     ports:
-      - "127.0.0.1:8025:8025"
+      - "8025:8025"
+      - "1025:1025"
     networks:
       - default
     healthcheck:
