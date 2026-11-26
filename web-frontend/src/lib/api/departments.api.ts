@@ -21,6 +21,8 @@ export const departmentsApi = {
     department_code: string;
     name: string;
     description?: string | null;
+    default_location_id?: string | null;
+    address?: string | null;
     status?: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
   }): Promise<Department> => {
     const res = await apiClient.post<Department>('/departments', payload);
@@ -32,6 +34,8 @@ export const departmentsApi = {
     payload: {
       name?: string;
       description?: string | null;
+      default_location_id?: string | null;
+      address?: string | null;
       status?: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
     }
   ): Promise<Department> => {

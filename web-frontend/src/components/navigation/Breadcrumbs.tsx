@@ -9,7 +9,7 @@ const ROUTE_LABELS: Record<string, string> = {
   shifts: 'Departments & Shifts',
   teams: 'Teams & Members',
   users: 'Users Directory',
-  invitations: 'Employee Invitations',
+  invitations: 'Users & Invitations',
   settings: 'Settings',
   roles: 'Roles & Permissions',
   'access-denied': 'Access Restricted',

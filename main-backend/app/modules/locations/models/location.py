@@ -110,7 +110,11 @@ class Location(Base):
 
     # Relationships
     location_type: Mapped[LocationType] = relationship("LocationType", lazy="selectin")
-    department: Mapped[Department | None] = relationship("Department", lazy="selectin")
+    department: Mapped[Department | None] = relationship(
+        "Department",
+        foreign_keys=[department_id],
+        lazy="selectin",
+    )
     parent: Mapped[Location | None] = relationship(
         "Location",
         remote_side=[id],
