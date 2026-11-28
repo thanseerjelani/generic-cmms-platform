@@ -8,12 +8,15 @@ import {
   View,
 } from 'react-native';
 
+import { THEME } from '../../constants/theme';
+
 export interface ButtonProps extends TouchableOpacityProps {
   title: string;
   variant?: 'primary' | 'secondary' | 'outline' | 'destructive';
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -23,6 +26,7 @@ export const Button: React.FC<ButtonProps> = ({
   isLoading = false,
   disabled = false,
   leftIcon,
+  rightIcon,
   style,
   ...props
 }) => {
@@ -30,7 +34,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   return (
     <TouchableOpacity
-      activeOpacity={0.7}
+      activeOpacity={0.8}
       disabled={isButtonDisabled}
       style={[
         styles.base,
@@ -44,11 +48,11 @@ export const Button: React.FC<ButtonProps> = ({
       {isLoading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'outline' ? '#0f766e' : '#ffffff'}
+          color={variant === 'outline' ? THEME.colors.primary : THEME.colors.primaryText}
         />
       ) : (
         <View style={styles.content}>
-          {leftIcon && <View style={styles.iconContainer}>{leftIcon}</View>}
+          {leftIcon && <View style={styles.leftIconContainer}>{leftIcon}</View>}
           <Text
             style={[
               styles.textBase,
@@ -58,6 +62,7 @@ export const Button: React.FC<ButtonProps> = ({
           >
             {title}
           </Text>
+          {rightIcon && <View style={styles.rightIconContainer}>{rightIcon}</View>}
         </View>
       )}
     </TouchableOpacity>
@@ -66,76 +71,81 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 8,
+    borderRadius: THEME.borderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+    paddingHorizontal: THEME.spacing.lg,
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconContainer: {
-    marginRight: 8,
+  leftIconContainer: {
+    marginRight: THEME.spacing.sm,
   },
+  rightIconContainer: {
+    marginLeft: THEME.spacing.sm,
+  },
+
   // Variants
   primary: {
-    backgroundColor: '#0f766e', // Industrial Teal
+    backgroundColor: THEME.colors.primary,
+    ...THEME.shadows.button,
   },
   secondary: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: THEME.colors.card,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.cardBorder,
+    ...THEME.shadows.card,
   },
   outline: {
     backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#0f766e',
+    borderWidth: 1.5,
+    borderColor: THEME.colors.primary,
   },
   destructive: {
-    backgroundColor: '#dc2626',
+    backgroundColor: THEME.colors.danger,
+    ...THEME.shadows.button,
   },
   disabled: {
     opacity: 0.5,
+    elevation: 0,
+    shadowOpacity: 0,
   },
-  // Sizes
-  sm: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    minHeight: 36,
-  },
+
+  // Sizes - both satisfy >= 48px touch target rule
   md: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    minHeight: 48,
+    minHeight: THEME.dimensions.minTouchTarget,
+    paddingVertical: THEME.spacing.sm,
   },
   lg: {
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    minHeight: 56,
+    minHeight: THEME.dimensions.buttonHeight,
+    paddingVertical: THEME.spacing.md,
   },
-  // Text Styles
+
+  // Typography - minimum 16px per rule, no all-caps
   textBase: {
-    fontWeight: '600',
+    fontWeight: '700',
+    fontSize: THEME.fontSize.base,
   },
   primaryText: {
-    color: '#ffffff',
+    color: THEME.colors.primaryText,
   },
   secondaryText: {
-    color: '#1e293b',
+    color: THEME.colors.textPrimary,
   },
   outlineText: {
-    color: '#0f766e',
+    color: THEME.colors.primary,
   },
   destructiveText: {
-    color: '#ffffff',
-  },
-  smText: {
-    fontSize: 13,
+    color: THEME.colors.primaryText,
   },
   mdText: {
-    fontSize: 15,
+    fontSize: THEME.fontSize.base,
   },
   lgText: {
-    fontSize: 17,
+    fontSize: THEME.fontSize.md,
   },
 });

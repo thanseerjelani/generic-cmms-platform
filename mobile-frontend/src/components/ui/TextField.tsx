@@ -19,28 +19,48 @@ export const TextField: React.FC<TextFieldProps> = ({
   error,
   isPassword = false,
   style,
+  onFocus,
+  onBlur,
   ...props
 }) => {
   const [isSecure, setIsSecure] = useState(isPassword);
+  const [isFocused, setIsFocused] = useState(false);
 
   return (
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.inputWrapper, !!error && styles.inputError]}>
+      <View
+        style={[
+          styles.inputWrapper,
+          isFocused && styles.inputFocused,
+          !!error && styles.inputError,
+        ]}
+      >
         <TextInput
           style={[styles.input, style]}
           placeholderTextColor="#94a3b8"
           secureTextEntry={isSecure}
           autoCapitalize="none"
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
           {...props}
         />
         {isPassword && (
           <TouchableOpacity
             onPress={() => setIsSecure(!isSecure)}
-            style={styles.eyeButton}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.visibilityToggle}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            activeOpacity={0.7}
           >
-            <Text style={styles.eyeText}>{isSecure ? '👁' : '🙈'}</Text>
+            <Text style={styles.visibilityToggleText}>
+              {isSecure ? 'SHOW' : 'HIDE'}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -55,23 +75,27 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#334155',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1e293b',
     marginBottom: 6,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#e2e8f0',
     borderRadius: 8,
-    backgroundColor: '#f8fafc',
-    paddingHorizontal: 12,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 14,
+  },
+  inputFocused: {
+    borderColor: '#2563eb', // Matches web frontend focus ring
+    backgroundColor: '#ffffff',
   },
   inputError: {
     borderColor: '#ef4444',
-    backgroundColor: '#fff5f5',
+    backgroundColor: '#fef2f2',
   },
   input: {
     flex: 1,
@@ -79,15 +103,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#0f172a',
   },
-  eyeButton: {
-    padding: 6,
+  visibilityToggle: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    backgroundColor: '#f1f5f9',
   },
-  eyeText: {
-    fontSize: 16,
+  visibilityToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+    letterSpacing: 0.6,
   },
   errorText: {
     fontSize: 12,
-    color: '#ef4444',
+    color: '#dc2626',
     marginTop: 4,
+    fontWeight: '500',
   },
 });

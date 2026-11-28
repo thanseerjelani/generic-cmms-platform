@@ -1,6 +1,20 @@
-// TODO: Protect authenticated routes and compose the authenticated stack.
-import { Stack } from 'expo-router';
+import React from 'react';
+import { Redirect, Stack } from 'expo-router';
+import { useAuthStore } from '../../src/store/auth.store';
 
 export default function AuthenticatedLayout() {
-  return <Stack />;
+  const { isAuthenticated, isLoading } = useAuthStore();
+
+  // If not authenticated, redirect to login
+  if (!isAuthenticated && !isLoading) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+      }}
+    />
+  );
 }
