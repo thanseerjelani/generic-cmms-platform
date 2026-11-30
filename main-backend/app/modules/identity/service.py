@@ -247,6 +247,13 @@ class IdentityService:
             require_work_order_approval=req.require_work_order_approval,
         )
 
+        # 2b. Provision default system asset categories
+        from app.modules.assets.repositories.category_repository import CategoryRepository
+        from app.modules.assets.services.category_service import CategoryService
+
+        category_service = CategoryService(CategoryRepository(self.repo.session))
+        await category_service.provision_system_categories(org.id)
+
         # 3. Associate and activate initial admin user
         initial_admin.organization_id = org.id
         initial_admin.status = "ACTIVE"

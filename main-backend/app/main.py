@@ -14,6 +14,7 @@ Architecture notes
 from __future__ import annotations
 
 import sys
+
 if sys.platform == "win32":
     import asyncio
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -64,6 +65,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
 
     init_engine(settings)
+    from app.modules.assets.services.location_dependency import register_asset_location_dependency
+
+    register_asset_location_dependency()
 
     yield
 
@@ -78,6 +82,9 @@ def create_app() -> FastAPI:
     ``app.dependency_overrides`` set on the returned instance.
     """
     settings = get_settings()
+    from app.modules.assets.services.location_dependency import register_asset_location_dependency
+
+    register_asset_location_dependency()
 
     app = FastAPI(
         title="CMMS Core Domain API",
@@ -98,6 +105,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
     )
 
     # Exception handlers — order matters; more specific types first.

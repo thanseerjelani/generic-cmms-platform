@@ -165,6 +165,16 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'active',
     roles: ['ADMIN', 'MANAGER'],
   },
+  // M10: Assets / Asset Master
+  {
+    id: 'resources-asset-master',
+    title: 'Assets / Asset Master',
+    icon: Wrench,
+    group: 'RESOURCES',
+    path: '/assets',
+    requiredPermissions: ['assets.read'],
+    status: 'active',
+  },
 
   // ── 4. TEAM (SUPERVISOR & OPERATOR) ─────────────────────────────────────────
   {
@@ -218,26 +228,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
   },
 
   // ── 6. PLANNED ROADMAP MODULES (V1.3 MILESTONE ALIGNMENT) ───────────────────
-  // M10: Assets
-  {
-    id: 'planned-asset-master',
-    title: 'Assets / Asset Master',
-    icon: Wrench,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M10',
-    roles: ['MANAGER'],
-  },
-  {
-    id: 'planned-asset-barcode',
-    title: 'Asset QR / Barcode',
-    icon: Barcode,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M10',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-
   // M11: Procedures & Checklists
   {
     id: 'planned-checklists-inspections',
@@ -287,6 +277,17 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'planned',
     badge: 'M13',
     roles: ['SUPERVISOR'],
+  },
+
+  // M14: Mobile & Field QR Scanning
+  {
+    id: 'planned-asset-barcode',
+    title: 'Asset QR / Barcode',
+    icon: Barcode,
+    group: 'COMING SOON',
+    status: 'planned',
+    badge: 'M14',
+    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
   },
 
   // M15: Inventory

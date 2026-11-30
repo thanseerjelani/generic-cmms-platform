@@ -63,4 +63,14 @@ export function formatDate(dateString: string | null | undefined): string {
   }
 }
 
+/**
+ * Format bytes into human readable binary units (B, KB, MB, GB).
+ */
+export function formatBytes(bytes: number): string {
+  if (bytes <= 0 || isNaN(bytes)) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 

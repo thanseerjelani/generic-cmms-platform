@@ -32,6 +32,8 @@ dependencies = [
     # Spreadsheet import / export (Milestone 9 Phase 4)
     "openpyxl>=3.1.5,<4.0",
     "defusedxml>=0.7.1,<1.0",
+    # Server-side PDF Asset Register export (AM-4D.2)
+    "reportlab>=4.2,<5.0",
     # Asynchronous AMQP messaging (Phase 3)
     "aio-pika>=9.5.4,<10.0",
     # Encryption and token handoff (Phase 6)

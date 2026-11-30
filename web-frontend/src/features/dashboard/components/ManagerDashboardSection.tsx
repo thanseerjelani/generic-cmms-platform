@@ -91,7 +91,7 @@ export function ManagerDashboardSection({
             Work Order &amp; Execution Queue
           </div>
           <span className="rounded-full bg-muted/60 border border-border px-2.5 py-0.5 font-mono text-[9px] text-muted-foreground font-semibold">
-            Roadmap M10+
+            Roadmap M11+
           </span>
         </div>
 

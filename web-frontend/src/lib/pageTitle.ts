@@ -19,6 +19,18 @@ export function resolvePageTitle(pathname: string): string {
   if (normalized === '/') {
     return 'Dashboard';
   }
+  if (normalized === '/assets/new') {
+    return 'Create Asset';
+  }
+  if (normalized === '/assets/import') {
+    return 'Bulk Asset Upload';
+  }
+  if (/^\/assets\/[^/]+\/edit$/.test(normalized)) {
+    return 'Edit Asset';
+  }
+  if (/^\/assets\/[^/]+$/.test(normalized)) {
+    return 'Asset Details';
+  }
 
   const flattenNav = (items: typeof NAVIGATION_REGISTRY) => {
     const flat: typeof NAVIGATION_REGISTRY = [];

@@ -177,6 +177,30 @@ async def clean_db() -> AsyncIterator[None]:
                 "setup_started_at = NULL, completed_at = NULL WHERE singleton = TRUE;"
             )
         )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'assets'"
+                ") THEN DELETE FROM core.assets; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'asset_categories'"
+                ") THEN DELETE FROM core.asset_categories; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'asset_attachments'"
+                ") THEN DELETE FROM core.asset_attachments; END IF; END $$;"
+            )
+        )
         await session.execute(text("DELETE FROM core.user_location_scopes;"))
         await session.execute(text("DELETE FROM core.location_attachments;"))
         await session.execute(text("DELETE FROM core.location_team_assignments;"))

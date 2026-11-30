@@ -1,6 +1,13 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 
 import { AcceptInvitationPage } from '@/features/auth/pages/AcceptInvitationPage';
+import {
+  AssetCreatePage,
+  AssetDetailPage,
+  AssetEditPage,
+  AssetImportPage,
+  AssetListPage,
+} from '@/features/assets';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { OrganizationSetupPage } from '@/features/auth/pages/OrganizationSetupPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
@@ -80,6 +87,31 @@ const router = createBrowserRouter([
             path: '/locations',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationListPage /> }],
+          },
+          {
+            path: '/assets',
+            element: <ProtectedRoute requiredPermission="assets.read" />,
+            children: [{ index: true, element: <AssetListPage /> }],
+          },
+          {
+            path: '/assets/new',
+            element: <ProtectedRoute requiredPermission="assets.create" />,
+            children: [{ index: true, element: <AssetCreatePage /> }],
+          },
+          {
+            path: '/assets/import',
+            element: <ProtectedRoute requiredPermission="assets.create" />,
+            children: [{ index: true, element: <AssetImportPage /> }],
+          },
+          {
+            path: '/assets/:assetId/edit',
+            element: <ProtectedRoute requiredPermission="assets.update" />,
+            children: [{ index: true, element: <AssetEditPage /> }],
+          },
+          {
+            path: '/assets/:assetId',
+            element: <ProtectedRoute requiredPermission="assets.read" />,
+            children: [{ index: true, element: <AssetDetailPage /> }],
           },
           {
             path: '/notifications',

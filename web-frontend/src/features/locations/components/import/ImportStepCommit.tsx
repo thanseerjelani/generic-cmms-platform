@@ -166,7 +166,7 @@ export const ImportStepCommit: React.FC<ImportStepCommitProps> = ({
   return (
     <div className="space-y-6">
       {/* ── 1. Pre-Commit Review Card ───────────────────────────────────────────── */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-card space-y-4">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
             <Database className="h-5 w-5" />
