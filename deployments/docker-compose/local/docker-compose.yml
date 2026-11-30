@@ -144,7 +144,10 @@ services:
 
   # ── notification-service-migrate (Phase 4B) ──────────────────────────────────
   # One-shot migration runner applying independent Notification Service migrations.
+  # Isolated behind the 'migrate' profile — migrations are typically run natively.
   notification-service-migrate:
+    profiles:
+      - migrate
     build:
       context: ../../../notification-service
       dockerfile: Dockerfile
@@ -186,9 +189,6 @@ services:
       NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
     networks:
       - default
-    depends_on:
-      notification-service-migrate:
-        condition: service_completed_successfully
     healthcheck:
       test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/ready || exit 1" ]
       interval: 15s
@@ -229,8 +229,6 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      notification-service-migrate:
-        condition: service_completed_successfully
 
   # ── notification-dispatcher (Phase 5) ────────────────────────────────────────
   # Independent email dispatcher worker for Notification Service.
@@ -269,8 +267,6 @@ services:
     depends_on:
       mailpit:
         condition: service_healthy
-      notification-service-migrate:
-        condition: service_completed_successfully
 
   # ── pm-scheduler ─────────────────────────────────────────────────────────────
   pm-scheduler:
