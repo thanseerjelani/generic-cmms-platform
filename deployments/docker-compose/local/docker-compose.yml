@@ -328,8 +328,16 @@ services:
 networks:
   default:
     name: cmms_app_network
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.28.0.0/16
   cmms_messaging:
     name: cmms_messaging
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.29.0.0/16
 
 volumes:
   postgres_data:
