@@ -135,9 +135,9 @@ export const LocationImportWizard: React.FC = () => {
   }, [validateMutation, commitMutation]);
 
   return (
-    <div className="space-y-8" data-testid="location-import-wizard">
+    <div className="space-y-5" data-testid="location-import-wizard">
       {/* ── Progress Stepper ──────────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-xs">
+      <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-card">
         <SetupStepper steps={WIZARD_STEPS} currentStep={currentStep} />
       </div>
 

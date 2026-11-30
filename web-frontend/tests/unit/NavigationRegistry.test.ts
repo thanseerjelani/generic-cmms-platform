@@ -168,10 +168,34 @@ describe('Navigation Registry & Role Taxonomies', () => {
     const groups = getVisibleNavigation(['ADMIN', 'MANAGER'], hasPerm);
     const groupTitles = groups.map((g) => g.group);
 
-    // Has both Admin and Manager active groups
+    // Multi-role users
     expect(groupTitles).toContain('PEOPLE & ACCESS');
     expect(groupTitles).toContain('RESOURCES');
     expect(groupTitles).toContain('SETTINGS');
+  });
+
+  it('activates Assets / Asset Master under RESOURCES for callers with assets.read and removes it from COMING SOON', () => {
+    const hasPerm = (p: string) => p === 'assets.read';
+
+    const groups = getVisibleNavigation(['TECHNICIAN'], hasPerm);
+    const resGroup = groups.find((g) => g.group === 'RESOURCES');
+    const assetItem = resGroup?.items.find((i) => i.title === 'Assets / Asset Master');
+
+    expect(assetItem).toBeDefined();
+    expect(assetItem?.status).toBe('active');
+    expect(assetItem?.path).toBe('/assets');
+
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    expect(
+      comingSoon?.items.find((i) => i.title === 'Assets / Asset Master'),
+    ).toBeUndefined();
+
+    // Without assets.read, Assets / Asset Master is hidden
+    const deniedGroups = getVisibleNavigation(['MANAGER'], () => false);
+    const deniedRes = deniedGroups.find((g) => g.group === 'RESOURCES');
+    expect(
+      deniedRes?.items.find((i) => i.title === 'Assets / Asset Master'),
+    ).toBeUndefined();
   });
 
   it('omits groups that contain zero visible items', () => {

@@ -157,7 +157,7 @@ export function LocationListPage() {
               onClick={() => navigate('/locations/import')}
               data-testid="import-locations-btn"
             >
-              Import
+              Bulk Upload
             </Button>
           )}
 

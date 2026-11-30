@@ -405,10 +405,10 @@ export interface Department {
   department_code: string;
   name: string;
   description: string | null;
-  default_location_id: string | null;
+  default_location_id?: string | null;
   default_location_name?: string | null;
   default_location_code?: string | null;
-  address: string | null;
+  address?: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
   created_at: string;
   updated_at: string;

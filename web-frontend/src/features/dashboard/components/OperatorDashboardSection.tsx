@@ -33,7 +33,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
               <ClipboardList className="h-4.5 w-4.5" />
             </div>
           </div>
-          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M10+)</div>
+          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M13)</div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">Personal execution queue for maintenance tasks</p>
         </div>
 
@@ -45,7 +45,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
               <Clock className="h-4.5 w-4.5" />
             </div>
           </div>
-          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M10+)</div>
+          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M16)</div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">Assigned operating shifts and on-call roster</p>
         </div>
 
@@ -57,7 +57,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
               <Barcode className="h-4.5 w-4.5" />
             </div>
           </div>
-          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M10+)</div>
+          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M14)</div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">Scan equipment barcode or QR to view history</p>
         </div>
       </div>

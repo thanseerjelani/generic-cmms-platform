@@ -111,7 +111,7 @@ function calcDurationHours(start: string, end: string, isNightShift: boolean): n
   const [sh, sm] = start.split(':').map(Number);
   const [eh, em] = end.split(':').map(Number);
   if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return 0;
-  let startM = sh * 60 + sm;
+  const startM = sh * 60 + sm;
   let endM = eh * 60 + em;
   if (isNightShift || endM <= startM) endM += 24 * 60;
   return Math.max(0, Math.round(((endM - startM) / 60) * 10) / 10);
@@ -344,7 +344,7 @@ export function DepartmentsPage() {
       status: dept.status,
     });
     setEditLocation({
-      location_id: dept.default_location_id,
+      location_id: dept.default_location_id ?? null,
       location_name: '',
       location_code: '',
       address: dept.address || '',

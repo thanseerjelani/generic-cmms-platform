@@ -2,11 +2,11 @@
 
 **Product:** Generic Industrial Maintenance Platform (CMMS)  
 **Revision:** V1.3 — Web UI design and Operator/Technician mobile milestone added  
-**Revision date:** 2026-11-06  
+**Revision date:** 2026-11-30  
 **Primary implementation tool:** Antigravity  
 **Deployment model:** Independent on-premises deployment per customer organization  
 **Database:** Existing PostgreSQL database, managed through reviewed migrations  
-**Current focus:** M9 — Locations (M0–M8 completed)
+**Current focus:** M11 — Procedures & Checklists (M0–M10 completed)
 
 ---
 
@@ -38,7 +38,7 @@ Build the system in reviewed milestones. For each active milestone:
 
 Do not ask Antigravity to generate the entire system in one prompt. Preserve the repository layout and use the latest approved architecture documents as the source of truth. Where specifications conflict, report the conflict rather than silently inventing behavior.
 
-**Current next step:** begin M9 Locations. (M6 was completed using the merged prompt titled “M6 — Generic CMMS: Production-Quality Frontend Foundation, Authentication, Registration, Organization Setup & Identity Screens”.)
+**Current next step:** begin M11 Procedures & Checklists. (M0–M10 are completed, including M9 Locations and M10 Assets.)
 
 ---
 
@@ -57,9 +57,9 @@ Use this status table as the working baseline; update it only when the result is
 | M6 | Web frontend foundation and identity screens | Completed |
 | M7 | Identity security and regression suite | Completed |
 | M8 | Users, Teams and organization-foundation backend APIs | Completed (backend and web UI) |
-| M9 | Locations | **Next** |
-| M10 | Assets | Pending |
-| M11 | Procedures and Checklists | Pending |
+| M9 | Locations | Completed (backend and web UI) |
+| M10 | Assets | Completed (backend and web UI) |
+| M11 | Procedures and Checklists | **Next** |
 | M12 | Work Requests | Pending |
 | M13 | Core Work Order engine | Pending |
 | M14 | Operator/Technician mobile app | **New; pending Core Work Order workflows** |
@@ -380,7 +380,7 @@ Do not reimplement these backend APIs during M6. Use the generated OpenAPI docum
 
 ### M9 — Locations
 
-**Status: Completed.**
+**Status: Completed (backend and web UI).**
 
 Scope:
 - Implement the approved recursive location hierarchy.
@@ -393,21 +393,23 @@ Scope:
 
 ### M10 — Assets
 
-**Status: Next milestone.**
+**Status: Completed (backend and web UI).**
 
 Scope:
-- Asset registry.
-- Asset hierarchy/classification.
-- Location association.
-- Technical details, status and criticality.
-- Relationships to procedures, checklists and maintenance history.
-- Permission/scope checks, validation, audit behavior and tests.
+- Asset Master registry with multi-view web dashboard (List, Grid, Category, Location, and Level views), summary KPIs, search, filtering, and pagination.
+- Asset Categories (including system-defined categories and custom category management) and recursive Asset Hierarchy with cycle prevention and relocation support.
+- Location and Department association with Location Scope enforcement and organization isolation.
+- Technical specifications, operational status lifecycle with audit status history, criticality, and performance metrics.
+- Asset Documents management (upload, attach existing, preview/download, detach) integrated across Asset Create, Edit, and Details pages.
+- Asset Export (CSV, XLSX, and PDF) and Bulk Asset Upload (blank/sample templates, dry-run validation, atomic idempotent commit).
+- Permission/scope checks (including full `ADMIN` and `MANAGER` Asset Management permission parity), validation, audit behavior, and automated backend/frontend tests.
+- Note: Asset QR/Barcode scanning remains deferred to M14 mobile workflows; links to Procedures/Checklists and maintenance history integrate as M11–M13 are implemented.
 
-**Deliverable:** reliable asset records and hierarchy usable by maintenance workflows.
+**Deliverable:** reliable asset records, hierarchy, document attachments, and bulk data exchange usable by maintenance workflows.
 
 ### M11 — Procedures & Checklists
 
-**Status: Pending.**
+**Status: Next milestone.**
 
 Scope:
 - Versioned procedures.
@@ -665,16 +667,14 @@ Use the separate read-only audit prompt when auditing a new or substantially cha
 - Acceptance criteria and tests.
 - Required final implementation report.
 
-For the current work, use the merged M6 prompt. Have Antigravity inspect the frontend and actual OpenAPI contract first, then implement the industrial web UI and existing identity-management workflows. Review the plan, results, screenshots/browser behavior where available, test output and diff before accepting the milestone.
-
-M0–M8 are complete and verified; M9 Locations is the active milestone.
+M0–M10 are complete and verified (including M9 Locations and M10 Assets); M11 Procedures & Checklists is the next milestone.
 
 ---
 
 ## 12. Next actions
 
-1. Start M9 Locations: inspect the repository, existing scope links and architecture docs, then write the implementation plan.
-2. Follow with M10–M13 Core maintenance and Work Order capabilities.
+1. Start M11 Procedures & Checklists: inspect the repository, existing Asset/Location boundaries and approved checklist/procedure architecture docs, then write the implementation plan.
+2. Follow with M12 Work Requests and M13 Core Work Order engine.
 3. Start M14 Operator/Technician mobile only after the relevant Work Order API contracts and lifecycle are stable.
 4. Continue M15 Inventory, M16–M18 PM integration and M19 release readiness.
 

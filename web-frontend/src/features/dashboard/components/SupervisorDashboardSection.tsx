@@ -63,7 +63,7 @@ export function SupervisorDashboardSection({
               <ClipboardCheck className="h-4.5 w-4.5" />
             </div>
           </div>
-          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M10+)</div>
+          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M13)</div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">Sign-off queue for completed work orders</p>
         </div>
 
@@ -74,7 +74,7 @@ export function SupervisorDashboardSection({
               <CheckSquare className="h-4.5 w-4.5" />
             </div>
           </div>
-          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M10+)</div>
+          <div className="font-mono text-sm font-semibold text-muted-foreground">Planned (M11)</div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">Safety checklist completion and shift handover</p>
         </div>
       </div>

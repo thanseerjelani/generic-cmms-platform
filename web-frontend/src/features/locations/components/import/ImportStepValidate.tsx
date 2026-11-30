@@ -140,7 +140,7 @@ export const ImportStepValidate: React.FC<ImportStepValidateProps> = ({
     <div className="space-y-6">
       {/* ── 1. Summary Metrics Cards ────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
           <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             Total Rows
           </span>
@@ -149,7 +149,7 @@ export const ImportStepValidate: React.FC<ImportStepValidateProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
           <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             Valid Rows
           </span>
@@ -158,7 +158,7 @@ export const ImportStepValidate: React.FC<ImportStepValidateProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
           <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             Invalid Rows
           </span>
@@ -171,7 +171,7 @@ export const ImportStepValidate: React.FC<ImportStepValidateProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
           <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             Warnings
           </span>
@@ -262,7 +262,7 @@ export const ImportStepValidate: React.FC<ImportStepValidateProps> = ({
           </div>
 
           {/* Issues Table */}
-          <div className="max-h-80 overflow-y-auto rounded-xl border border-border bg-card shadow-xs">
+          <div className="max-h-80 overflow-y-auto rounded-xl border border-border bg-card shadow-card">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-muted/70 text-muted-foreground text-[10px] uppercase font-mono sticky top-0 border-b border-border z-10">
                 <tr>

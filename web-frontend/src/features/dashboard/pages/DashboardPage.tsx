@@ -193,9 +193,11 @@ export function DashboardPage() {
               <HardDrive className="h-3.5 w-3.5 text-primary" />
               Next Milestone
             </div>
-            <div className="text-foreground font-mono font-bold text-xs">M10 (Assets &amp; Equipment)</div>
+            <div className="text-foreground font-mono font-bold text-xs">
+              M11 (Procedures &amp; Checklists)
+            </div>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Asset master registry and equipment hierarchy scheduled next.
+              Versioned maintenance procedures and reusable inspection checklists scheduled next.
             </p>
           </div>
         </div>
