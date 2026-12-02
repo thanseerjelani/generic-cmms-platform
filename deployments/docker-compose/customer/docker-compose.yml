@@ -1,3 +1,272 @@
-# TODO: Customer deployment template. Inject secrets externally; do not commit secrets here.
-name: generic-cmms-customer
-services: {}
+# Server / Customer Deployment Compose — uses pre-built images pushed to Docker Hub.
+# Copy this file, your .env, and infrastructure/nginx/ to your server and run:
+#   docker compose --env-file .env pull
+#   docker compose --env-file .env up -d
+name: generic-cmms-server
+
+services:
+  # ── RabbitMQ ─────────────────────────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:4.4.1-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - cmms_messaging
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Mailpit (SMTP test inbox — optional if using real SMTP in production) ────
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - default
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1:8025/api/v1/info || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ── Main Backend API ─────────────────────────────────────────────────────────
+  main-backend:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-main-backend:${IMAGE_TAG:-v1}
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CMMS_PUBLIC_URL: ${CMMS_PUBLIC_URL:-http://localhost:3000}
+      CORE_API_BASE_URL: ${CORE_API_BASE_URL:-http://localhost:3000/api/v1}
+      POSTGRES_HOST: ${POSTGRES_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      INVITATION_HANDOFF_KEY: ${INVITATION_HANDOFF_KEY}
+      INVITATION_HANDOFF_KEY_ID: ${INVITATION_HANDOFF_KEY_ID:-k1}
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── Main Backend Outbox Publisher ────────────────────────────────────────────
+  main-backend-outbox-publisher:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-main-backend:${IMAGE_TAG:-v1}
+    command: [ "python", "-m", "app.workers.outbox_publisher" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      INVITATION_HANDOFF_KEY: ${INVITATION_HANDOFF_KEY}
+      INVITATION_HANDOFF_KEY_ID: ${INVITATION_HANDOFF_KEY_ID:-k1}
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # ── Notification Service ─────────────────────────────────────────────────────
+  notification-service:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-notification-service:${IMAGE_TAG:-v1}
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${NOTIFICATION_POSTGRES_HOST:-${POSTGRES_HOST:-host.docker.internal}}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+    networks:
+      - default
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/ready || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── Notification Event Consumer ──────────────────────────────────────────────
+  notification-service-consumer:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-notification-service:${IMAGE_TAG:-v1}
+    command: [ "python", "-m", "app.workers.event_consumer" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${NOTIFICATION_POSTGRES_HOST:-${POSTGRES_HOST:-host.docker.internal}}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}
+      NOTIFICATION_RABBITMQ_HOST: rabbitmq
+      NOTIFICATION_RABBITMQ_PORT: 5672
+      NOTIFICATION_RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      NOTIFICATION_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      NOTIFICATION_RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+      NOTIFICATION_CONSUMER_QUEUE: ${NOTIFICATION_CONSUMER_QUEUE:-notification.events}
+      NOTIFICATION_PREFETCH_COUNT: ${NOTIFICATION_PREFETCH_COUNT:-20}
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # ── Notification Email Dispatcher (sends queued emails to Mailpit / SMTP) ───
+  notification-dispatcher:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-notification-service:${IMAGE_TAG:-v1}
+    command: ["python", "-m", "app.workers.email_dispatcher"]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NOTIFICATION_APP_ENV: ${APP_ENV:-local}
+      NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_POSTGRES_HOST: ${NOTIFICATION_POSTGRES_HOST:-${POSTGRES_HOST:-host.docker.internal}}
+      NOTIFICATION_POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      NOTIFICATION_POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      NOTIFICATION_POSTGRES_USER: ${NOTIFICATION_POSTGRES_USER:-${POSTGRES_USER:-postgres}}
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}
+      NOTIFICATION_SMTP_HOST: ${NOTIFICATION_SMTP_HOST:-mailpit}
+      NOTIFICATION_SMTP_PORT: ${NOTIFICATION_SMTP_PORT:-1025}
+      NOTIFICATION_DISPATCHER_ENABLED: "true"
+      NOTIFICATION_DISPATCHER_POLL_INTERVAL_SECONDS: "2.0"
+      NOTIFICATION_DISPATCHER_BATCH_SIZE: "20"
+      NOTIFICATION_DISPATCHER_MAX_CONCURRENCY: "5"
+      NOTIFICATION_INVITATION_HANDOFF_KEY: ${NOTIFICATION_INVITATION_HANDOFF_KEY:-${INVITATION_HANDOFF_KEY}}
+      NOTIFICATION_INVITATION_HANDOFF_KEY_ID: ${NOTIFICATION_INVITATION_HANDOFF_KEY_ID:-${INVITATION_HANDOFF_KEY_ID:-k1}}
+      NOTIFICATION_INTERNAL_SERVICE_API_KEY: ${NOTIFICATION_INTERNAL_SERVICE_API_KEY:-${INTERNAL_SERVICE_API_KEY}}
+      NOTIFICATION_MAIN_BACKEND_INTERNAL_URL: http://main-backend:8000
+      NOTIFICATION_APP_PUBLIC_URL: ${CMMS_PUBLIC_URL:-http://localhost:3090}
+    networks:
+      - default
+    depends_on:
+      mailpit:
+        condition: service_healthy
+      main-backend:
+        condition: service_healthy
+
+  # ── PM Scheduler ─────────────────────────────────────────────────────────────
+  pm-scheduler:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-pm-scheduler:${IMAGE_TAG:-v1}
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    networks:
+      - default
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── API Gateway (Internal Nginx Reverse Proxy & Rate Limiter) ────────────────
+  api-gateway:
+    image: nginx:1.30.7-alpine
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_HTTP_PORT:-8080}:80"
+    volumes:
+      - ../../../infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../../infrastructure/nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - default
+    depends_on:
+      main-backend:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1/health/gateway || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ── Web Frontend (React SPA + Same-Origin /api Proxy) ────────────────────────
+  web-frontend:
+    image: ${DOCKER_REGISTRY_USER:-thanseerjelani90}/cmms-web-frontend:${IMAGE_TAG:-v1}
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_HTTP_PORT:-3000}:80"
+    networks:
+      - default
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+networks:
+  default:
+    name: cmms_app_network
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.28.0.0/16
+  cmms_messaging:
+    name: cmms_messaging
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.29.0.0/16
+
+volumes:
+  rabbitmq_data:
