@@ -186,6 +186,17 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'active',
     roles: ['ADMIN', 'MANAGER'],
   },
+  // M15: Parts Inventory (Active — permission-driven for ADMIN, MANAGER, and custom roles)
+  {
+    id: 'resources-parts-inventory',
+    title: 'Parts Inventory',
+    icon: Package,
+    group: 'RESOURCES',
+    path: '/inventory',
+    requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
+    permissionMatch: 'any',
+    status: 'active',
+  },
 
   // ── 4. TEAM (SUPERVISOR & OPERATOR) ─────────────────────────────────────────
   {
@@ -298,17 +309,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     group: 'COMING SOON',
     status: 'planned',
     badge: 'M14',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-
-  // M15: Inventory
-  {
-    id: 'planned-parts-inventory',
-    title: 'Parts Inventory',
-    icon: Package,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M15',
     roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
   },
 

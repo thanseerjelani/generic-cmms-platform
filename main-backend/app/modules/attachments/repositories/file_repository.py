@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import lazyload
 
@@ -81,6 +81,60 @@ class FileRepository:
             await self.session.delete(obj)
             await self.session.flush()
             return True
+        return False
+
+    async def is_file_referenced(
+        self,
+        file_object_id: UUID,
+        *,
+        excluding_asset_attachment_id: UUID | None = None,
+        excluding_location_attachment_id: UUID | None = None,
+        excluding_material_document_id: UUID | None = None,
+    ) -> bool:
+        """Check if file_object_id is still referenced by any Assets, Locations, or Inventory row.
+
+        Uses ``to_regclass`` guards so older/downgraded schemas remain safe during tests.
+        """
+        # 1. core.asset_attachments
+        asset_sql = (
+            "SELECT 1 FROM core.asset_attachments WHERE file_object_id = :fid"
+            + (" AND id <> :excl" if excluding_asset_attachment_id is not None else "")
+            + " LIMIT 1"
+        )
+        asset_params: dict[str, Any] = {"fid": file_object_id}
+        if excluding_asset_attachment_id is not None:
+            asset_params["excl"] = excluding_asset_attachment_id
+        if (await self.session.execute(text(asset_sql), asset_params)).first() is not None:
+            return True
+
+        # 2. core.location_attachments
+        loc_sql = (
+            "SELECT 1 FROM core.location_attachments WHERE file_object_id = :fid"
+            + (" AND id <> :excl" if excluding_location_attachment_id is not None else "")
+            + " LIMIT 1"
+        )
+        loc_params: dict[str, Any] = {"fid": file_object_id}
+        if excluding_location_attachment_id is not None:
+            loc_params["excl"] = excluding_location_attachment_id
+        if (await self.session.execute(text(loc_sql), loc_params)).first() is not None:
+            return True
+
+        # 3. inventory.material_documents (present once Stage I-4 migration 0023 is applied)
+        has_mat_docs = (
+            await self.session.execute(text("SELECT to_regclass('inventory.material_documents')"))
+        ).scalar_one_or_none()
+        if has_mat_docs is not None:
+            mat_sql = (
+                "SELECT 1 FROM inventory.material_documents WHERE file_object_id = :fid"
+                + (" AND id <> :excl" if excluding_material_document_id is not None else "")
+                + " LIMIT 1"
+            )
+            mat_params: dict[str, Any] = {"fid": file_object_id}
+            if excluding_material_document_id is not None:
+                mat_params["excl"] = excluding_material_document_id
+            if (await self.session.execute(text(mat_sql), mat_params)).first() is not None:
+                return True
+
         return False
 
     async def record_audit_log(
