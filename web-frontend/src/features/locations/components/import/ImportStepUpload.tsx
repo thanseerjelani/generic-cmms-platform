@@ -248,11 +248,6 @@ export const ImportStepUpload: React.FC<ImportStepUploadProps> = ({
                     <td className="px-2.5 py-1.5 text-muted-foreground">Valid IANA timezone identifier (e.g. UTC, Asia/Kolkata).</td>
                   </tr>
                   <tr className="hover:bg-muted/30">
-                    <td className="px-2.5 py-1.5 font-mono font-medium text-foreground">department</td>
-                    <td className="px-2.5 py-1.5 text-muted-foreground">Optional</td>
-                    <td className="px-2.5 py-1.5 text-muted-foreground">Active department code or name.</td>
-                  </tr>
-                  <tr className="hover:bg-muted/30">
                     <td className="px-2.5 py-1.5 font-mono font-medium text-foreground">barcode_value</td>
                     <td className="px-2.5 py-1.5 text-muted-foreground">Optional</td>
                     <td className="px-2.5 py-1.5 text-muted-foreground">Unique barcode or scannable identifier string.</td>

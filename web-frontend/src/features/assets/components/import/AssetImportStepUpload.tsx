@@ -75,11 +75,6 @@ const CANONICAL_COLUMN_SPECS: ReadonlyArray<{
     rules: 'Must match an active, permitted leaf Location Code (no active sub-locations).',
   },
   {
-    header: 'Department Code',
-    required: false,
-    rules: 'Exact active Department Code (preferred) or unambiguous Department Name.',
-  },
-  {
     header: 'Parent Asset Code',
     required: false,
     rules: 'Existing Asset Code in your organization (intra-file parent references are not allowed).',

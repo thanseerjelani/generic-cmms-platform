@@ -17,7 +17,6 @@ from app.modules.assets.exceptions import (
     AssetStatusNoopError,
     CategoryArchivedError,
     CategoryNotFoundError,
-    DepartmentNotFoundError,
     LocationInactiveError,
     LocationLeafRequiredError,
     LocationMandatoryError,
@@ -38,7 +37,6 @@ from app.modules.assets.schemas.asset import (
     AssetUpdateRequest,
     CategorySummary,
     ChildAssetSummary,
-    DepartmentSummary,
     LocationSummary,
     PaginatedAssetListResponse,
     ParentAssetSummary,
@@ -48,7 +46,7 @@ from app.modules.assets.schemas.hierarchy import AssetHierarchyNode
 from app.modules.assets.schemas.status_history import AssetStatusHistoryOut
 from app.modules.assets.services.hierarchy_service import HierarchyService
 from app.modules.attachments.services.file_service import FileManagementService
-from app.modules.identity.models import Department, OrganizationSetting
+from app.modules.identity.models import OrganizationSetting
 from app.modules.locations.models.location import Location
 from app.modules.locations.repositories.location_repository import LocationRepository
 
@@ -112,11 +110,6 @@ class AssetService:
                     name=asset.location.name,
                 )
                 if asset.location is not None
-                else None
-            ),
-            department=(
-                DepartmentSummary(id=asset.department.id, name=asset.department.name)
-                if asset.department is not None
                 else None
             ),
             parent=parent_summary,
@@ -220,11 +213,6 @@ class AssetService:
                 if asset.location is not None
                 else None
             ),
-            department=(
-                DepartmentSummary(id=asset.department.id, name=asset.department.name)
-                if asset.department is not None
-                else None
-            ),
             children=children_summaries,
             is_archived=asset.archived_at is not None,
             archived_at=asset.archived_at,
@@ -293,20 +281,6 @@ class AssetService:
                 )
 
         return loc
-
-    async def _validate_department(
-        self, organization_id: UUID, department_id: UUID | None
-    ) -> None:
-        if department_id is None:
-            return
-        dept_stmt = select(Department).where(
-            Department.id == department_id,
-            Department.organization_id == organization_id,
-        )
-        dept_res = await self.repo.session.execute(dept_stmt)
-        dept = dept_res.scalar_one_or_none()
-        if dept is None:
-            raise DepartmentNotFoundError(f"Department '{department_id}' was not found.")
 
     async def _resolve_location_ids(
         self,
@@ -451,10 +425,7 @@ class AssetService:
                 proposed_parent_id=payload.parent_asset_id,
             )
 
-        # 5. Validate Department
-        await self._validate_department(organization_id, payload.department_id)
-
-        # 6. Generate Asset Code
+        # 5. Generate Asset Code
         asset_code = await generate_asset_code(self.repo.session)
 
         # 7. Instantiate entity
@@ -485,7 +456,6 @@ class AssetService:
             capacity_unit=payload.capacity_unit,
             parent_asset_id=payload.parent_asset_id,
             location_id=payload.location_id,
-            department_id=payload.department_id,
             created_by_user_id=user_id,
             updated_by_user_id=user_id,
         )
@@ -513,7 +483,6 @@ class AssetService:
         location_id: UUID | None = None,
         include_descendant_locations: bool = True,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
         is_archived: bool | None = False,
@@ -564,7 +533,6 @@ class AssetService:
             criticality_rating=criticality_rating,
             location_ids=location_ids,
             is_location_unassigned=is_location_unassigned,
-            department_id=department_id,
             parent_asset_id=parent_asset_id,
             manufacturer=manufacturer,
             is_archived=is_archived,
@@ -624,12 +592,6 @@ class AssetService:
             new_cat_id = data["category_id"]
             await self._validate_category(organization_id, new_cat_id)
             asset.category_id = new_cat_id
-
-        # Validate department if modified
-        if "department_id" in data:
-            new_dept_id = data["department_id"]
-            await self._validate_department(organization_id, new_dept_id)
-            asset.department_id = new_dept_id
 
         # Asset Level
         if "asset_level" in data and data["asset_level"] is not None:
@@ -889,7 +851,6 @@ class AssetService:
         location_id: UUID | None = None,
         include_descendant_locations: bool = True,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
     ) -> AssetSummaryOut:
@@ -936,7 +897,6 @@ class AssetService:
             criticality_rating=criticality_rating,
             location_ids=location_ids,
             is_location_unassigned=is_location_unassigned,
-            department_id=department_id,
             parent_asset_id=parent_asset_id,
             manufacturer=manufacturer,
         )

@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, ValidationError
-from app.modules.identity.models import Department, OrganizationSetting, User
+from app.modules.identity.models import OrganizationSetting, User
 from app.modules.locations.models.location import Location
 from app.modules.locations.models.location_type import LocationType, LocationTypeTransition
 from app.modules.locations.repositories.location_repository import LocationRepository
@@ -53,7 +53,6 @@ CANONICAL_HEADERS: list[str] = [
     "description",
     "address",
     "timezone",
-    "department",
     "barcode_value",
 ]
 
@@ -77,7 +76,6 @@ class ParsedRow:
     description: str | None
     address: str | None
     timezone: str | None
-    department: str | None
     barcode_value: str | None
 
 
@@ -513,7 +511,6 @@ class LocationImportService:
             description=get_val("description"),
             address=get_val("address"),
             timezone=get_val("timezone"),
-            department=get_val("department"),
             barcode_value=get_val("barcode_value"),
         )
 
@@ -784,9 +781,6 @@ class LocationImportService:
         all_codes_to_lookup = {r.location_code.upper() for r in rows if r.location_code}
         all_barcodes_to_lookup = {r.barcode_value for r in rows if r.barcode_value}
         all_type_codes_to_lookup = {r.type_code.upper() for r in rows if r.type_code}
-        all_dept_strings_to_lookup = {
-            r.department.strip() for r in rows if r.department and r.department.strip()
-        }
 
         # 3.1 Location codes existing in DB
         db_existing_codes: set[str] = set()
@@ -1009,56 +1003,6 @@ class LocationImportService:
                                 ),
                             )
                         )
-
-        # 3.6 Departments lookup
-        resolved_departments: dict[str, UUID] = {}
-        if all_dept_strings_to_lookup:
-            dept_strings_lower = [d.lower() for d in all_dept_strings_to_lookup]
-            stmt = select(Department).where(
-                (func.lower(Department.department_code).in_(dept_strings_lower))
-                | (func.lower(Department.name).in_(dept_strings_lower)),
-                Department.status == "ACTIVE",
-            )
-            res = await self.session.execute(stmt)
-            active_depts = list(res.scalars().all())
-
-            for d_str in all_dept_strings_to_lookup:
-                d_lower = d_str.lower()
-                matches = [
-                    d
-                    for d in active_depts
-                    if d.department_code.lower() == d_lower or d.name.lower() == d_lower
-                ]
-                if not matches:
-                    for r in rows:
-                        if r.department and r.department.strip() == d_str:
-                            errors.append(
-                                ValidationIssue(
-                                    row_number=r.row_number,
-                                    location_code=r.location_code,
-                                    field_name="department",
-                                    error_code="UNKNOWN_DEPARTMENT",
-                                    message=(
-                                        f"Department '{d_str}' does not exist or is not ACTIVE."
-                                    ),
-                                )
-                            )
-                elif len(matches) > 1:
-                    for r in rows:
-                        if r.department and r.department.strip() == d_str:
-                            errors.append(
-                                ValidationIssue(
-                                    row_number=r.row_number,
-                                    location_code=r.location_code,
-                                    field_name="department",
-                                    error_code="AMBIGUOUS_DEPARTMENT",
-                                    message=(
-                                        f"Department '{d_str}' matches multiple departments."
-                                    ),
-                                )
-                            )
-                else:
-                    resolved_departments[d_str] = matches[0].id
 
         # ── Phase 4: Stage 3F Location Scope Boundary Verification ────────────
         is_global = await self.repo.is_user_globally_scoped(actor.id)
@@ -1442,27 +1386,11 @@ class LocationImportService:
                 detail="COMMIT_VALIDATION_CONFLICT",
             )
 
-        # 6. Pre-fetch departments and types for fast instantiation
+        # 6. Pre-fetch types for fast instantiation
         all_type_codes = {r.type_code.upper() for r in rows}
         stmt_types = select(LocationType).where(func.upper(LocationType.code).in_(all_type_codes))
         res_types = await self.session.execute(stmt_types)
         types_by_code = {t.code.upper(): t for t in res_types.scalars().all()}
-
-        all_dept_strings = {
-            r.department.strip() for r in rows if r.department and r.department.strip()
-        }
-        dept_ids_by_string: dict[str, UUID] = {}
-        if all_dept_strings:
-            dept_strings_lower = [d.lower() for d in all_dept_strings]
-            stmt_dept = select(Department).where(
-                (func.lower(Department.department_code).in_(dept_strings_lower))
-                | (func.lower(Department.name).in_(dept_strings_lower)),
-                Department.status == "ACTIVE",
-            )
-            res_dept = await self.session.execute(stmt_dept)
-            for d in res_dept.scalars().all():
-                dept_ids_by_string[d.department_code.lower()] = d.id
-                dept_ids_by_string[d.name.lower()] = d.id
 
         # Map of existing locked parents: code -> Location
         existing_parents_by_code = {p.location_code.upper(): p for p in locked_parents}
@@ -1515,9 +1443,6 @@ class LocationImportService:
                     child_count += 1
 
                 loc_type = types_by_code[r.type_code.upper()]
-                dept_id = None
-                if r.department and r.department.strip():
-                    dept_id = dept_ids_by_string.get(r.department.strip().lower())
 
                 location = Location(
                     location_code=code,
@@ -1528,7 +1453,6 @@ class LocationImportService:
                     description=r.description,
                     address=r.address,
                     timezone=r.timezone,
-                    department_id=dept_id,
                     barcode_value=r.barcode_value,
                     sort_order=0,
                     version=1,

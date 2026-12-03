@@ -50,11 +50,6 @@ export interface AssetLocationSummary {
   name: string;
 }
 
-export interface AssetDepartmentSummary {
-  id: string;
-  name: string;
-}
-
 export interface AssetParentSummary {
   id: string;
   asset_code: string;
@@ -74,7 +69,6 @@ export interface AssetListItem {
   status: AssetStatus;
   criticality_rating: CriticalityRating | null;
   location: AssetLocationSummary | null;
-  department: AssetDepartmentSummary | null;
   parent: AssetParentSummary | null;
   manufacturer: string | null;
   model: string | null;
@@ -135,7 +129,6 @@ export interface AssetSummaryParams {
   location_id?: string;
   include_descendant_locations?: boolean;
   is_location_unassigned?: boolean;
-  department_id?: string;
   parent_asset_id?: string;
   manufacturer?: string;
 }
@@ -191,7 +184,6 @@ export interface AssetDetail {
   capacity_unit: string | null;
   parent: AssetParentSummary | null;
   location: AssetLocationSummary | null;
-  department: AssetDepartmentSummary | null;
   children: AssetChildSummary[];
   is_archived: boolean;
   archived_at: string | null;
@@ -241,7 +233,6 @@ export interface AssetCreatePayload {
   capacity_unit?: string | null;
   parent_asset_id?: string | null;
   location_id?: string | null;
-  department_id?: string | null;
 }
 
 export interface AssetUpdatePayload {
@@ -264,7 +255,6 @@ export interface AssetUpdatePayload {
   ideal_cycle_time_minutes?: string | number | null;
   design_capacity?: string | number | null;
   capacity_unit?: string | null;
-  department_id?: string | null;
 }
 
 export interface AssetStatusChangePayload {
@@ -381,7 +371,6 @@ export interface AssetExportRequest {
   location_id?: string | null;
   include_descendant_locations?: boolean;
   is_location_unassigned?: boolean;
-  department_id?: string | null;
   parent_asset_id?: string | null;
   manufacturer?: string | null;
   is_archived?: boolean | null;

@@ -25,7 +25,6 @@ import type {
   LocationTreeNode,
   LocationType,
 } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 // ── Mock Centralized Axios Client ────────────────────────────────────────────
 
@@ -245,19 +244,6 @@ const mockPlantFirstTreeData: LocationTreeNode[] = [
   },
 ];
 
-const mockDepartments: Department[] = [
-  {
-    id: '88888888-8888-4888-8888-888888888888',
-    organization_id: '99999999-9999-4999-8999-999999999999',
-    department_code: 'ENG',
-    name: 'Plant Engineering',
-    description: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-];
-
 const createTestQueryClient = () =>
   new QueryClient({
     defaultOptions: {
@@ -284,7 +270,6 @@ describe('MaintOps L3 Plant-First Frontend Alignment', () => {
       <QueryClientProvider client={createTestQueryClient()}>
         <LocationForm
           locationTypes={mockSixLocationTypes}
-          departments={mockDepartments}
           onSubmit={handleSubmit}
           onCancel={vi.fn()}
           canChangeCode={true}
@@ -327,7 +312,6 @@ describe('MaintOps L3 Plant-First Frontend Alignment', () => {
       <QueryClientProvider client={createTestQueryClient()}>
         <LocationForm
           locationTypes={mockSixLocationTypes}
-          departments={mockDepartments}
           onSubmit={handleSubmit}
           onCancel={vi.fn()}
           canChangeCode={true}
@@ -357,7 +341,6 @@ describe('MaintOps L3 Plant-First Frontend Alignment', () => {
       <QueryClientProvider client={createTestQueryClient()}>
         <LocationForm
           locationTypes={mockSixLocationTypes}
-          departments={mockDepartments}
           onSubmit={handleSubmit}
           onCancel={vi.fn()}
           canChangeCode={true}
@@ -643,7 +626,6 @@ describe('MaintOps L3 Plant-First Frontend Alignment', () => {
       <QueryClientProvider client={createTestQueryClient()}>
         <LocationForm
           locationTypes={mockSixLocationTypes}
-          departments={mockDepartments}
           onSubmit={handleSubmit}
           onCancel={vi.fn()}
         />
@@ -828,7 +810,6 @@ describe('MaintOps L3 Plant-First Frontend Alignment', () => {
       <QueryClientProvider client={createTestQueryClient()}>
         <LocationForm
           locationTypes={mockSixLocationTypes}
-          departments={mockDepartments}
           onSubmit={vi.fn()}
           onCancel={vi.fn()}
           initialParentLocation={{

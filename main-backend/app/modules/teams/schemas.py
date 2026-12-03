@@ -17,7 +17,6 @@ class TeamCreateRequest(BaseModel):
     name: str
     team_code: str
     description: str | None = None
-    department_id: UUID | None = None
     status: str = "ACTIVE"
     member_user_ids: list[UUID] | None = None
     lead_user_id: UUID | None = None
@@ -57,7 +56,6 @@ class TeamUpdateRequest(BaseModel):
 
     name: str | None = None
     description: str | None = None
-    department_id: UUID | None = None
 
     @field_validator("name")
     @classmethod
@@ -125,7 +123,6 @@ class TeamOut(BaseModel):
     team_code: str
     name: str
     description: str | None = None
-    department_id: UUID | None = None
     team_lead_user_id: UUID | None = None
     team_lead_name: str | None = None
     status: str
@@ -144,7 +141,6 @@ class TeamDetailOut(BaseModel):
     team_code: str
     name: str
     description: str | None = None
-    department_id: UUID | None = None
     team_lead_user_id: UUID | None = None
     team_lead_name: str | None = None
     status: str

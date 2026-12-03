@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
@@ -23,12 +22,6 @@ vi.mock('@/lib/api/users.api', () => ({
     getPendingEmailChange: vi.fn(),
     resendEmailChange: vi.fn(),
     cancelEmailChange: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -67,7 +60,6 @@ describe('Stage C — Dedicated User Details Page & RBAC Provenance Suite', () =
     email: 'admin@plant.com',
     mobile_number: '+12025550143',
     employee_id: 'EMP-001',
-    department_id: null,
     status: 'ACTIVE',
     force_password_change: false,
     email_verified_at: '2026-01-01T00:00:00Z',
@@ -122,7 +114,6 @@ describe('Stage C — Dedicated User Details Page & RBAC Provenance Suite', () =
       team_code: 'ALPHA-01',
       name: 'Alpha Electrical Response',
       description: 'First response electrical maintenance team',
-      department_id: null,
       team_lead_user_id: 'usr-target-id',
       team_lead_name: 'John Don',
       status: 'ACTIVE',
@@ -175,7 +166,6 @@ describe('Stage C — Dedicated User Details Page & RBAC Provenance Suite', () =
     vi.mocked(usersApi.listRoles).mockResolvedValue([mockAdminRole, mockCustomRole]);
     vi.mocked(usersApi.getPendingEmailChange).mockResolvedValue(null);
     vi.mocked(teamsApi.listTeams).mockResolvedValue(mockTeams);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
   });
 
   const renderUserDetails = (identifier = 'USR-000001') => {
@@ -395,66 +385,6 @@ describe('Stage C — Dedicated User Details Page & RBAC Provenance Suite', () =
       expect(screen.getByText('pending.verification@plant.com')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /resend link/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /cancel request/i })).toBeInTheDocument();
-    });
-  });
-
-  it('renders applicable operational shift details with DEPARTMENT_SHIFT label', async () => {
-    vi.mocked(usersApi.getUser).mockResolvedValueOnce({
-      ...mockUserDetail,
-      shift_resolution_status: 'DEPARTMENT_SHIFT',
-      shift: {
-        id: 'shift-10',
-        shift_code: 'SHIFT-NIGHT',
-        name: 'Night Maintenance Shift',
-        start_time: '22:00:00',
-        end_time: '06:30:00',
-        crosses_midnight: true,
-        working_days: [1, 2, 3, 4],
-      },
-    });
-
-    renderUserDetails('USR-000001');
-
-    await waitFor(() => {
-      expect(screen.getByText('Night Maintenance Shift')).toBeInTheDocument();
-      expect(screen.getByText('SHIFT-NIGHT')).toBeInTheDocument();
-      expect(screen.getByText('Department Shift')).toBeInTheDocument();
-      expect(screen.getByText(/22:00 – 06:30/)).toBeInTheDocument();
-      expect(screen.getByText('Mon, Tue, Wed, Thu')).toBeInTheDocument();
-    });
-  });
-
-  it('renders shift ambiguity message on user details when AMBIGUOUS_DEPARTMENT is received', async () => {
-    vi.mocked(usersApi.getUser).mockResolvedValueOnce({
-      ...mockUserDetail,
-      shift_resolution_status: 'AMBIGUOUS_DEPARTMENT',
-      shift: null,
-    });
-
-    renderUserDetails('USR-000001');
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(
-          'Multiple active shifts are configured for your department. Individual roster assignment is not available yet.'
-        )
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('renders no shift message on user details when NO_SHIFT is received', async () => {
-    vi.mocked(usersApi.getUser).mockResolvedValueOnce({
-      ...mockUserDetail,
-      shift_resolution_status: 'NO_SHIFT',
-      shift: null,
-    });
-
-    renderUserDetails('USR-000001');
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('No active shift is configured for your department or organization.')
-      ).toBeInTheDocument();
     });
   });
 });

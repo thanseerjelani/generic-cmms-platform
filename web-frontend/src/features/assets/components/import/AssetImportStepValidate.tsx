@@ -55,9 +55,6 @@ function formatRowPreviewSummary(row: AssetImportRowDiagnostic): string[] {
   if (typeof d.location_code === 'string' && d.location_code.trim()) {
     parts.push(`Location: ${d.location_code}`);
   }
-  if (typeof d.department_code === 'string' && d.department_code.trim()) {
-    parts.push(`Dept: ${d.department_code}`);
-  }
   if (typeof d.serial_number === 'string' && d.serial_number.trim()) {
     parts.push(`S/N: ${d.serial_number}`);
   }
@@ -149,7 +146,7 @@ export const AssetImportStepValidate: React.FC<AssetImportStepValidateProps> = (
           Executing dry-run validation against backend rules...
         </p>
         <p className="text-xs text-muted-foreground">
-          Checking headers, enums, categories, leaf locations, departments, parents, and duplicates.
+          Checking headers, enums, categories, leaf locations, parents, and duplicates.
         </p>
       </div>
     );

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Query, status, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 
 from app.core.exceptions import NotFoundError, ValidationError
 from app.database.session import DbSession
@@ -195,7 +195,7 @@ async def bulk_upload_users(
     "/users/me/profile",
     response_model=MyProfileOut,
     summary="Get current user self-profile",
-    description="Retrieve personal profile, organization info, department, teams, and assigned roles for the authenticated caller.",
+    description="Retrieve personal profile, organization info, teams, and assigned roles for the authenticated caller.",
 )
 async def get_my_profile(
     db: DbSession,
@@ -248,12 +248,11 @@ async def get_my_effective_permissions(
     "/users",
     response_model=UserListResponse,
     summary="List users",
-    description="Query users with filtering by department, status, role, and name/code search.",
+    description="Query users with filtering by status, role, and name/code search.",
 )
 async def list_users(
     db: DbSession,
     current_user: Annotated[User, Depends(require_permission("users.read"))],
-    department_id: UUID | None = Query(None),
     status_filter: str | None = Query(None, alias="status"),
     role_code: str | None = Query(None),
     search: str | None = Query(None),
@@ -264,7 +263,6 @@ async def list_users(
     service = UserService(db)
     return await service.list_users(
         actor=current_user,
-        department_id=department_id,
         status=status_filter,
         role_code=role_code,
         search=search,
@@ -326,7 +324,7 @@ async def get_user_effective_permissions(
     "/users/{user_identifier}",
     response_model=UserDetailOut,
     summary="Update user profile",
-    description="Update allowed user profile fields such as name, department, or phone number.",
+    description="Update allowed user profile fields such as name or phone number.",
 )
 async def update_user(
     user_identifier: str,

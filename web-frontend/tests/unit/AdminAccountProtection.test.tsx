@@ -5,13 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
 import { usersApi } from '@/lib/api/users.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { useAuthStore } from '@/store/auth.store';
 import type { CurrentUser, UserDetail } from '@/types/api';
 
 vi.mock('@/lib/api/users.api');
-vi.mock('@/lib/api/departments.api');
 vi.mock('@/lib/api/teams.api');
 
 const mockAdminUser: CurrentUser = {
@@ -41,7 +39,6 @@ const mockSelfUserDetail: UserDetail = {
   email: 'admin@cmms.com',
   mobile_number: '+1234567890',
   employee_id: 'EMP-001',
-  department_id: null,
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: '2026-01-01T00:00:00Z',
@@ -90,7 +87,6 @@ describe('Enhancement 3 — Admin Account Protection & Last Active Admin Safegua
       mockAdminUser.effective_permissions
     );
 
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
     vi.mocked(teamsApi.listTeams).mockResolvedValue([]);
     vi.mocked(usersApi.listRoles).mockResolvedValue([]);
     vi.mocked(usersApi.getPendingEmailChange).mockResolvedValue(null);

@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.models import AuditLog, Department, Team
+from app.modules.identity.models import AuditLog, Team
 from app.modules.locations.models.location import (
     Location,
     LocationAttachment,
@@ -741,13 +741,6 @@ class LocationRepository:
         )
 
     # ── Foreign Key Validation ─────────────────────────────────────────────────
-
-    async def is_active_department(self, department_id: UUID) -> bool:
-        """Verify that a department exists and is ACTIVE."""
-        stmt = select(Department.status).where(Department.id == department_id)
-        res = await self.session.execute(stmt)
-        status = res.scalar_one_or_none()
-        return status == "ACTIVE"
 
     async def is_active_team(self, team_id: UUID) -> bool:
         """Verify that a team exists and is ACTIVE."""

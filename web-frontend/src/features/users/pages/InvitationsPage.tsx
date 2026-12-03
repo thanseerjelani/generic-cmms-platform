@@ -6,20 +6,18 @@ import { Check, Copy, Mail, Plus, RotateCw, X, XCircle } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, NameField, PhoneField, SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { userInviteSchema, type UserInviteFormData } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
 import { confirmAction } from '@/store/confirm.store';
 import { toast } from '@/store/toast.store';
-import type { Department, InvitationOut, Role } from '@/types/api';
+import type { InvitationOut, Role } from '@/types/api';
 
 export function InvitationsPage() {
   const { hasPermission } = useAuthStore();
   const canInvite = hasPermission('users.invite');
 
   const [invitations, setInvitations] = useState<InvitationOut[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -51,7 +49,6 @@ export function InvitationsPage() {
       full_name: '',
       email: '',
       role_code: 'TECHNICIAN',
-      department_id: '',
       mobile_number: '',
       employee_id: '',
     },
@@ -76,12 +73,8 @@ export function InvitationsPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [invsData, deptsData] = await Promise.all([
-        usersApi.listInvitations(statusFilter || undefined),
-        departmentsApi.listDepartments().catch(() => []),
-      ]);
+      const invsData = await usersApi.listInvitations(statusFilter || undefined);
       setInvitations(invsData);
-      setDepartments(deptsData);
     } catch {
       setError('Unable to load employee invitations.');
     } finally {
@@ -103,7 +96,6 @@ export function InvitationsPage() {
         full_name: data.full_name.trim(),
         email: data.email.trim(),
         role_codes: [data.role_code],
-        department_id: data.department_id || null,
         mobile_number: data.mobile_number || null,
         employee_id: data.employee_id || null,
       });
@@ -413,18 +405,6 @@ export function InvitationsPage() {
                   }))}
                   error={errors.role_code?.message}
                   {...register('role_code')}
-                />
-
-                <SelectField
-                  id="department_id"
-                  label="Department Allocation"
-                  placeholder="Select department (optional)"
-                  options={departments.map((d) => ({
-                    value: d.id,
-                    label: `${d.name} (${d.department_code})`,
-                  }))}
-                  error={errors.department_id?.message}
-                  {...register('department_id')}
                 />
 
                 {/* Phone + Employee ID — stacked on mobile, side-by-side on sm+ */}

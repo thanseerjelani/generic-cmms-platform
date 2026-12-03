@@ -150,9 +150,8 @@ class TestAssetModel:
         assert cols["status"].nullable is False
         assert cols["parent_asset_id"].nullable is True
 
-        # Physical Location & Department
+        # Physical Location
         assert cols["location_id"].nullable is True
-        assert cols["department_id"].nullable is True
 
         # Equipment Details
         assert cols["manufacturer"].nullable is True
@@ -213,7 +212,6 @@ class TestAssetModel:
             "ix_assets_category_id",
             "ix_assets_parent_asset_id",
             "ix_assets_location_id",
-            "ix_assets_department_id",
             "ix_assets_status",
             "ix_assets_asset_level",
             "ix_assets_criticality_rating",

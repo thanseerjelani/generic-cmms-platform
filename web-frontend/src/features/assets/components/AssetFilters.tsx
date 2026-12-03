@@ -7,7 +7,6 @@
 import React from 'react';
 import {
   AlertTriangle,
-  Building2,
   Factory,
   GitBranch,
   Layers,
@@ -31,14 +30,11 @@ import type {
   AssetStatus,
   CriticalityRating,
 } from '@/features/assets/types/asset.types';
-import type { Department } from '@/types/api';
 
 export interface AssetFiltersProps {
   isOpen: boolean;
   categories: AssetCategory[];
   isCategoriesLoading: boolean;
-  departments: Department[];
-  canReadDepartments: boolean;
   categoryFilter: string;
   onCategoryChange: (value: string) => void;
   assetLevel: AssetLevel | '';
@@ -47,8 +43,6 @@ export interface AssetFiltersProps {
   onStatusChange: (value: AssetStatus | '') => void;
   criticality: CriticalityRating | '';
   onCriticalityChange: (value: CriticalityRating | '') => void;
-  departmentId: string;
-  onDepartmentChange: (value: string) => void;
   manufacturerInput: string;
   onManufacturerChange: (value: string) => void;
   parentAssetIdInput: string;
@@ -66,8 +60,6 @@ export const AssetFilters: React.FC<AssetFiltersProps> = ({
   isOpen,
   categories,
   isCategoriesLoading,
-  departments,
-  canReadDepartments,
   categoryFilter,
   onCategoryChange,
   assetLevel,
@@ -76,8 +68,6 @@ export const AssetFilters: React.FC<AssetFiltersProps> = ({
   onStatusChange,
   criticality,
   onCriticalityChange,
-  departmentId,
-  onDepartmentChange,
   manufacturerInput,
   onManufacturerChange,
   parentAssetIdInput,
@@ -221,33 +211,6 @@ export const AssetFilters: React.FC<AssetFiltersProps> = ({
                 className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
-
-            {/* Department */}
-            {canReadDepartments && (
-              <div className="space-y-1">
-                <label
-                  htmlFor="filter-department"
-                  className="flex items-center gap-1.5 text-xs font-medium text-foreground"
-                >
-                  <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                  Department
-                </label>
-                <select
-                  id="filter-department"
-                  value={departmentId}
-                  onChange={(e) => onDepartmentChange(e.target.value)}
-                  data-testid="filter-department-select"
-                  className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="">All departments</option>
-                  {departments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             {/* Parent Asset UUID */}
             <div className="space-y-1">

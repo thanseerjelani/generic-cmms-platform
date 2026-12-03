@@ -18,7 +18,6 @@ import { AssetListPage } from '@/features/assets/pages/AssetListPage';
 import { AssetDetailPage } from '@/features/assets/pages/AssetDetailPage';
 import { assetsApi } from '@/lib/api/assets.api';
 import { locationsApi } from '@/lib/api/locations.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useAuthStore } from '@/store/auth.store';
 import type {
   AssetCategory,
@@ -49,12 +48,6 @@ vi.mock('@/lib/api/locations.api', () => ({
   },
 }));
 
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
-  },
-}));
-
 const COMPLETE_ASSET_PERMISSIONS = [
   'assets.read',
   'assets.create',
@@ -69,7 +62,6 @@ const ADMIN_BASE_PERMISSIONS = [
   'rbac.permissions.read',
   'rbac.roles.manage',
   'users.read',
-  'departments.read',
   'shifts.read',
   'locations.read',
 ];
@@ -105,10 +97,6 @@ const mockAssetItem: AssetListItem = {
     id: 'loc-1',
     location_code: 'PLT-A',
     name: 'Plant A',
-  },
-  department: {
-    id: 'dept-1',
-    name: 'Maintenance',
   },
   parent: null,
   manufacturer: 'Atlas Copco',
@@ -152,10 +140,6 @@ const mockAssetDetail: AssetDetail = {
     id: 'loc-1',
     location_code: 'PLT-A',
     name: 'Plant A',
-  },
-  department: {
-    id: 'dept-1',
-    name: 'Maintenance',
   },
   children: [],
   is_archived: false,
@@ -237,7 +221,6 @@ describe('ADMIN Asset Management Frontend Permission Parity', () => {
     vi.mocked(assetsApi.getAssetDocuments).mockResolvedValue([]);
     vi.mocked(assetsApi.getAvailableDocuments).mockResolvedValue([]);
     vi.mocked(locationsApi.getLocationTree).mockResolvedValue([]);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
   });
 
   it('shows Assets / Asset Master in sidebar navigation for ADMIN with assets.read and hides it without assets.read', () => {

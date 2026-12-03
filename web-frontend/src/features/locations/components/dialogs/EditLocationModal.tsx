@@ -18,14 +18,12 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
 import { COMMON_TIMEZONES } from '@/features/locations/utils/location.constants';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useUpdateLocationMutation } from '@/features/locations/hooks/useUpdateLocationMutation';
 import {
   locationUpdateSchema,
   type LocationUpdateFormData,
 } from '@/features/locations/schemas/location.schema';
 import type { LocationDetail } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 export interface EditLocationModalProps {
   isOpen: boolean;
@@ -42,8 +40,6 @@ export const EditLocationModal: React.FC<EditLocationModalProps> = ({
   canChangeCode = false,
   onReload,
 }) => {
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [loadingDepts, setLoadingDepts] = useState(false);
   const [is409Conflict, setIs409Conflict] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isReloading, setIsReloading] = useState(false);
@@ -62,7 +58,6 @@ export const EditLocationModal: React.FC<EditLocationModalProps> = ({
       description: location.description || '',
       address: location.address || '',
       timezone: location.timezone || '',
-      department_id: location.department_id || '',
       barcode_value: location.barcode_value || '',
       sort_order: location.sort_order,
     },
@@ -78,7 +73,6 @@ export const EditLocationModal: React.FC<EditLocationModalProps> = ({
         description: location.description || '',
         address: location.address || '',
         timezone: location.timezone || '',
-        department_id: location.department_id || '',
         barcode_value: location.barcode_value || '',
         sort_order: location.sort_order,
       });
@@ -86,33 +80,6 @@ export const EditLocationModal: React.FC<EditLocationModalProps> = ({
       setErrorMessage(null);
     }
   }, [isOpen, location, reset]);
-
-  // Load active departments on open
-  useEffect(() => {
-    if (!isOpen) return;
-    let isCancelled = false;
-
-    const fetchDepts = async () => {
-      setLoadingDepts(true);
-      try {
-        const data = await departmentsApi.listDepartments({ status: 'ACTIVE' });
-        if (!isCancelled) {
-          setDepartments(data);
-        }
-      } catch {
-        // Soft fail; departments remain optional
-      } finally {
-        if (!isCancelled) {
-          setLoadingDepts(false);
-        }
-      }
-    };
-
-    void fetchDepts();
-    return () => {
-      isCancelled = true;
-    };
-  }, [isOpen]);
 
   const updateMutation = useUpdateLocationMutation({
     onSuccess: () => {
@@ -147,7 +114,6 @@ export const EditLocationModal: React.FC<EditLocationModalProps> = ({
         description: data.description || null,
         address: data.address || null,
         timezone: data.timezone || null,
-        department_id: data.department_id || null,
         barcode_value: data.barcode_value || null,
         sort_order: data.sort_order,
       },
@@ -289,30 +255,8 @@ export const EditLocationModal: React.FC<EditLocationModalProps> = ({
             </div>
           </div>
 
-          {/* Department & Timezone */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="edit-loc-dept"
-                className="block text-xs font-semibold text-foreground mb-1"
-              >
-                Owning Department
-              </label>
-              <select
-                id="edit-loc-dept"
-                {...register('department_id')}
-                disabled={loadingDepts}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs focus:outline-hidden focus:ring-2 focus:ring-primary"
-              >
-                <option value="">No Department Assigned</option>
-                {departments.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name} ({dept.department_code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
+          {/* Timezone */}
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <label
                 htmlFor="edit-loc-tz"

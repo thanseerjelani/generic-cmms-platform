@@ -7,13 +7,12 @@ import { NameField, PhoneField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { userEditSchema, type UserEditFormData } from '@/lib/validation';
-import type { Department, UserDetail } from '@/types/api';
+import type { UserDetail } from '@/types/api';
 
 export interface EditUserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: UserDetail;
-  departments: Department[];
   isSubmitting?: boolean;
   onSubmit: (formData: UserEditFormData) => Promise<boolean>;
 }
@@ -22,7 +21,6 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
   isOpen,
   onClose,
   user,
-  departments,
   isSubmitting = false,
   onSubmit,
 }) => {
@@ -41,7 +39,6 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
       preferred_display_name: user.preferred_display_name || '',
       mobile_number: user.mobile_number || '',
       employee_id: user.employee_id || '',
-      department_id: user.department_id || '',
     },
   });
 
@@ -52,7 +49,6 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
         preferred_display_name: user.preferred_display_name || '',
         mobile_number: user.mobile_number || '',
         employee_id: user.employee_id || '',
-        department_id: user.department_id || '',
       });
     }
   }, [isOpen, user, reset]);
@@ -120,28 +116,6 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
           error={errors.employee_id?.message}
           disabled={isSubmitting}
         />
-
-        <div className="space-y-1 text-xs">
-          <label htmlFor="edit-user-department" className="font-medium text-foreground">
-            Department
-          </label>
-          <select
-            id="edit-user-department"
-            {...register('department_id')}
-            disabled={isSubmitting}
-            className="h-10 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">Unassigned (None)</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.department_code})
-              </option>
-            ))}
-          </select>
-          {errors.department_id && (
-            <p className="text-[11px] text-destructive">{errors.department_id.message}</p>
-          )}
-        </div>
 
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
           <Button

@@ -85,7 +85,6 @@ export function useUserDetailsActions({
           preferred_display_name: formData.preferred_display_name || null,
           mobile_number: formData.mobile_number || null,
           employee_id: formData.employee_id || null,
-          department_id: formData.department_id || null,
         });
         setUser(updated);
         setFeedback({ type: 'success', message: 'User profile updated successfully.' });

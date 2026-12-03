@@ -143,17 +143,6 @@ export const AssetOverviewCards: React.FC<AssetOverviewCardsProps> = ({ asset })
           </div>
 
           <div>
-            <div className="text-xs font-medium text-muted-foreground">Department</div>
-            <div className="mt-0.5 text-sm font-medium text-foreground">
-              {asset.department ? (
-                <span>{asset.department.name}</span>
-              ) : (
-                <span className="italic text-muted-foreground">No Department Assigned</span>
-              )}
-            </div>
-          </div>
-
-          <div>
             <div className="text-xs font-medium text-muted-foreground">Parent Asset</div>
             <div className="mt-0.5 text-sm font-medium text-foreground">
               {asset.parent ? (

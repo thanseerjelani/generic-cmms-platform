@@ -21,7 +21,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { locationsApi } from '@/lib/api/locations.api';
 import { apiClient } from '@/lib/axios/client';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useAuthStore } from '@/store/auth.store';
 import { locationKeys } from '@/features/locations/api/locations.keys';
 import { useCreateLocationMutation } from '@/features/locations/hooks/useCreateLocationMutation';
@@ -39,7 +38,7 @@ import type {
   LocationTreeNode,
   LocationType,
 } from '@/features/locations/types/location.types';
-import type { CurrentUser, Department, OrganizationSettings } from '@/types/api';
+import type { CurrentUser, OrganizationSettings } from '@/types/api';
 
 // ── Mock Setup ───────────────────────────────────────────────────────────────
 
@@ -58,21 +57,12 @@ vi.mock('@/lib/axios/client', () => ({
   default: mockApiClient,
 }));
 
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
-  },
-}));
-
 // ── RFC4122 Valid UUID Fixtures ──────────────────────────────────────────────
 
 const SITE_TYPE_ID = '11111111-1111-4111-8111-111111111111';
 const BLDG_TYPE_ID = '22222222-2222-4222-8222-222222222222';
 const FLOOR_TYPE_ID = '33333333-3333-4333-8333-333333333333';
 const LINE_TYPE_ID = '44444444-4444-4444-8444-444444444444';
-
-const MAINT_DEPT_ID = '55555555-5555-4555-8555-555555555555';
-const PROD_DEPT_ID = '66666666-6666-4666-8666-666666666666';
 
 const SITE_LOC_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BLDG_LOC_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -131,29 +121,6 @@ const mockLocationTypes: LocationType[] = [
     sort_order: 4,
     allowed_child_type_ids: [],
     is_active: true,
-  },
-];
-
-const mockDepartments: Department[] = [
-  {
-    id: MAINT_DEPT_ID,
-    department_code: 'MAINT',
-    name: 'Maintenance Ops',
-    description: null,
-    organization_id: ORG_ID,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: PROD_DEPT_ID,
-    department_code: 'PROD',
-    name: 'Production',
-    description: null,
-    organization_id: ORG_ID,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
   },
 ];
 
@@ -222,8 +189,6 @@ const mockCreatedLocation: LocationDetail = {
   description: 'Fabrication shop',
   address: null,
   timezone: 'America/Chicago',
-  department_id: MAINT_DEPT_ID,
-  department_name: 'Maintenance Ops',
   barcode_value: 'BAR-BLD-02',
   sort_order: 2,
   version: 1,
@@ -277,8 +242,6 @@ const mockTargetLocationDetail: LocationDetail = {
   sort_order: 1,
   version: 7,
   timezone: 'America/Chicago',
-  department_id: null,
-  department_name: null,
   description: 'Test Building',
   address: '100 Industrial Parkway',
   barcode_value: null,
@@ -297,7 +260,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
   beforeEach(() => {
     vi.clearAllMocks();
     useAuthStore.getState().clearSession();
-    (departmentsApi.listDepartments as ReturnType<typeof vi.fn>).mockResolvedValue(mockDepartments);
   });
 
   // 1. API Client Layer
@@ -608,7 +570,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={handleSubmit}
             onCancel={vi.fn()}
             canChangeCode={true}
@@ -648,7 +609,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={handleSubmit}
             onCancel={vi.fn()}
             codeMode="AUTO"
@@ -681,7 +641,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={vi.fn()}
             onCancel={vi.fn()}
             codeMode="AUTO"
@@ -703,7 +662,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={handleSubmit}
             onCancel={vi.fn()}
             codeMode="MANUAL"
@@ -748,7 +706,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={handleSubmit}
             onCancel={vi.fn()}
             codeMode="MANUAL"
@@ -772,69 +729,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       expect(handleSubmit).not.toHaveBeenCalled();
     });
 
-    // ── Department Status States ─────────────────────────────────────────────
-
-    it('displays informational notice when department status is FORBIDDEN and allows creation without department', async () => {
-      const user = userEvent.setup();
-      const handleSubmit = vi.fn();
-
-      render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <LocationForm
-            locationTypes={mockLocationTypes}
-            departments={[]}
-            departmentStatus="FORBIDDEN"
-            onSubmit={handleSubmit}
-            onCancel={vi.fn()}
-            codeMode="AUTO"
-            canChangeCode={true}
-          />
-        </QueryClientProvider>
-      );
-
-      expect(screen.getByText(/department selection is unavailable because your account lacks the 'departments.read' permission/i)).toBeInTheDocument();
-      expect(screen.getByText(/— Department Assignment Unavailable —/i)).toBeInTheDocument();
-
-      await user.type(screen.getByLabelText(/location name/i), 'Site No Dept');
-      await user.selectOptions(screen.getByLabelText(/location type/i), SITE_TYPE_ID);
-      await user.click(screen.getByRole('button', { name: /create location/i }));
-
-      await waitFor(() => {
-        expect(handleSubmit).toHaveBeenCalledWith(
-          expect.objectContaining({
-            name: 'Site No Dept',
-            department_id: null,
-          })
-        );
-      });
-    });
-
-    it('displays error alert with retry button when department status is ERROR', async () => {
-      const user = userEvent.setup();
-      const handleRetry = vi.fn();
-
-      render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <LocationForm
-            locationTypes={mockLocationTypes}
-            departments={[]}
-            departmentStatus="ERROR"
-            departmentErrorMessage="Connection timeout fetching departments"
-            onRetryDepartments={handleRetry}
-            onSubmit={vi.fn()}
-            onCancel={vi.fn()}
-          />
-        </QueryClientProvider>
-      );
-
-      expect(screen.getByText('Connection timeout fetching departments')).toBeInTheDocument();
-      const retryBtn = screen.getByRole('button', { name: /retry/i });
-      expect(retryBtn).toBeInTheDocument();
-
-      await user.click(retryBtn);
-      expect(handleRetry).toHaveBeenCalledTimes(1);
-    });
-
     it('automatically clears parent if location type is changed to an incompatible type', async () => {
       const user = userEvent.setup();
 
@@ -842,7 +736,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={vi.fn()}
             onCancel={vi.fn()}
             initialParentLocation={{
@@ -871,7 +764,7 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       });
     });
 
-    it('submits valid form data including timezone and department', async () => {
+    it('submits valid form data including timezone', async () => {
       const user = userEvent.setup();
       const handleSubmit = vi.fn().mockResolvedValue(undefined);
 
@@ -879,7 +772,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <LocationForm
             locationTypes={mockLocationTypes}
-            departments={mockDepartments}
             onSubmit={handleSubmit}
             onCancel={vi.fn()}
             canChangeCode={true}
@@ -896,9 +788,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       // Fill Description
       await user.type(screen.getByLabelText(/description/i), 'New fabrication wing');
 
-      // Select Department
-      await user.selectOptions(screen.getByLabelText(/owning department/i), MAINT_DEPT_ID);
-
       // Submit
       await user.click(screen.getByRole('button', { name: /create location/i }));
 
@@ -908,7 +797,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
             name: 'Building C',
             location_type_id: SITE_TYPE_ID,
             description: 'New fabrication wing',
-            department_id: MAINT_DEPT_ID,
           })
         );
       });
@@ -1505,7 +1393,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       (apiClient.get as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
         if (url === '/location-types') return Promise.resolve({ data: mockLocationTypes });
         if (url === '/organization/settings') return pendingSettings;
-        if (url === '/departments') return Promise.resolve({ data: mockDepartments });
         return Promise.reject(new Error('Unknown url'));
       });
 
@@ -1529,7 +1416,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       (apiClient.get as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
         if (url === '/location-types') return Promise.resolve({ data: mockLocationTypes });
         if (url === '/organization/settings') return Promise.reject(new Error('Settings service unavailable'));
-        if (url === '/departments') return Promise.resolve({ data: mockDepartments });
         return Promise.reject(new Error('Unknown url'));
       });
 
@@ -1548,64 +1434,12 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     });
 
-    it('handles department 403 gracefully by showing informational notice and allowing creation', async () => {
-      const user = userEvent.setup();
-
-      (departmentsApi.listDepartments as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
-        response: { status: 403, data: { detail: 'Forbidden' } },
-      });
-
-      (apiClient.get as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-        if (url === '/location-types') return Promise.resolve({ data: mockLocationTypes });
-        if (url === '/organization/settings') return Promise.resolve({ data: mockOrgSettingsAuto });
-        return Promise.reject(new Error('Unknown url'));
-      });
-
-      (apiClient.post as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        data: mockCreatedLocation,
-      });
-
-      useAuthStore.getState().setUser(mockUser);
-      useAuthStore.getState().setPermissions(['locations.read', 'locations.create', 'locations.change_code']);
-
-      render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <MemoryRouter initialEntries={['/locations/create']}>
-            <Routes>
-              <Route path="/locations/create" element={<CreateLocationPage />} />
-              <Route path="/locations" element={<div>Location Explorer Destination</div>} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText(/department selection is unavailable because your account lacks the 'departments.read' permission/i)).toBeInTheDocument();
-      });
-
-      await user.type(screen.getByLabelText(/location name/i), 'Site Without Dept');
-      await user.selectOptions(screen.getByLabelText(/location type/i), SITE_TYPE_ID);
-      await user.click(screen.getByRole('button', { name: /create location/i }));
-
-      await waitFor(() => {
-        expect(apiClient.post).toHaveBeenCalledWith(
-          '/locations',
-          expect.objectContaining({
-            name: 'Site Without Dept',
-            department_id: null,
-          })
-        );
-        expect(screen.getByText('Location Explorer Destination')).toBeInTheDocument();
-      });
-    });
-
-    it('fetches types and departments, submits creation and navigates to /locations', async () => {
+    it('fetches types, submits creation and navigates to /locations', async () => {
       const user = userEvent.setup();
 
       (apiClient.get as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
         if (url === '/location-types') return Promise.resolve({ data: mockLocationTypes });
         if (url === '/organization/settings') return Promise.resolve({ data: mockOrgSettingsAuto });
-        if (url === '/departments') return Promise.resolve({ data: mockDepartments });
         return Promise.reject(new Error('Unknown url'));
       });
 
@@ -1652,7 +1486,6 @@ describe('M9 Phase 5C — Location Creation, Dynamic Transitions & Reparenting',
       (apiClient.get as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
         if (url === '/location-types') return Promise.resolve({ data: mockLocationTypes });
         if (url === '/organization/settings') return Promise.resolve({ data: mockOrgSettingsManual });
-        if (url === '/departments') return Promise.resolve({ data: mockDepartments });
         return Promise.reject(new Error('Unknown url'));
       });
 

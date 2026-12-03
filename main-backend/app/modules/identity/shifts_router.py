@@ -17,7 +17,7 @@ from app.modules.identity.department_schemas import (
     ShiftOut,
     ShiftUpdateRequest,
 )
-from app.modules.identity.models import AuditLog, Department, Shift, User
+from app.modules.identity.models import AuditLog, Shift, User
 
 router = APIRouter(prefix="/shifts", tags=["shifts"])
 
@@ -31,7 +31,6 @@ router = APIRouter(prefix="/shifts", tags=["shifts"])
 async def list_shifts(
     db: DbSession,
     current_user: Annotated[User, Depends(require_permission("shifts.read"))],
-    department_id: UUID | None = Query(None),
     status_filter: str | None = Query(None, alias="status"),
     search: str | None = Query(None),
 ) -> list[ShiftOut]:
@@ -40,8 +39,6 @@ async def list_shifts(
         return []
 
     stmt = select(Shift).where(Shift.organization_id == current_user.organization_id)
-    if department_id is not None:
-        stmt = stmt.where(Shift.department_id == department_id)
     if status_filter is not None:
         stmt = stmt.where(Shift.status == status_filter.upper())
     if search:
@@ -78,18 +75,8 @@ async def create_shift(
     if (await db.execute(code_stmt)).scalar_one_or_none() is not None:
         raise ConflictError(f"Shift with code '{payload.shift_code}' already exists.")
 
-    # Validate department if supplied
-    if payload.department_id is not None:
-        dept_stmt = select(Department).where(
-            Department.id == payload.department_id,
-            Department.organization_id == org_id,
-        )
-        if (await db.execute(dept_stmt)).scalar_one_or_none() is None:
-            raise NotFoundError("Department not found in this organization.")
-
     shift = Shift(
         organization_id=org_id,
-        department_id=payload.department_id,
         shift_code=payload.shift_code,
         name=payload.name,
         start_time=payload.start_time,
@@ -156,15 +143,6 @@ async def update_shift(
     shift = (await db.execute(stmt)).scalar_one_or_none()
     if shift is None:
         raise NotFoundError("Shift not found in this organization.")
-
-    if payload.department_id is not None:
-        dept_stmt = select(Department).where(
-            Department.id == payload.department_id,
-            Department.organization_id == org_id,
-        )
-        if (await db.execute(dept_stmt)).scalar_one_or_none() is None:
-            raise NotFoundError("Department not found in this organization.")
-        shift.department_id = payload.department_id
 
     if payload.name is not None:
         shift.name = payload.name

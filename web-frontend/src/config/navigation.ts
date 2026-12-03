@@ -2,7 +2,6 @@ import type { ComponentType } from 'react';
 import {
   Activity,
   Barcode,
-  Boxes,
   Calendar,
   CalendarDays,
   CheckSquare,
@@ -110,17 +109,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
       },
     ],
   },
-  {
-    id: 'admin-departments-shifts',
-    title: 'Departments & Shifts',
-    icon: Boxes,
-    group: 'PEOPLE & ACCESS',
-    path: '/departments',
-    requiredPermissions: ['departments.read', 'shifts.read'],
-    permissionMatch: 'any',
-    status: 'active',
-    roles: ['ADMIN'],
-  },
 
   // ── 3. RESOURCES (MANAGER) ──────────────────────────────────────────────────
   {
@@ -142,17 +130,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
         roles: ['MANAGER'],
       },
     ],
-  },
-  {
-    id: 'manager-departments-shifts',
-    title: 'Departments & Shifts',
-    icon: Boxes,
-    group: 'RESOURCES',
-    path: '/departments',
-    requiredPermissions: ['departments.read', 'shifts.read'],
-    permissionMatch: 'any',
-    status: 'active',
-    roles: ['MANAGER'],
   },
   // M9: Locations & Sites
   {

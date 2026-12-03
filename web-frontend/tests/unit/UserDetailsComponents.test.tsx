@@ -8,7 +8,6 @@ import { UserOverviewTab } from '@/features/users/components/details/UserOvervie
 import { UserPermissionsTab } from '@/features/users/components/details/UserPermissionsTab';
 import { UserTeamsTab } from '@/features/users/components/details/UserTeamsTab';
 import type {
-  Department,
   EmailChangeVerification,
   Team,
   UserDetail,
@@ -24,7 +23,6 @@ const baseUser: UserDetail = {
   preferred_display_name: 'Jordi',
   mobile_number: '+12025550144',
   employee_id: 'EMP-001',
-  department_id: 'dept-eng',
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: '2026-01-02T00:00:00Z',
@@ -48,32 +46,9 @@ const baseUser: UserDetail = {
       is_assignable: true,
     },
   ],
-  shift: {
-    id: 'shift-1',
-    shift_code: 'DAY-A',
-    name: 'Day Shift Alpha',
-    start_time: '08:00:00',
-    end_time: '16:00:00',
-    crosses_midnight: false,
-    working_days: [1, 2, 3, 4, 5],
-  },
-  shift_resolution_status: 'DEPARTMENT_SHIFT',
   created_at: '2026-01-01T10:00:00Z',
   updated_at: '2026-01-01T10:00:00Z',
 };
-
-const mockDepartments: Department[] = [
-  {
-    id: 'dept-eng',
-    organization_id: 'org-1',
-    name: 'Engineering',
-    department_code: 'ENG',
-    description: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-];
 
 const mockTeams: Team[] = [
   {
@@ -82,7 +57,6 @@ const mockTeams: Team[] = [
     team_code: 'HVAC-01',
     name: 'HVAC Specialists',
     description: 'Heating and cooling division',
-    department_id: 'dept-eng',
     team_lead_user_id: 'usr-100', // Jordan is lead
     status: 'ACTIVE',
     member_count: 5,
@@ -95,7 +69,6 @@ const mockTeams: Team[] = [
     team_code: 'ELEC-02',
     name: 'Electrical Team',
     description: 'Power distribution',
-    department_id: 'dept-eng',
     team_lead_user_id: 'usr-999',
     status: 'ACTIVE',
     member_count: 3,
@@ -288,11 +261,10 @@ describe('UserDetailsTabs Component', () => {
 });
 
 describe('UserOverviewTab Component', () => {
-  it('renders employee and personal details with operational shift info', () => {
+  it('renders employee and personal details', () => {
     render(
       <UserOverviewTab
         user={baseUser}
-        departments={mockDepartments}
         pendingEmailChange={null}
         canUpdate={true}
         onOpenEmailChangeModal={vi.fn()}
@@ -302,10 +274,7 @@ describe('UserOverviewTab Component', () => {
     );
 
     expect(screen.getByText('Employee & Personal Info')).toBeInTheDocument();
-    expect(screen.getByText('Engineering')).toBeInTheDocument();
-    expect(screen.getByText('Day Shift Alpha')).toBeInTheDocument();
-    expect(screen.getByText('DAY-A')).toBeInTheDocument();
-    expect(screen.getByText('Department Shift')).toBeInTheDocument();
+    expect(screen.getByText('EMP-001')).toBeInTheDocument();
     expect(screen.getByText('Security & Lifecycle State')).toBeInTheDocument();
     expect(screen.getByText('Verified')).toBeInTheDocument();
   });
@@ -327,7 +296,6 @@ describe('UserOverviewTab Component', () => {
     render(
       <UserOverviewTab
         user={baseUser}
-        departments={mockDepartments}
         pendingEmailChange={pendingVerification}
         canUpdate={true}
         onOpenEmailChangeModal={vi.fn()}
@@ -346,30 +314,6 @@ describe('UserOverviewTab Component', () => {
     const cancelBtn = screen.getByRole('button', { name: /Cancel Request/i });
     fireEvent.click(cancelBtn);
     expect(handleCancel).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders ambiguous shift fallback message when resolution is AMBIGUOUS_DEPARTMENT', () => {
-    const ambiguousUser: UserDetail = {
-      ...baseUser,
-      shift: null,
-      shift_resolution_status: 'AMBIGUOUS_DEPARTMENT',
-    };
-
-    render(
-      <UserOverviewTab
-        user={ambiguousUser}
-        departments={mockDepartments}
-        pendingEmailChange={null}
-        canUpdate={true}
-        onOpenEmailChangeModal={vi.fn()}
-        onResendEmailChange={vi.fn()}
-        onCancelEmailChange={vi.fn()}
-      />
-    );
-
-    expect(
-      screen.getByText(/Multiple active shifts are configured for your department/i)
-    ).toBeInTheDocument();
   });
 });
 

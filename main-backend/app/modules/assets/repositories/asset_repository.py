@@ -62,7 +62,6 @@ class AssetRepository:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
                 selectinload(Asset.children),
             )
@@ -83,7 +82,6 @@ class AssetRepository:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
             )
         )
@@ -101,7 +99,6 @@ class AssetRepository:
         criticality_rating: str | None = None,
         location_ids: list[UUID] | None = None,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
     ) -> list[Any]:
@@ -137,9 +134,6 @@ class AssetRepository:
         elif location_ids is not None:
             clauses.append(Asset.location_id.in_(location_ids))
 
-        if department_id is not None:
-            clauses.append(Asset.department_id == department_id)
-
         if parent_asset_id is not None:
             clauses.append(Asset.parent_asset_id == parent_asset_id)
 
@@ -160,7 +154,6 @@ class AssetRepository:
         criticality_rating: str | None = None,
         location_ids: list[UUID] | None = None,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
         is_archived: bool | None = False,
@@ -183,7 +176,6 @@ class AssetRepository:
             criticality_rating=criticality_rating,
             location_ids=location_ids,
             is_location_unassigned=is_location_unassigned,
-            department_id=department_id,
             parent_asset_id=parent_asset_id,
             manufacturer=manufacturer,
         )
@@ -222,7 +214,6 @@ class AssetRepository:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
             )
         )
@@ -241,7 +232,6 @@ class AssetRepository:
         criticality_rating: str | None = None,
         location_ids: list[UUID] | None = None,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
     ) -> dict[str, Any]:
@@ -273,7 +263,6 @@ class AssetRepository:
             criticality_rating=criticality_rating,
             location_ids=location_ids,
             is_location_unassigned=is_location_unassigned,
-            department_id=department_id,
             parent_asset_id=parent_asset_id,
             manufacturer=manufacturer,
         )

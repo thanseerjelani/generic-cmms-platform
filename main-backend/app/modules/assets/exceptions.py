@@ -170,12 +170,3 @@ class LocationLeafRequiredError(ValidationError):
         message: str = "Organization policy requires assets to be assigned to leaf locations only.",
     ) -> None:
         super().__init__(message)
-
-
-class DepartmentNotFoundError(NotFoundError):
-    """Raised when a specified department does not exist in the organization."""
-
-    error_code = "DEPARTMENT_NOT_FOUND"
-
-    def __init__(self, message: str = "Department not found in the organization.") -> None:
-        super().__init__(message)

@@ -33,7 +33,6 @@ import { AssetSummaryCards } from '@/features/assets/components/AssetSummaryCard
 import { AssetViewSelector } from '@/features/assets/components/AssetViewSelector';
 import { AssetExportModal } from '@/features/assets/components/dialogs/AssetExportModal';
 import { useAssetCategoriesQuery } from '@/features/assets/hooks/useAssetCategories';
-import { useAssetDepartmentsQuery } from '@/features/assets/hooks/useAssetDepartments';
 import { useAssetFilters } from '@/features/assets/hooks/useAssetFilters';
 import { useAssetsQuery } from '@/features/assets/hooks/useAssets';
 import { useAssetSummaryQuery } from '@/features/assets/hooks/useAssetSummary';
@@ -58,7 +57,6 @@ export function AssetListPage() {
   const canUpdateAsset = hasPermission('assets.update');
   const canArchiveAsset = hasPermission('assets.update');
   const canReadLocations = hasPermission('locations.read');
-  const canReadDepartments = hasPermission('departments.read');
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visibleSummaryCards, setVisibleSummaryCards] = useState<SummaryCardId[]>(() => [
@@ -81,7 +79,6 @@ export function AssetListPage() {
   const summaryQuery = useAssetSummaryQuery({ params: filters.summaryParams });
   const categoriesQuery = useAssetCategoriesQuery();
   const locationTreeQuery = useLocationTreeQuery({ enabled: canReadLocations });
-  const departmentsQuery = useAssetDepartmentsQuery(canReadDepartments);
 
   // Reconcile / clear selection whenever backend query context changes
   useEffect(() => {
@@ -281,8 +278,6 @@ export function AssetListPage() {
           isOpen={filtersOpen}
           categories={categoriesQuery.data ?? []}
           isCategoriesLoading={categoriesQuery.isLoading}
-          departments={departmentsQuery.data ?? []}
-          canReadDepartments={canReadDepartments}
           categoryFilter={filters.categoryFilter}
           onCategoryChange={filters.setCategoryFilter}
           assetLevel={filters.assetLevel}
@@ -291,8 +286,6 @@ export function AssetListPage() {
           onStatusChange={filters.setStatus}
           criticality={filters.criticality}
           onCriticalityChange={filters.setCriticality}
-          departmentId={filters.departmentId}
-          onDepartmentChange={filters.setDepartmentId}
           manufacturerInput={filters.manufacturerInput}
           onManufacturerChange={filters.setManufacturerInput}
           parentAssetIdInput={filters.parentAssetIdInput}

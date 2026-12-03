@@ -29,13 +29,12 @@ router = APIRouter(prefix="/teams", tags=["teams"])
     response_model=list[TeamOut],
     summary="List operational teams",
     description=(
-        "Query teams with optional filtering by department, operational status, user_id, or keyword search."
+        "Query teams with optional filtering by operational status, user_id, or keyword search."
     ),
 )
 async def list_teams(
     db: DbSession,
     current_user: Annotated[User, Depends(require_permission("teams.read"))],
-    department_id: UUID | None = Query(None),
     status_filter: str | None = Query(None, alias="status"),
     user_id: UUID | None = Query(None),
     search: str | None = Query(None),
@@ -44,7 +43,6 @@ async def list_teams(
     service = TeamService(db)
     return await service.list_teams(
         actor=current_user,
-        department_id=department_id,
         status=status_filter,
         user_id=user_id,
         search=search,
@@ -90,7 +88,7 @@ async def get_team(
     "/{team_id}",
     response_model=TeamDetailOut,
     summary="Update team details",
-    description="Update team name, description, or department association.",
+    description="Update team name or description.",
 )
 async def update_team(
     team_id: UUID,

@@ -207,7 +207,6 @@ class UserOut(BaseModel):
     email: str
     mobile_number: str | None = None
     employee_id: str | None = None
-    department_id: UUID | None = None
     status: str
     created_at: datetime
     last_login_at: datetime | None = None

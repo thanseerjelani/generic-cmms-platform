@@ -26,7 +26,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import openpyxl
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -41,7 +41,7 @@ from app.modules.assets.schemas.export_import import (
     AssetImportRowDiagnostic,
     AssetImportValidationResponse,
 )
-from app.modules.identity.models import AuditLog, Department, OrganizationSetting
+from app.modules.identity.models import AuditLog, OrganizationSetting
 from app.modules.locations.models.location import Location
 from app.modules.locations.repositories.location_repository import LocationRepository
 
@@ -60,7 +60,6 @@ TEMPLATE_COLUMNS: list[tuple[str, str, bool, str]] = [
     ("criticality", "Criticality", False, "High"),
     ("category_name", "Category Name", False, "Compressors & Pneumatics"),
     ("location_code", "Location Code", False, "LOC-BLD-01"),
-    ("department_code", "Department Code", False, "MAINT-ENG"),
     ("parent_asset_code", "Parent Asset Code", False, ""),
     ("manufacturer", "Manufacturer", False, "Ingersoll Rand"),
     ("model", "Model Number", False, "Nirvana 75kW"),
@@ -101,11 +100,6 @@ HEADER_SYNONYMS: dict[str, str] = {
     "location code": "location_code",
     "location_code": "location_code",
     "location": "location_code",
-    "department code": "department_code",
-    "department_code": "department_code",
-    "department name": "department_code",
-    "department_name": "department_code",
-    "department": "department_code",
     "parent asset code": "parent_asset_code",
     "parent_asset_code": "parent_asset_code",
     "parent asset": "parent_asset_code",
@@ -437,9 +431,6 @@ class AssetImportService:
         # Batched reference lookups
         categories_map = await self._batch_lookup_categories(organization_id, rows)
         locations_map = await self._batch_lookup_locations(organization_id, rows)
-        dept_codes_map, dept_names_map, dept_ambiguous_names = await self._batch_lookup_departments(
-            organization_id, rows
-        )
         parents_map = await self._batch_lookup_parents(organization_id, rows)
 
         # Batch duplicate checks
@@ -608,37 +599,7 @@ class AssetImportService:
                     else:
                         clean_row["location_id"] = str(loc_match.id)
 
-            # 7. Department Resolution
-            dept_code = r.get("department_code")
-            if not dept_code:
-                clean_row["department_id"] = None
-            else:
-                norm_dept = str(dept_code).strip().upper()
-                if norm_dept in dept_codes_map:
-                    clean_row["department_id"] = str(dept_codes_map[norm_dept].id)
-                elif norm_dept in dept_ambiguous_names:
-                    row_errors.append(
-                        AssetImportIssue(
-                            field="Department Code",
-                            message=(
-                                f"Department reference '{dept_code}' is ambiguous "
-                                "(matches multiple departments by name). Please specify the Department Code."
-                            ),
-                            code="AMBIGUOUS_DEPARTMENT",
-                        )
-                    )
-                elif norm_dept in dept_names_map:
-                    clean_row["department_id"] = str(dept_names_map[norm_dept].id)
-                else:
-                    row_errors.append(
-                        AssetImportIssue(
-                            field="Department Code",
-                            message=f"Department with code/name '{dept_code}' was not found.",
-                            code="DEPARTMENT_NOT_FOUND",
-                        )
-                    )
-
-            # 8. Parent Asset Resolution
+            # 7. Parent Asset Resolution
             parent_code = r.get("parent_asset_code")
             if not parent_code:
                 clean_row["parent_asset_id"] = None
@@ -811,13 +772,12 @@ class AssetImportService:
                 name_key = (
                     clean_row["name"].lower(),
                     clean_row.get("location_id"),
-                    clean_row.get("department_id"),
                 )
                 if name_key in existing_names:
                     row_warnings.append(
                         AssetImportIssue(
                             field="Asset Name",
-                            message=f"An asset named '{clean_row['name']}' already exists at the same location/department.",
+                            message=f"An asset named '{clean_row['name']}' already exists at the same location.",
                             code="POTENTIAL_DUPLICATE_NAME",
                         )
                     )
@@ -1126,7 +1086,6 @@ class AssetImportService:
                     if r.get("parent_asset_id")
                     else None,
                     location_id=UUID(r["location_id"]) if r.get("location_id") else None,
-                    department_id=UUID(r["department_id"]) if r.get("department_id") else None,
                     created_by_user_id=user_id,
                     updated_by_user_id=user_id,
                 )
@@ -1289,50 +1248,6 @@ class AssetImportService:
             loc_map[loc.location_code.upper()] = loc
         return loc_map
 
-    async def _batch_lookup_departments(
-        self, organization_id: UUID, rows: list[dict[str, Any]]
-    ) -> tuple[dict[str, Department], dict[str, Department], set[str]]:
-        """Fetch departments by uppercase code or uppercase name, identifying ambiguities."""
-        tokens = {
-            str(r["department_code"]).strip().upper()
-            for r in rows
-            if r.get("department_code") and str(r["department_code"]).strip()
-        }
-        if not tokens:
-            return {}, {}, set()
-
-        stmt = select(Department).where(
-            Department.organization_id == organization_id,
-            or_(
-                func.upper(Department.department_code).in_(tokens),
-                func.upper(Department.name).in_(tokens),
-            ),
-        )
-        res = await self.session.execute(stmt)
-        depts = list(res.scalars().all())
-
-        code_map: dict[str, Department] = {}
-        name_counts: dict[str, int] = {}
-        first_dept_by_name: dict[str, Department] = {}
-        ambiguous_names: set[str] = set()
-
-        for d in depts:
-            if d.department_code:
-                code_map[d.department_code.upper()] = d
-            norm_name = d.name.upper()
-            name_counts[norm_name] = name_counts.get(norm_name, 0) + 1
-            if norm_name not in first_dept_by_name:
-                first_dept_by_name[norm_name] = d
-
-        name_map: dict[str, Department] = {}
-        for norm_name, count in name_counts.items():
-            if count == 1:
-                name_map[norm_name] = first_dept_by_name[norm_name]
-            else:
-                ambiguous_names.add(norm_name)
-
-        return code_map, name_map, ambiguous_names
-
     async def _batch_lookup_parents(
         self, organization_id: UUID, rows: list[dict[str, Any]]
     ) -> dict[str, Asset]:
@@ -1374,18 +1289,18 @@ class AssetImportService:
 
     async def _batch_lookup_existing_names(
         self, organization_id: UUID, rows: list[dict[str, Any]]
-    ) -> set[tuple[str, UUID | None, UUID | None]]:
-        """Find existing (name, location_id, department_id) combinations."""
+    ) -> set[tuple[str, UUID | None]]:
+        """Find existing (name, location_id) combinations."""
         names = {
             str(r["name"]).strip().lower() for r in rows if r.get("name") and str(r["name"]).strip()
         }
         if not names:
             return set()
 
-        stmt = select(func.lower(Asset.name), Asset.location_id, Asset.department_id).where(
+        stmt = select(func.lower(Asset.name), Asset.location_id).where(
             Asset.organization_id == organization_id,
             Asset.archived_at.is_(None),
             func.lower(Asset.name).in_(names),
         )
         res = await self.session.execute(stmt)
-        return {(name, loc_id, dept_id) for name, loc_id, dept_id in res.all()}
+        return {(name, loc_id) for name, loc_id in res.all()}

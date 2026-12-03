@@ -5,21 +5,19 @@ import { Crown, Edit2, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { z } from 'zod';
 
 import { Alert } from '@/components/feedback/Alert';
-import { SelectField, TextField, TextareaField } from '@/components/forms';
+import { TextField, TextareaField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
 import { confirmAction } from '@/store/confirm.store';
 import { toast } from '@/store/toast.store';
-import type { Department, Team, TeamMember, UserListItem } from '@/types/api';
+import type { Team, TeamMember, UserListItem } from '@/types/api';
 
 const teamSchema = z.object({
   team_code: z.string().min(1, 'Team code is required').max(40),
   name: z.string().min(2, 'Team name is required').max(120),
   description: z.string().optional(),
-  department_id: z.string().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED']).default('ACTIVE'),
 });
 
@@ -32,7 +30,6 @@ export function TeamsPage() {
   const canManageMembers = hasPermission('teams.manage_members');
 
   const [teams, setTeams] = useState<Team[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [allUsers, setAllUsers] = useState<UserListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +62,6 @@ export function TeamsPage() {
       team_code: '',
       name: '',
       description: '',
-      department_id: '',
       status: 'ACTIVE',
     },
   });
@@ -73,13 +69,11 @@ export function TeamsPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [teamsData, deptsData, usersData] = await Promise.all([
+      const [teamsData, usersData] = await Promise.all([
         teamsApi.listTeams(),
-        departmentsApi.listDepartments().catch(() => []),
         usersApi.listUsers({ limit: 100 }).catch(() => ({ items: [] })),
       ]);
       setTeams(teamsData);
-      setDepartments(deptsData);
       setAllUsers(usersData.items || []);
     } catch {
       setError('Unable to load operational teams.');
@@ -101,7 +95,6 @@ export function TeamsPage() {
       team_code: '',
       name: '',
       description: '',
-      department_id: '',
       status: 'ACTIVE',
     });
     setTeamModalOpen(true);
@@ -113,7 +106,6 @@ export function TeamsPage() {
       team_code: team.team_code,
       name: team.name,
       description: team.description || '',
-      department_id: team.department_id || '',
       status: team.status,
     });
     setTeamModalOpen(true);
@@ -128,14 +120,12 @@ export function TeamsPage() {
         await teamsApi.updateTeam(editingTeam.id, {
           name: data.name,
           description: data.description || null,
-          department_id: data.department_id || null,
         });
       } else {
         await teamsApi.createTeam({
           team_code: data.team_code.toUpperCase(),
           name: data.name,
           description: data.description || null,
-          department_id: data.department_id || null,
           status: data.status,
           member_user_ids: canManageMembers && selectedMemberIds.length > 0 ? selectedMemberIds : undefined,
           lead_user_id: canManageMembers && selectedLeadId ? selectedLeadId : null,
@@ -248,7 +238,6 @@ export function TeamsPage() {
             <tr>
               <th className="px-4 py-3">Team Code</th>
               <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Department</th>
               <th className="px-4 py-3">Team Lead</th>
               <th className="px-4 py-3">Members</th>
               <th className="px-4 py-3">Status</th>
@@ -273,9 +262,6 @@ export function TeamsPage() {
               </tr>
             ) : (
               teams.map((team) => {
-                const department = team.department_id
-                  ? departments.find((d) => d.id === team.department_id)
-                  : null;
                 return (
                   <tr key={team.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3 font-mono font-semibold text-foreground">
@@ -287,18 +273,6 @@ export function TeamsPage() {
                         <div className="text-[11px] text-muted-foreground truncate max-w-xs">
                           {team.description}
                         </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {department ? (
-                        <div>
-                          <div className="font-medium text-foreground">{department.name}</div>
-                          <div className="font-mono text-[10px] text-muted-foreground">
-                            {department.department_code}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground italic">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -391,18 +365,6 @@ export function TeamsPage() {
                 placeholder="Enter Team Name"
                 error={errors.name?.message}
                 {...register('name')}
-              />
-
-              <SelectField
-                id="department_id"
-                label="Associated Department"
-                placeholder="Select department (optional)"
-                options={departments.map((d) => ({
-                  value: d.id,
-                  label: `${d.name} (${d.department_code})`,
-                }))}
-                error={errors.department_id?.message}
-                {...register('department_id')}
               />
 
               <TextareaField

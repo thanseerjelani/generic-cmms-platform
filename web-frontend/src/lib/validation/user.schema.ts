@@ -104,7 +104,6 @@ export const userEditSchema = z.object({
   preferred_display_name: z.string().max(150, 'Must not exceed 150 characters').optional().or(z.literal('')),
   mobile_number: createPhoneSchema(false),
   employee_id: z.string().optional(),
-  department_id: z.string().optional(),
 });
 
 export type UserEditFormData = z.infer<typeof userEditSchema>;
@@ -128,7 +127,6 @@ export const userInviteSchema = z.object({
   full_name: nameSchema,
   email: z.string().email('Please enter a valid email address'),
   role_code: z.string().min(1, 'Please select a role'),
-  department_id: z.string().optional(),
   mobile_number: createPhoneSchema(false),
   employee_id: z.string().optional(),
 });

@@ -15,8 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ValidationError
 from app.core.validators import EmailNormalizer, validate_e164_phone, validate_name
-from app.modules.identity.models import Department, User
-from app.modules.users.schemas import UserInviteRequest
+from app.modules.identity.models import User
 
 MAX_IMPORT_ROWS = 1000
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -28,7 +27,6 @@ TEMPLATE_COLUMNS: list[tuple[str, str, bool, str]] = [
     ("email", "Email", True, "sample.user@example.com"),
     ("employee_id", "Employee ID", False, "EMP-001"),
     ("role_code", "Role Code", True, "TECHNICIAN"),
-    ("department_code", "Department Code", False, "MAINT"),
     ("mobile_number", "Mobile Number", False, "+919547812630"),
 ]
 
@@ -45,12 +43,6 @@ HEADER_SYNONYMS: dict[str, str] = {
     "role code": "role_code",
     "role_code": "role_code",
     "role": "role_code",
-    "department code": "department_code",
-    "department_code": "department_code",
-    "dept code": "department_code",
-    "dept_code": "department_code",
-    "department": "department_code",
-    "dept": "department_code",
 }
 
 
@@ -315,20 +307,12 @@ class UserImportService:
         filename: str,
     ) -> dict[str, Any]:
         """Validate and import users in a single transaction."""
-        rows, fmt = self.parse_upload_file(raw_bytes, filename)
+        rows, _fmt = self.parse_upload_file(raw_bytes, filename)
 
         # Check for existing emails
         existing_emails_stmt = select(User.email).where(User.organization_id == organization_id)
         existing_emails_res = await self.session.execute(existing_emails_stmt)
         existing_emails = {row[0] for row in existing_emails_res.all()}
-
-        # Load organization departments for Department Code resolution
-        dept_stmt = select(Department.id, Department.department_code).where(
-            Department.organization_id == organization_id,
-            Department.status == "ACTIVE",
-        )
-        dept_res = await self.session.execute(dept_stmt)
-        departments_by_code = {row[1].upper(): row[0] for row in dept_res.all()}
 
         validated_users: list[dict[str, Any]] = []
         errors: list[dict[str, Any]] = []
@@ -382,17 +366,6 @@ class UserImportService:
             else:
                 role_code = str(role_code).strip().upper()
 
-            # Validate department_code (optional)
-            department_code = r.get("department_code")
-            department_id = None
-            if department_code and str(department_code).strip():
-                department_code = str(department_code).strip().upper()
-                department_id = departments_by_code.get(department_code)
-                if department_id is None:
-                    row_errors.append(
-                        f"Department Code '{department_code}' does not match any active department"
-                    )
-
             if row_errors:
                 failed_count += 1
                 errors.append({
@@ -407,7 +380,6 @@ class UserImportService:
                     "employee_id": employee_id,
                     "mobile_number": mobile_number,
                     "role_codes": [role_code],
-                    "department_id": department_id,
                 })
                 existing_emails.add(email)
                 created_count += 1

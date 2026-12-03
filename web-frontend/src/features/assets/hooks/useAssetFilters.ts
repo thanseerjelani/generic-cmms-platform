@@ -37,7 +37,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
   const [categoryFilter, setCategoryFilterState] = useState<string>(''); // '', 'UNASSIGNED', or UUID
   const [assetLevel, setAssetLevelState] = useState<AssetLevel | ''>('');
   const [criticality, setCriticalityState] = useState<CriticalityRating | ''>('');
-  const [departmentId, setDepartmentIdState] = useState<string>('');
   const [manufacturerInput, setManufacturerInputState] = useState<string>('');
   const [debouncedManufacturer, setDebouncedManufacturer] = useState<string>('');
   const [parentAssetIdInput, setParentAssetIdInputState] = useState<string>('');
@@ -124,11 +123,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
     setPageState(1);
   }, []);
 
-  const setDepartmentId = useCallback((value: string) => {
-    setDepartmentIdState(value);
-    setPageState(1);
-  }, []);
-
   const setManufacturerInput = useCallback((value: string) => {
     setManufacturerInputState(value);
   }, []);
@@ -190,7 +184,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
     setCategoryFilterState('');
     setAssetLevelState('');
     setCriticalityState('');
-    setDepartmentIdState('');
     setManufacturerInputState('');
     setDebouncedManufacturer('');
     setParentAssetIdInputState('');
@@ -290,10 +283,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
       params.criticality_rating = criticality;
     }
 
-    if (departmentId) {
-      params.department_id = departmentId;
-    }
-
     if (validParentAssetId) {
       params.parent_asset_id = validParentAssetId;
     }
@@ -316,7 +305,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
     categoryFilter,
     assetLevel,
     criticality,
-    departmentId,
     validParentAssetId,
     debouncedManufacturer,
     locationSelection,
@@ -348,7 +336,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
     if (categoryFilter) count += 1;
     if (assetLevel) count += 1;
     if (criticality) count += 1;
-    if (departmentId) count += 1;
     if (debouncedManufacturer) count += 1;
     if (validParentAssetId) count += 1;
     return count;
@@ -358,7 +345,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
     categoryFilter,
     assetLevel,
     criticality,
-    departmentId,
     debouncedManufacturer,
     validParentAssetId,
   ]);
@@ -394,8 +380,6 @@ export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
     setAssetLevel,
     criticality,
     setCriticality,
-    departmentId,
-    setDepartmentId,
     manufacturerInput,
     debouncedManufacturer,
     setManufacturerInput,
