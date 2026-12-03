@@ -757,6 +757,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                     <th className="px-4 py-3 bg-card">Emp Name</th>
                     <th className="px-4 py-3 bg-card">Emp ID</th>
                     <th className="px-4 py-3 bg-card">Email</th>
+                    <th className="px-4 py-3 bg-card">Phone No</th>
                     <th className="px-4 py-3 bg-card">Dept</th>
                     <th className="px-4 py-3 bg-card">Status</th>
                     <th className="px-4 py-3 bg-card text-right">Actions</th>
@@ -765,7 +766,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 <tbody className="divide-y divide-border">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
                         <div className="inline-flex items-center gap-2">
                           <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                           Loading users...
@@ -774,7 +775,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                     </tr>
                   ) : paginatedUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
                         No users found.
                       </td>
                     </tr>
@@ -789,6 +790,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                           {u.employee_id || u.user_code}
                         </td>
                         <td className="px-4 py-3 font-mono text-muted-foreground">{u.email}</td>
+                        <td className="px-4 py-3 font-mono text-muted-foreground">{u.mobile_number || '-'}</td>
                         <td className="px-4 py-3 text-muted-foreground">{departmentLabel(u.department_id)}</td>
                         <td className="px-4 py-3">
                           <span

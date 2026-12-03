@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from app.modules.documents.models.document import Document
+from app.modules.documents.models.document import Document, DocumentAsset
 
-__all__ = ["Document"]
+__all__ = ["Document", "DocumentAsset"]

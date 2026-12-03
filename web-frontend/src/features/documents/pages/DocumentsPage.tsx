@@ -1,179 +1,206 @@
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
+/**
+ * DocumentsPage — Orchestrator for the Document Management module.
+ * Coordinates:
+ * - Page action bar (Refresh, Upload Document)
+ * - Backend-aggregated 5-card KPI Summary strip & card visibility selector
+ * - Search bar, collapsible Filter panel, and List/Grid view toggle
+ * - Document cards (List & Grid views) and pagination
+ * - Upload (single & multi-file), Edit, Detail, and ConfirmDialog delete workflows
+ */
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Plus,
+  RefreshCw,
+} from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
-import { documentsApi, type Document, type DocumentCreateRequest } from '@/lib/api/documents.api';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DocumentGridView } from '@/features/documents/components/DocumentGridView';
+import { DocumentListView } from '@/features/documents/components/DocumentListView';
+import { DocumentSummaryCards } from '@/features/documents/components/DocumentSummaryCards';
+import { DocumentToolbar } from '@/features/documents/components/DocumentToolbar';
+import { DocumentDetailModal } from '@/features/documents/components/dialogs/DocumentDetailModal';
+import { EditDocumentModal } from '@/features/documents/components/dialogs/EditDocumentModal';
+import { UploadDocumentModal } from '@/features/documents/components/dialogs/UploadDocumentModal';
+import { useDeleteDocumentMutation } from '@/features/documents/hooks/useDocumentMutations';
+import {
+  useDocumentAssetOptionsQuery,
+  useDocumentUserOptionsQuery,
+} from '@/features/documents/hooks/useDocumentPickerOptions';
+import {
+  useDocumentsQuery,
+  useDocumentSummaryQuery,
+} from '@/features/documents/hooks/useDocumentsQuery';
+import type {
+  DocumentItem,
+  DocumentScope,
+  DocumentSummaryCardId,
+  DocumentViewMode,
+} from '@/features/documents/types/document.types';
+import {
+  DEFAULT_VISIBLE_SUMMARY_CARDS,
+  extractApiErrorMessage,
+} from '@/features/documents/utils/document.utils';
+import { documentsApi } from '@/lib/api/documents.api';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
 
-function DocumentsPageInternal() {
+export function DocumentsPage() {
   const { hasPermission } = useAuthStore();
   const canCreate = hasPermission('documents.create');
   const canUpdate = hasPermission('documents.update');
   const canDelete = hasPermission('documents.delete');
 
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const [total, setTotal] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Local UI state
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [documentType, setDocumentType] = useState('');
+  const [assetId, setAssetId] = useState('');
+  const [assignedUserId, setAssignedUserId] = useState('');
+  const [scope, setScope] = useState<DocumentScope | undefined>(undefined);
+  const [viewMode, setViewMode] = useState<DocumentViewMode>('list');
+  const [visibleSummaryCards, setVisibleSummaryCards] = useState<DocumentSummaryCardId[]>(() => [
+    ...DEFAULT_VISIBLE_SUMMARY_CARDS,
+  ]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
-  // Filters
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-
-  // Pagination
-  const [pageSize, setPageSize] = useState(10);
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Upload modal
+  // Dialog & action state
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadMetadata, setUploadMetadata] = useState<DocumentCreateRequest>({
-    title: '',
-    description: '',
-    category: 'GENERAL',
-    tags: [],
-  });
+  const [viewingDocument, setViewingDocument] = useState<DocumentItem | null>(null);
+  const [editingDocument, setEditingDocument] = useState<DocumentItem | null>(null);
+  const [deletingDocument, setDeletingDocument] = useState<DocumentItem | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-  // Edit modal
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editingDocument, setEditingDocument] = useState<Document | null>(null);
-  const [editMetadata, setEditMetadata] = useState<DocumentCreateRequest>({
-    title: '',
-    description: '',
-    category: 'GENERAL',
-    tags: [],
-  });
-  const [isUpdating, setIsUpdating] = useState(false);
-
-  const loadDocuments = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await documentsApi.listDocuments({
-        category: categoryFilter || undefined,
-        page: currentPage,
-        page_size: pageSize,
-      });
-      setDocuments(response.items);
-      setTotal(response.total);
-    } catch {
-      setError('Unable to load documents.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+  // Debounce search input
   useEffect(() => {
-    void loadDocuments();
-  }, [currentPage, pageSize, categoryFilter]);
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-  const handleUpload = async () => {
-    if (!selectedFile || !uploadMetadata.title) {
-      setError('Please select a file and provide a title.');
-      return;
-    }
+  const queryParams = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      document_type: documentType || undefined,
+      asset_id: assetId || undefined,
+      assigned_user_id: assignedUserId || undefined,
+      scope,
+      page,
+      page_size: pageSize,
+    }),
+    [debouncedSearch, documentType, assetId, assignedUserId, scope, page, pageSize]
+  );
 
-    setIsUploading(true);
-    setError(null);
+  const documentsQuery = useDocumentsQuery(queryParams);
+  const summaryQuery = useDocumentSummaryQuery();
+  const assetsPickerQuery = useDocumentAssetOptionsQuery(filtersOpen);
+  const usersPickerQuery = useDocumentUserOptionsQuery(filtersOpen);
+  const deleteMutation = useDeleteDocumentMutation();
+
+  const documents = documentsQuery.data?.items ?? [];
+  const total = documentsQuery.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (documentType) count += 1;
+    if (assetId) count += 1;
+    if (assignedUserId) count += 1;
+    if (scope) count += 1;
+    return count;
+  }, [documentType, assetId, assignedUserId, scope]);
+
+  const handleToggleSummaryCard = useCallback((cardId: DocumentSummaryCardId) => {
+    setVisibleSummaryCards((prev) => {
+      if (prev.includes(cardId)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((id) => id !== cardId);
+      }
+      return [...prev, cardId];
+    });
+  }, []);
+
+  const handleScopeSelect = useCallback((nextScope: DocumentScope | undefined) => {
+    setScope(nextScope);
+    setPage(1);
+  }, []);
+
+  const handleClearFilters = useCallback(() => {
+    setDocumentType('');
+    setAssetId('');
+    setAssignedUserId('');
+    setScope(undefined);
+    setPage(1);
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    void documentsQuery.refetch();
+    void summaryQuery.refetch();
+  }, [documentsQuery, summaryQuery]);
+
+  const handleDownload = useCallback(async (doc: DocumentItem) => {
+    setDownloadingId(doc.id);
     try {
-      await documentsApi.uploadDocument(selectedFile, uploadMetadata);
-      toast.success('Document uploaded successfully.');
-      setUploadModalOpen(false);
-      setSelectedFile(null);
-      setUploadMetadata({ title: '', description: '', category: 'GENERAL', tags: [] });
-      void loadDocuments();
-    } catch (err: unknown) {
-      const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to upload document.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleUpdate = async () => {
-    if (!editingDocument) return;
-
-    setIsUpdating(true);
-    setError(null);
-    try {
-      await documentsApi.updateDocument(editingDocument.id, editMetadata);
-      toast.success('Document updated successfully.');
-      setEditModalOpen(false);
-      setEditingDocument(null);
-      void loadDocuments();
-    } catch (err: unknown) {
-      const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to update document.');
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const handleDelete = async (documentId: string) => {
-    if (!confirm('Are you sure you want to delete this document?')) return;
-
-    try {
-      await documentsApi.deleteDocument(documentId);
-      toast.success('Document deleted successfully.');
-      void loadDocuments();
-    } catch (err: unknown) {
-      const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to delete document.');
-    }
-  };
-
-  const handleDownload = async (documentId: string, fileName: string) => {
-    try {
-      const blob = await documentsApi.downloadDocument(documentId);
+      const blob = await documentsApi.downloadDocument(doc.id);
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = doc.file_name;
+      link.click();
       URL.revokeObjectURL(url);
-    } catch (err: unknown) {
-      const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to download document.');
+    } catch (err) {
+      toast.error(extractApiErrorMessage(err, 'Failed to download document.'));
+    } finally {
+      setDownloadingId(null);
     }
-  };
+  }, []);
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
-  };
-
-  const totalPages = Math.ceil(total / pageSize);
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deletingDocument) return;
+    try {
+      await deleteMutation.mutateAsync(deletingDocument.id);
+      toast.success('Document deleted successfully.');
+      setDeletingDocument(null);
+    } catch (err) {
+      toast.error(extractApiErrorMessage(err, 'Failed to delete document.'));
+    }
+  }, [deleteMutation, deletingDocument]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
+    <div className="space-y-5">
+      {/* Page Header & Primary Actions */}
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted-foreground">
-          Manage organization documents, files, and attachments.
-          <span className="ml-1 font-medium text-foreground">({total})</span>
+          Manage organization documents, technical manuals, and linked asset records.
         </p>
 
         <div className="flex items-center gap-2">
           <Button
+            type="button"
             variant="outline"
             size="sm"
-            onClick={() => void loadDocuments()}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
+            onClick={handleRefresh}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
             Refresh
           </Button>
           {canCreate && (
             <Button
+              type="button"
               variant="primary"
               size="sm"
               onClick={() => setUploadModalOpen(true)}
               leftIcon={<Plus className="h-4 w-4" />}
+              data-testid="open-upload-document-btn"
             >
               Upload Document
             </Button>
@@ -181,357 +208,226 @@ function DocumentsPageInternal() {
         </div>
       </div>
 
-      {error && (
-        <Alert type="error" title="Document Management Alert">
-          {error}
+      {/* 5-Card KPI Summary Strip + Card Visibility Selector */}
+      <DocumentSummaryCards
+        summary={summaryQuery.data}
+        isLoading={summaryQuery.isLoading}
+        isError={summaryQuery.isError}
+        error={summaryQuery.error}
+        onRetry={() => void summaryQuery.refetch()}
+        visibleCards={visibleSummaryCards}
+        onToggleCard={handleToggleSummaryCard}
+        activeScope={scope}
+        onScopeSelect={handleScopeSelect}
+      />
+
+      {/* Search, Filters & View Mode Switcher */}
+      <DocumentToolbar
+        search={searchInput}
+        onSearchChange={setSearchInput}
+        filtersOpen={filtersOpen}
+        onToggleFilters={() => setFiltersOpen((prev) => !prev)}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        documentType={documentType}
+        onDocumentTypeChange={(val) => {
+          setDocumentType(val);
+          setPage(1);
+        }}
+        assetId={assetId}
+        onAssetIdChange={(val) => {
+          setAssetId(val);
+          setPage(1);
+        }}
+        assignedUserId={assignedUserId}
+        onAssignedUserIdChange={(val) => {
+          setAssignedUserId(val);
+          setPage(1);
+        }}
+        scope={scope}
+        onScopeChange={handleScopeSelect}
+        onClearFilters={handleClearFilters}
+        activeFilterCount={activeFilterCount}
+        assets={assetsPickerQuery.data ?? []}
+        users={usersPickerQuery.data ?? []}
+      />
+
+      {/* List Query Error */}
+      {documentsQuery.isError && (
+        <Alert type="error" title="Unable to load documents" data-testid="documents-list-error">
+          {extractApiErrorMessage(documentsQuery.error, 'An error occurred while loading documents.')}
         </Alert>
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="Search by title..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-10 w-full rounded-md border border-border bg-card pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+      {/* Content Area */}
+      {documentsQuery.isLoading && documents.length === 0 ? (
+        <div className="space-y-2.5" data-testid="documents-loading-skeleton">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="flex h-[72px] items-center justify-between rounded-lg border border-border bg-card px-4 shadow-card"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="h-10 w-10 animate-pulse rounded-lg bg-muted" />
+                <div className="space-y-2">
+                  <div className="h-4 w-48 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-28 animate-pulse rounded bg-muted" />
+                </div>
+              </div>
+              <div className="h-8 w-24 animate-pulse rounded bg-muted" />
+            </div>
+          ))}
         </div>
-
-        <select
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="h-10 rounded-md border border-border bg-card px-3 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      ) : documents.length === 0 ? (
+        <div
+          data-testid="documents-empty-state"
+          className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center shadow-card"
         >
-          <option value="">All Categories</option>
-          <option value="GENERAL">General</option>
-          <option value="POLICY">Policy</option>
-          <option value="MANUAL">Manual</option>
-          <option value="REPORT">Report</option>
-          <option value="CERTIFICATE">Certificate</option>
-        </select>
-
-        <Button variant="secondary" size="md" onClick={loadDocuments} leftIcon={<Search className="h-3.5 w-3.5" />}>
-          Filter
-        </Button>
-      </div>
-
-      {/* Documents Table */}
-      <div className="rounded-md border border-border bg-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <div className="max-h-[500px] overflow-y-auto">
-            <table className="w-full text-left text-xs sticky-header">
-              <thead className="border-b border-border bg-card font-mono text-[11px] font-semibold text-muted-foreground uppercase sticky top-0 z-10">
-                <tr>
-                  <th className="px-4 py-3 bg-card">Title</th>
-                  <th className="px-4 py-3 bg-card">Category</th>
-                  <th className="px-4 py-3 bg-card">File Name</th>
-                  <th className="px-4 py-3 bg-card">Size</th>
-                  <th className="px-4 py-3 bg-card">Type</th>
-                  <th className="px-4 py-3 bg-card">Uploaded</th>
-                  <th className="px-4 py-3 bg-card text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                      <div className="inline-flex items-center gap-2">
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                        Loading documents...
-                      </div>
-                    </td>
-                  </tr>
-                ) : documents.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                      No documents found.
-                    </td>
-                  </tr>
-                ) : (
-                  documents.map((doc) => (
-                    <tr key={doc.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-medium text-foreground">{doc.title}</td>
-                      <td className="px-4 py-3">
-                        <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground border border-border/60">
-                          {doc.category}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{doc.file_name}</td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{formatFileSize(doc.file_size_bytes)}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{doc.content_type}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{new Date(doc.created_at).toLocaleDateString()}</td>
-                      <td className="px-4 py-3 text-right space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDownload(doc.id, doc.file_name)}
-                          leftIcon={<Download className="h-3.5 w-3.5" />}
-                        >
-                          Download
-                        </Button>
-                        {canUpdate && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setEditingDocument(doc);
-                              setEditMetadata({
-                                title: doc.title,
-                                description: doc.description || '',
-                                category: doc.category,
-                                tags: doc.tags || [],
-                              });
-                              setEditModalOpen(true);
-                            }}
-                          >
-                            Edit
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(doc.id)}
-                            title="Delete document"
-                            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <FileText className="h-6 w-6" aria-hidden="true" />
           </div>
-        </div>
-
-        {/* Pagination */}
-        {total > 0 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Rows per page:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
+          <h3 className="text-sm font-semibold text-foreground">No documents found</h3>
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+            {debouncedSearch || activeFilterCount > 0
+              ? 'Try adjusting your search query or clearing active filters.'
+              : 'Upload your first document or select multiple files to get started.'}
+          </p>
+          <div className="mt-4 flex items-center gap-2">
+            {(debouncedSearch || activeFilterCount > 0) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchInput('');
+                  handleClearFilters();
                 }}
-                className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value={10}>10</option>
-                <option value={15}>15</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                Page {currentPage} of {totalPages}
-              </span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                  aria-label="Previous page"
-                  className="px-2 py-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage >= totalPages}
-                  aria-label="Next page"
-                  className="px-2 py-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Upload Modal */}
-      {uploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-            onClick={() => setUploadModalOpen(false)}
-          />
-          <div className="relative w-full max-w-lg rounded-lg border border-border bg-card p-6 shadow-xl z-10 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-foreground">Upload Document</h2>
-              <button
-                type="button"
-                onClick={() => setUploadModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">File</label>
-                <input
-                  type="file"
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Title *</label>
-                <input
-                  type="text"
-                  value={uploadMetadata.title}
-                  onChange={(e) => setUploadMetadata({ ...uploadMetadata, title: e.target.value })}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  placeholder="Document title"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Description</label>
-                <textarea
-                  value={uploadMetadata.description}
-                  onChange={(e) => setUploadMetadata({ ...uploadMetadata, description: e.target.value })}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  placeholder="Document description"
-                  rows={3}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Category</label>
-                <select
-                  value={uploadMetadata.category}
-                  onChange={(e) => setUploadMetadata({ ...uploadMetadata, category: e.target.value })}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="GENERAL">General</option>
-                  <option value="POLICY">Policy</option>
-                  <option value="MANUAL">Manual</option>
-                  <option value="REPORT">Report</option>
-                  <option value="CERTIFICATE">Certificate</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-4 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setUploadModalOpen(false)}
-              >
-                Cancel
+                Reset Filters
               </Button>
+            )}
+            {canCreate && (
               <Button
                 type="button"
                 variant="primary"
                 size="sm"
-                disabled={isUploading}
-                isLoading={isUploading}
-                onClick={handleUpload}
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => setUploadModalOpen(true)}
               >
-                Upload
+                Upload Document
               </Button>
-            </div>
+            )}
           </div>
         </div>
-      )}
+      ) : (
+        <>
+          {viewMode === 'list' ? (
+            <DocumentListView
+              documents={documents}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              downloadingId={downloadingId}
+              onDownload={handleDownload}
+              onView={setViewingDocument}
+              onEdit={setEditingDocument}
+              onDelete={setDeletingDocument}
+            />
+          ) : (
+            <DocumentGridView
+              documents={documents}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              downloadingId={downloadingId}
+              onDownload={handleDownload}
+              onView={setViewingDocument}
+              onEdit={setEditingDocument}
+              onDelete={setDeletingDocument}
+            />
+          )}
 
-      {/* Edit Modal */}
-      {editModalOpen && editingDocument && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-            onClick={() => setEditModalOpen(false)}
-          />
-          <div className="relative w-full max-w-lg rounded-lg border border-border bg-card p-6 shadow-xl z-10 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-foreground">Edit Document</h2>
-              <button
-                type="button"
-                onClick={() => setEditModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Title</label>
-                <input
-                  type="text"
-                  value={editMetadata.title}
-                  onChange={(e) => setEditMetadata({ ...editMetadata, title: e.target.value })}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Description</label>
-                <textarea
-                  value={editMetadata.description}
-                  onChange={(e) => setEditMetadata({ ...editMetadata, description: e.target.value })}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  rows={3}
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-foreground mb-1 block">Category</label>
+          {/* Pagination */}
+          {total > pageSize && (
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>Rows per page:</span>
                 <select
-                  value={editMetadata.category}
-                  onChange={(e) => setEditMetadata({ ...editMetadata, category: e.target.value })}
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  aria-label="Documents per page"
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
                 >
-                  <option value="GENERAL">General</option>
-                  <option value="POLICY">Policy</option>
-                  <option value="MANUAL">Manual</option>
-                  <option value="REPORT">Report</option>
-                  <option value="CERTIFICATE">Certificate</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
                 </select>
+                <span className="font-mono tabular-nums">
+                  ({total.toLocaleString()} total)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  Page {page} of {totalPages}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    aria-label="Previous page"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    aria-label="Next page"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-4 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditModalOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                disabled={isUpdating}
-                isLoading={isUpdating}
-                onClick={handleUpdate}
-              >
-                Save Changes
-              </Button>
-            </div>
-          </div>
-        </div>
+          )}
+        </>
       )}
+
+      {/* Dialogs */}
+      <UploadDocumentModal isOpen={uploadModalOpen} onClose={() => setUploadModalOpen(false)} />
+
+      <DocumentDetailModal
+        document={viewingDocument}
+        canUpdate={canUpdate}
+        onClose={() => setViewingDocument(null)}
+        onDownload={handleDownload}
+        onEdit={setEditingDocument}
+      />
+
+      <EditDocumentModal
+        document={editingDocument}
+        onClose={() => setEditingDocument(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={deletingDocument !== null}
+        onClose={() => setDeletingDocument(null)}
+        onConfirm={handleConfirmDelete}
+        variant="destructive"
+        title="Delete Document"
+        description={
+          deletingDocument
+            ? `Are you sure you want to permanently delete "${deletingDocument.title}"? This action cannot be undone.`
+            : undefined
+        }
+        confirmText="Delete Document"
+        isLoading={deleteMutation.isPending}
+      />
     </div>
   );
-}
-
-export function DocumentsPage() {
-  return <DocumentsPageInternal />;
 }
