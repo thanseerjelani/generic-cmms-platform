@@ -191,6 +191,7 @@ class InvitationOut(BaseModel):
     user_id: UUID
     invited_by_user_id: UUID
     email: str
+    full_name: str = ""
     status: str
     expires_at: datetime
     accepted_at: datetime | None = None

@@ -173,6 +173,17 @@ export const usersApi = {
     return res.data;
   },
 
+  bulkUploadUsers: async (file: File): Promise<{ message: string; created_count: number; failed_count: number; errors?: any[] }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<{ message: string; created_count: number; failed_count: number; errors?: any[] }>('/users/bulk-upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return res.data;
+  },
+
   acceptInvitation: async (
     payload: AcceptInvitationRequest
   ): Promise<{ message: string; user_id: string; email: string }> => {

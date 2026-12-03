@@ -382,10 +382,10 @@ export function DepartmentsPage() {
     setIsSubmittingDept(true);
 
     try {
-      await departmentsApi.updateDepartment(editingDept.id, {
-        name: data.name,
-        description: data.description || null,
-        status: data.status,
+        await departmentsApi.updateDepartment(editingDept.id, {
+          name: data.name,
+          description: data.description || null,
+          status: data.status,
         default_location_id: editLocation.location_id,
         address: editLocation.address.trim() || null,
       });
@@ -792,14 +792,14 @@ export function DepartmentsPage() {
       {/* ── Departments Management ─────────────────────────────────────────── */}
       <section className="rounded-xl border border-border bg-card shadow-card overflow-hidden">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between px-5 py-4 border-b border-border/70">
-          <div>
+        <div>
             <h2 className="text-base font-bold text-foreground font-display tracking-tight">
               Departments Management
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Manage organization departments and their settings
-            </p>
-          </div>
+          </p>
+        </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <div className="relative min-w-[12rem] flex-1 sm:flex-none sm:w-56">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -833,15 +833,15 @@ export function DepartmentsPage() {
               Refresh
             </Button>
             {canManageDepartments && (
-              <Button
-                variant="primary"
-                size="sm"
+          <Button
+            variant="primary"
+            size="sm"
                 onClick={openCreateDeptModal}
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
-              >
+          >
                 Add Department
-              </Button>
-            )}
+          </Button>
+        )}
             <button
               type="button"
               onClick={() => setDeptSectionOpen((o) => !o)}
@@ -855,7 +855,7 @@ export function DepartmentsPage() {
               )}
             </button>
           </div>
-        </div>
+      </div>
 
         {deptSectionOpen && (
           <div className="p-5">
@@ -898,19 +898,19 @@ export function DepartmentsPage() {
             ) : (
               <div className="rounded-lg border border-border overflow-x-auto">
                 <table className="w-full min-w-[56rem] text-left text-xs">
-                  <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
-                    <tr>
+          <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
+            <tr>
                       <th className="px-4 py-3 w-14">Sl No.</th>
-                      <th className="px-4 py-3">Code</th>
-                      <th className="px-4 py-3">Name</th>
-                      <th className="px-4 py-3">Description</th>
+              <th className="px-4 py-3">Code</th>
+              <th className="px-4 py-3">Name</th>
+              <th className="px-4 py-3">Description</th>
                       <th className="px-4 py-3">Location</th>
                       <th className="px-4 py-3">Address</th>
-                      <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Status</th>
                       {canManageDepartments && <th className="px-4 py-3 text-right">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
                     {pagedDepartments.map((dept, index) => {
                       const slNo = (Math.min(deptPage, deptTotalPages) - 1) * TABLE_PAGE_SIZE + index + 1;
                       return (
@@ -927,13 +927,13 @@ export function DepartmentsPage() {
                         }}
                       >
                         <td className="px-4 py-3 font-mono text-muted-foreground">{slNo}</td>
-                        <td className="px-4 py-3 font-mono font-semibold text-foreground">
-                          {dept.department_code}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-foreground">{dept.name}</td>
-                        <td className="px-4 py-3 text-muted-foreground max-w-xs truncate">
-                          {dept.description || '—'}
-                        </td>
+                  <td className="px-4 py-3 font-mono font-semibold text-foreground">
+                    {dept.department_code}
+                  </td>
+                  <td className="px-4 py-3 font-medium text-foreground">{dept.name}</td>
+                  <td className="px-4 py-3 text-muted-foreground max-w-xs truncate">
+                    {dept.description || '—'}
+                  </td>
                         <td className="px-4 py-3">
                           {dept.default_location_name ? (
                             <div>
@@ -952,25 +952,25 @@ export function DepartmentsPage() {
                         </td>
                         <td className="px-4 py-3 text-muted-foreground max-w-[12rem] truncate">
                           {dept.address || '—'}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                              dept.status === 'ACTIVE'
-                                ? 'bg-success/10 text-success'
-                                : 'bg-muted text-muted-foreground'
-                            }`}
-                          >
-                            {dept.status}
-                          </span>
-                        </td>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        dept.status === 'ACTIVE'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {dept.status}
+                    </span>
+                  </td>
                         {canManageDepartments && (
                           <td
                             className="px-4 py-3 text-right"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <button
-                              type="button"
+                      <button
+                        type="button"
                               ref={(el) => {
                                 deptActionBtnRefs.current[dept.id] = el;
                               }}
@@ -984,7 +984,7 @@ export function DepartmentsPage() {
                               aria-haspopup="menu"
                             >
                               <MoreVertical className="h-3.5 w-3.5" />
-                            </button>
+                      </button>
                           </td>
                         )}
                       </tr>
@@ -1009,15 +1009,15 @@ export function DepartmentsPage() {
                         </span>
                       </span>
                       <div className="flex items-center gap-1">
-                        <button
-                          type="button"
+                      <button
+                        type="button"
                           onClick={() => setDeptPage((p) => Math.max(1, p - 1))}
                           disabled={Math.min(deptPage, deptTotalPages) <= 1}
                           aria-label="Previous departments page"
                           className="px-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
                         >
                           &lt;
-                        </button>
+                      </button>
                         <button
                           type="button"
                           onClick={() => setDeptPage((p) => Math.min(deptTotalPages, p + 1))}
@@ -1172,8 +1172,8 @@ export function DepartmentsPage() {
                           <th className="px-4 py-3">Status</th>
                           {canManageShifts && (
                             <th className="px-4 py-3 text-right">Actions</th>
-                          )}
-                        </tr>
+                  )}
+                </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
                         {pagedDepartmentShifts.map((shift, index) => {
@@ -1239,13 +1239,13 @@ export function DepartmentsPage() {
                           </tr>
                           );
                         })}
-                      </tbody>
-                    </table>
+          </tbody>
+        </table>
                     {departmentShifts.length > TABLE_PAGE_SIZE && (
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border bg-muted/20 px-3 py-2 text-xs">
                         <div className="text-muted-foreground font-mono">
                           {`Showing ${(Math.min(shiftPage, shiftTotalPages) - 1) * TABLE_PAGE_SIZE + 1} to ${Math.min(Math.min(shiftPage, shiftTotalPages) * TABLE_PAGE_SIZE, departmentShifts.length)} of ${departmentShifts.length} records`}
-                        </div>
+      </div>
                         <div className="flex items-center gap-2 self-end sm:self-auto">
                           <span className="text-muted-foreground">
                             Page{' '}
@@ -1391,55 +1391,55 @@ export function DepartmentsPage() {
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-foreground">
+              <h2 className="font-display text-base font-bold text-foreground">
               {editingDept ? 'Edit Department' : 'Create Departments'}
-            </h2>
+              </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {editingDept
                 ? 'Update department details for your organization'
                 : 'Add one or more departments, then create them all at once'}
             </p>
           </div>
-          <button
-            type="button"
+              <button
+                type="button"
             onClick={() => {
               setDeptModalOpen(false);
               setDeptDrafts([emptyDeptDraft()]);
             }}
-            className="rounded p-1 text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+                className="rounded p-1 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
         {editingDept ? (
           <form onSubmit={handleSubmit(onSubmitDept)} className="space-y-4" noValidate>
-            <TextField
-              id="department_code"
-              label="Department Code"
-              required
+              <TextField
+                id="department_code"
+                label="Department Code"
+                required
               disabled
               placeholder="e.g., DEPT01"
-              error={errors.department_code?.message}
-              {...register('department_code')}
-            />
+                error={errors.department_code?.message}
+                {...register('department_code')}
+              />
 
-            <TextField
-              id="name"
-              label="Department Name"
-              required
+              <TextField
+                id="name"
+                label="Department Name"
+                required
               placeholder="e.g., Electrical Dept."
-              error={errors.name?.message}
-              {...register('name')}
-            />
+                error={errors.name?.message}
+                {...register('name')}
+              />
 
-            <TextareaField
-              id="description"
-              label="Description"
+              <TextareaField
+                id="description"
+                label="Description"
               placeholder="Enter department description..."
-              error={errors.description?.message}
-              {...register('description')}
-            />
+                error={errors.description?.message}
+                {...register('description')}
+              />
 
             <div>
               <label className="mb-1 block text-xs font-medium text-foreground">
@@ -1498,32 +1498,32 @@ export function DepartmentsPage() {
               />
             </div>
 
-            <SelectField
-              id="status"
-              label="Operational Status"
-              options={[
-                { value: 'ACTIVE', label: 'Active' },
-                { value: 'INACTIVE', label: 'Inactive' },
-                { value: 'ARCHIVED', label: 'Archived' },
-              ]}
-              error={errors.status?.message}
-              {...register('status')}
-            />
+                <SelectField
+                  id="status"
+                  label="Operational Status"
+                  options={[
+                    { value: 'ACTIVE', label: 'Active' },
+                    { value: 'INACTIVE', label: 'Inactive' },
+                    { value: 'ARCHIVED', label: 'Archived' },
+                  ]}
+                  error={errors.status?.message}
+                  {...register('status')}
+                />
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-border">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                 onClick={() => setDeptModalOpen(false)}
-              >
-                Cancel
-              </Button>
+                >
+                  Cancel
+                </Button>
               <Button type="submit" variant="primary" size="sm" isLoading={isSubmittingDept}>
                 Save Changes
-              </Button>
-            </div>
-          </form>
+                </Button>
+              </div>
+            </form>
         ) : (
           <div className="space-y-4">
             <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
@@ -1546,7 +1546,7 @@ export function DepartmentsPage() {
                         <X className="h-3.5 w-3.5" />
                       </button>
                     )}
-                  </div>
+          </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
@@ -1562,7 +1562,7 @@ export function DepartmentsPage() {
                         placeholder="e.g., DEPT01"
                         className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                       />
-                    </div>
+        </div>
 
                     <div>
                       <label className="mb-1 block text-xs font-medium text-foreground">
@@ -1632,8 +1632,8 @@ export function DepartmentsPage() {
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                    </div>
+      )}
+    </div>
                   </div>
 
                   <div>
