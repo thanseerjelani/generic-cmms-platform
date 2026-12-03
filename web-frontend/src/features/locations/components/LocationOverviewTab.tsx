@@ -178,18 +178,10 @@ export const LocationOverviewTab: React.FC<LocationOverviewTabProps> = ({
         <div className="rounded-lg border border-border bg-card p-5 shadow-xs space-y-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground font-mono flex items-center gap-2 border-b border-border/80 pb-2">
             <Building className="h-4 w-4 text-primary" />
-            Operations & Department
+            Operations
           </h3>
 
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-            <div className="col-span-2">
-              <dt className="text-muted-foreground">Owning Department</dt>
-              <dd className="mt-0.5 font-medium text-foreground">
-                {location.department_name || (
-                  <span className="text-muted-foreground">Not assigned</span>
-                )}
-              </dd>
-            </div>
 
             <div className="col-span-2">
               <dt className="text-muted-foreground">Physical Address</dt>

@@ -4,7 +4,7 @@ import type { Shift } from '@/types/api';
 export const shiftsApi = {
   listShifts: async (params?: {
     status?: string;
-    department_id?: string;
+    search?: string;
     limit?: number;
     offset?: number;
   }): Promise<Shift[]> => {
@@ -24,7 +24,6 @@ export const shiftsApi = {
     end_time: string;
     crosses_midnight?: boolean;
     working_days?: number[];
-    department_id?: string | null;
     status?: 'ACTIVE' | 'INACTIVE';
   }): Promise<Shift> => {
     const res = await apiClient.post<Shift>('/shifts', payload);

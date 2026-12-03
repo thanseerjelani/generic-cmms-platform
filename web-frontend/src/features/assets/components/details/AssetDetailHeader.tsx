@@ -7,7 +7,6 @@ import React from 'react';
 import {
   Archive,
   ArrowRightLeft,
-  Building2,
   FolderTree,
   MapPin,
   Pencil,
@@ -167,15 +166,6 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
             <span className="italic text-muted-foreground">No Location Assigned</span>
           )}
         </div>
-
-        {/* Department */}
-        {asset.department && (
-          <div className="flex items-center gap-1.5 border-l border-border pl-2.5">
-            <Building2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            <span className="text-muted-foreground">Department:</span>
-            <span className="font-medium text-foreground">{asset.department.name}</span>
-          </div>
-        )}
 
         {/* Direct Parent Asset Link */}
         {asset.parent && (

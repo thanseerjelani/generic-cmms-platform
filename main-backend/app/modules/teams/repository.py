@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import func, or_, select, update
 
-from app.modules.identity.models import AuditLog, Department, Team, TeamMembership, User
+from app.modules.identity.models import AuditLog, Team, TeamMembership, User
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +47,6 @@ class TeamRepository:
     async def list_teams(
         self,
         organization_id: UUID,
-        department_id: UUID | None = None,
         status: str | None = None,
         user_id: UUID | None = None,
         search: str | None = None,
@@ -74,8 +73,6 @@ class TeamRepository:
             .where(Team.organization_id == organization_id)
         )
 
-        if department_id is not None:
-            stmt = stmt.where(Team.department_id == department_id)
         if status is not None:
             stmt = stmt.where(Team.status == status)
         if user_id is not None:
@@ -99,7 +96,6 @@ class TeamRepository:
         team_code: str,
         name: str,
         description: str | None = None,
-        department_id: UUID | None = None,
         status: str = "ACTIVE",
     ) -> Team:
         """Create and persist a new team entity."""
@@ -108,7 +104,6 @@ class TeamRepository:
             team_code=team_code,
             name=name,
             description=description,
-            department_id=department_id,
             status=status,
         )
         self.session.add(team)
@@ -192,14 +187,6 @@ class TeamRepository:
     async def get_user_in_organization(self, user_id: UUID, organization_id: UUID) -> User | None:
         """Fetch user by ID ensuring matching organization."""
         stmt = select(User).where(User.id == user_id, User.organization_id == organization_id)
-        res = await self.session.execute(stmt)
-        return res.scalar_one_or_none()
-
-    async def get_department(self, department_id: UUID, organization_id: UUID) -> Department | None:
-        """Fetch department by ID ensuring matching organization."""
-        stmt = select(Department).where(
-            Department.id == department_id, Department.organization_id == organization_id
-        )
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
 

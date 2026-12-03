@@ -15,7 +15,6 @@ from app.modules.assets.models.asset_attachment import AssetAttachment
 from app.modules.assets.models.asset_status_history import AssetStatusHistory
 from app.modules.attachments.models.file_object import FileObject
 from app.modules.identity.models import User
-from app.modules.locations.models.location import LocationAttachment
 
 
 class AssetRepository:
@@ -63,7 +62,6 @@ class AssetRepository:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
                 selectinload(Asset.children),
             )
@@ -84,7 +82,6 @@ class AssetRepository:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
             )
         )
@@ -102,7 +99,6 @@ class AssetRepository:
         criticality_rating: str | None = None,
         location_ids: list[UUID] | None = None,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
     ) -> list[Any]:
@@ -138,9 +134,6 @@ class AssetRepository:
         elif location_ids is not None:
             clauses.append(Asset.location_id.in_(location_ids))
 
-        if department_id is not None:
-            clauses.append(Asset.department_id == department_id)
-
         if parent_asset_id is not None:
             clauses.append(Asset.parent_asset_id == parent_asset_id)
 
@@ -161,7 +154,6 @@ class AssetRepository:
         criticality_rating: str | None = None,
         location_ids: list[UUID] | None = None,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
         is_archived: bool | None = False,
@@ -184,7 +176,6 @@ class AssetRepository:
             criticality_rating=criticality_rating,
             location_ids=location_ids,
             is_location_unassigned=is_location_unassigned,
-            department_id=department_id,
             parent_asset_id=parent_asset_id,
             manufacturer=manufacturer,
         )
@@ -223,7 +214,6 @@ class AssetRepository:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
             )
         )
@@ -242,7 +232,6 @@ class AssetRepository:
         criticality_rating: str | None = None,
         location_ids: list[UUID] | None = None,
         is_location_unassigned: bool = False,
-        department_id: UUID | None = None,
         parent_asset_id: UUID | None = None,
         manufacturer: str | None = None,
     ) -> dict[str, Any]:
@@ -274,7 +263,6 @@ class AssetRepository:
             criticality_rating=criticality_rating,
             location_ids=location_ids,
             is_location_unassigned=is_location_unassigned,
-            department_id=department_id,
             parent_asset_id=parent_asset_id,
             manufacturer=manufacturer,
         )
@@ -535,22 +523,13 @@ class AssetRepository:
         file_object_id: UUID,
         excluding_attachment_id: UUID | None = None,
     ) -> bool:
-        """Check if file_object_id is attached to any other asset or location record."""
-        stmt_assets = select(func.count(AssetAttachment.id)).where(
-            AssetAttachment.file_object_id == file_object_id
-        )
-        if excluding_attachment_id:
-            stmt_assets = stmt_assets.where(AssetAttachment.id != excluding_attachment_id)
-        res_assets = await self.session.execute(stmt_assets)
-        count_assets = res_assets.scalar_one() or 0
+        """Check if file_object_id is attached to any other asset, location, or material record."""
+        from app.modules.attachments.repositories.file_repository import FileRepository
 
-        stmt_locs = select(func.count(LocationAttachment.id)).where(
-            LocationAttachment.file_object_id == file_object_id
+        return await FileRepository(self.session).is_file_referenced(
+            file_object_id,
+            excluding_asset_attachment_id=excluding_attachment_id,
         )
-        res_locs = await self.session.execute(stmt_locs)
-        count_locs = res_locs.scalar_one() or 0
-
-        return (count_assets + count_locs) > 0
 
     async def list_available_files(
         self,

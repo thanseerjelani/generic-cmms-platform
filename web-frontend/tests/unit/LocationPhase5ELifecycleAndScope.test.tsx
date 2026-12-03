@@ -91,7 +91,6 @@ const testUser: UserDetail = {
   full_name: 'Jane Technician',
   mobile_number: null,
   employee_id: null,
-  department_id: null,
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: null,
@@ -1228,7 +1227,6 @@ describe('Phase 5E: Lifecycle Operations, Subtree Management & User Location Sco
       full_name: 'Target Employee',
       mobile_number: null,
       employee_id: 'EMP-01',
-      department_id: null,
       status: 'ACTIVE',
       force_password_change: false,
       email_verified_at: null,
@@ -1272,9 +1270,6 @@ describe('Phase 5E: Lifecycle Operations, Subtree Management & User Location Sco
           return Promise.resolve({ data: fullMockUser });
         }
         if (url.includes('/roles')) {
-          return Promise.resolve({ data: [] });
-        }
-        if (url.includes('/departments')) {
           return Promise.resolve({ data: [] });
         }
         return Promise.resolve({ data: {} });

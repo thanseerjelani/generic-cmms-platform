@@ -15,7 +15,6 @@ import { ToastHost } from '@/components/feedback/ToastHost';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { assetsApi } from '@/lib/api/assets.api';
 import { locationsApi } from '@/lib/api/locations.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useAuthStore } from '@/store/auth.store';
 import { useToastStore } from '@/store/toast.store';
 import type {
@@ -27,7 +26,6 @@ import type {
   PaginatedAssetListResponse,
 } from '@/features/assets/types/asset.types';
 import type { LocationTreeNode } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 vi.mock('@/lib/api/assets.api', () => ({
   assetsApi: {
@@ -51,12 +49,6 @@ vi.mock('@/lib/api/assets.api', () => ({
 vi.mock('@/lib/api/locations.api', () => ({
   locationsApi: {
     getLocationTree: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -113,21 +105,6 @@ const mockLocationTree: LocationTreeNode[] = [
   },
 ];
 
-const mockDepartments: Department[] = [
-  {
-    id: 'dept-1',
-    organization_id: 'org-1',
-    department_code: 'MNT',
-    name: 'Mechanical Maintenance',
-    description: null,
-    default_location_id: null,
-    address: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-];
-
 const mockListItems: AssetListItem[] = [
   {
     id: 'asset-self',
@@ -139,7 +116,6 @@ const mockListItems: AssetListItem[] = [
     status: 'ACTIVE',
     criticality_rating: 'HIGH',
     location: { id: 'loc-bay-1', location_code: 'BAY-1', name: 'Machining Bay 1' },
-    department: { id: 'dept-1', name: 'Mechanical Maintenance' },
     parent: null,
     manufacturer: 'Schuler',
     model: 'HP-500',
@@ -158,7 +134,6 @@ const mockListItems: AssetListItem[] = [
     status: 'ACTIVE',
     criticality_rating: null,
     location: { id: 'loc-bay-1', location_code: 'BAY-1', name: 'Machining Bay 1' },
-    department: null,
     parent: {
       id: 'asset-self',
       asset_code: 'ASSET-000010',
@@ -182,7 +157,6 @@ const mockListItems: AssetListItem[] = [
     status: 'ACTIVE',
     criticality_rating: null,
     location: { id: 'loc-plant-a', location_code: 'PLT-A', name: 'Plant A' },
-    department: null,
     parent: null,
     manufacturer: 'Bosch',
     model: 'PK-9',
@@ -238,7 +212,6 @@ const mockAssetDetail: AssetDetail = {
   capacity_unit: 'strokes/hr',
   parent: null,
   location: { id: 'loc-bay-1', location_code: 'BAY-1', name: 'Machining Bay 1' },
-  department: { id: 'dept-1', name: 'Mechanical Maintenance' },
   children: [
     {
       id: 'asset-child-1',
@@ -328,7 +301,6 @@ describe('MaintOps AM-4B: Create / Edit Asset Form & Category Manager Modal', ()
     vi.mocked(assetsApi.getAsset).mockResolvedValue(mockAssetDetail);
     vi.mocked(assetsApi.getAssetHierarchy).mockResolvedValue(mockHierarchyResponse);
     vi.mocked(locationsApi.getLocationTree).mockResolvedValue(mockLocationTree);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue(mockDepartments);
   });
 
   // ── 1. Create Asset Access & Form Validation ───────────────────────────────
@@ -341,7 +313,7 @@ describe('MaintOps AM-4B: Create / Edit Asset Form & Category Manager Modal', ()
   });
 
   it('validates required Asset Name, enforces Capacity Unit pairing, and checks exact V1 defaults & enums', async () => {
-    setUserWithPermissions(['assets.read', 'assets.create', 'locations.read', 'departments.read']);
+    setUserWithPermissions(['assets.read', 'assets.create', 'locations.read']);
     renderRoutes('/assets/new');
 
     expect(await screen.findByTestId('asset-create-page')).toBeInTheDocument();
@@ -415,9 +387,6 @@ describe('MaintOps AM-4B: Create / Edit Asset Form & Category Manager Modal', ()
     renderRoutes('/assets/new');
     await screen.findByTestId('asset-create-page');
 
-    // Without departments.read, Department shows unavailable state without breaking the form
-    expect(screen.getByTestId('asset-department-unavailable')).toBeInTheDocument();
-
     fireEvent.change(screen.getByTestId('asset-name-input'), {
       target: { value: '  Rotary Compressor Unit  ' },
     });
@@ -454,7 +423,6 @@ describe('MaintOps AM-4B: Create / Edit Asset Form & Category Manager Modal', ()
           criticality_rating: null,
           location_id: 'loc-bay-1',
           parent_asset_id: 'asset-other-plant',
-          department_id: null,
           planned_production_time_hours: '8.75',
           design_capacity: '120.5',
           capacity_unit: 'CFM',
@@ -503,7 +471,7 @@ describe('MaintOps AM-4B: Create / Edit Asset Form & Category Manager Modal', ()
   });
 
   it('loads edit data, preserves archived category, prevents self/descendant parent selection, and coordinates dedicated PATCH/status/parent/relocate calls', async () => {
-    setUserWithPermissions(['assets.read', 'assets.update', 'locations.read', 'departments.read']);
+    setUserWithPermissions(['assets.read', 'assets.update', 'locations.read']);
 
     vi.mocked(assetsApi.updateAsset).mockResolvedValue({
       ...mockAssetDetail,

@@ -37,7 +37,6 @@ export const usersApi = {
   listUsers: async (params?: {
     search?: string;
     status?: string;
-    department_id?: string;
     role_code?: string;
     limit?: number;
     offset?: number;
@@ -170,6 +169,17 @@ export const usersApi = {
 
   revokeInvitation: async (invitationId: string): Promise<InvitationOut> => {
     const res = await apiClient.post<InvitationOut>(`/users/invitations/${invitationId}/revoke`);
+    return res.data;
+  },
+
+  bulkUploadUsers: async (file: File): Promise<{ message: string; created_count: number; failed_count: number; errors?: any[] }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<{ message: string; created_count: number; failed_count: number; errors?: any[] }>('/users/bulk-upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     return res.data;
   },
 

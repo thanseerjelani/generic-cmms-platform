@@ -18,9 +18,10 @@ from sqlalchemy import text
 from app.database.session import DbSession
 from app.modules.access_control.router import router as access_control_router
 from app.modules.assets.router import router as assets_router
-from app.modules.identity.departments_router import router as departments_router
+from app.modules.documents.router import router as documents_router
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.shifts_router import router as shifts_router
+from app.modules.inventory.router import router as inventory_router
 from app.modules.locations.router import router as locations_router
 from app.modules.teams.router import router as teams_router
 from app.modules.users.internal_router import router as internal_users_router
@@ -79,10 +80,11 @@ api_router.include_router(identity_router, prefix="/api/v1")
 api_router.include_router(access_control_router, prefix="/api/v1")
 api_router.include_router(users_router, prefix="/api/v1")
 api_router.include_router(teams_router, prefix="/api/v1")
-api_router.include_router(departments_router, prefix="/api/v1")
 api_router.include_router(shifts_router, prefix="/api/v1")
 api_router.include_router(locations_router, prefix="/api/v1")
 api_router.include_router(assets_router, prefix="/api/v1")
+api_router.include_router(documents_router, prefix="/api/v1")
+api_router.include_router(inventory_router, prefix="/api/v1")
 
 # ── Internal service-to-service routers (excluded from public OpenAPI schema) ──
 

@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time
-from typing import Literal
+from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from app.core.exceptions import ValidationError
-from app.core.validators import EmailNormalizer, PasswordValidator, validate_e164_phone, validate_name
+from app.core.validators import (
+    EmailNormalizer,
+    PasswordValidator,
+    validate_e164_phone,
+    validate_name,
+)
 from app.modules.access_control.schemas import RoleOut
 
 
@@ -19,7 +23,6 @@ class UserInviteRequest(BaseModel):
     full_name: str
     email: str
     role_codes: list[str]
-    department_id: UUID | None = None
     mobile_number: str | None = None
     employee_id: str | None = None
 
@@ -52,7 +55,6 @@ class UserUpdateRequest(BaseModel):
 
     full_name: str | None = None
     preferred_display_name: str | None = None
-    department_id: UUID | None = None
     mobile_number: str | None = None
     employee_id: str | None = None
 
@@ -191,6 +193,7 @@ class InvitationOut(BaseModel):
     user_id: UUID
     invited_by_user_id: UUID
     email: str
+    full_name: str = ""
     status: str
     expires_at: datetime
     accepted_at: datetime | None = None
@@ -212,34 +215,10 @@ class UserListItem(BaseModel):
     email: str
     mobile_number: str | None = None
     employee_id: str | None = None
-    department_id: UUID | None = None
     status: str
     roles: list[str] = []
     created_at: datetime
     last_login_at: datetime | None = None
-
-
-ShiftResolutionStatus = Literal[
-    "DEPARTMENT_SHIFT",
-    "ORGANIZATION_DEFAULT",
-    "AMBIGUOUS_DEPARTMENT",
-    "AMBIGUOUS_ORGANIZATION_DEFAULT",
-    "NO_SHIFT",
-]
-
-
-class UserShiftDetailOut(BaseModel):
-    """Assigned operational shift metadata for profile and user details."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    shift_code: str
-    name: str
-    start_time: time
-    end_time: time
-    crosses_midnight: bool = False
-    working_days: list[int] = Field(default_factory=list)
 
 
 class UserDetailOut(BaseModel):
@@ -255,7 +234,6 @@ class UserDetailOut(BaseModel):
     email: str
     mobile_number: str | None = None
     employee_id: str | None = None
-    department_id: UUID | None = None
     status: str
     force_password_change: bool
     email_verified_at: datetime | None = None
@@ -264,8 +242,6 @@ class UserDetailOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     roles: list[RoleOut] = []
-    shift: UserShiftDetailOut | None = None
-    shift_resolution_status: ShiftResolutionStatus | None = None
 
 
 class UserListResponse(BaseModel):
@@ -328,16 +304,6 @@ class MyOrganizationOut(BaseModel):
     name: str
 
 
-class MyDepartmentOut(BaseModel):
-    """Department metadata for self-profile."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    department_code: str
-    name: str
-
-
 class MyTeamMembershipOut(BaseModel):
     """Team membership metadata for self-profile."""
 
@@ -371,10 +337,7 @@ class MyProfileOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     organization: MyOrganizationOut | None = None
-    department: MyDepartmentOut | None = None
     teams: list[MyTeamMembershipOut] = []
     roles: list[RoleOut] = []
-    shift: UserShiftDetailOut | None = None
-    shift_resolution_status: ShiftResolutionStatus | None = None
 
 

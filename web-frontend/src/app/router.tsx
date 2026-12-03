@@ -14,10 +14,17 @@ import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { SetupResumePage } from '@/features/auth/pages/SetupResumePage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage';
+import { DocumentsPage } from '@/features/documents/pages/DocumentsPage';
 import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
 import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBoundary';
+import {
+  InventoryListPage,
+  MaterialCreatePage,
+  MaterialDetailPage,
+  MaterialEditPage,
+  MaterialImportPage,
+} from '@/features/inventory';
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
 import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
 import { LocationImportPage } from '@/features/locations/pages/LocationImportPage';
@@ -31,6 +38,7 @@ import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { LocationTypeSettingsPage } from '@/features/settings/pages/LocationTypeSettingsPage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
+import { UserImportPage } from '@/features/users/pages/UserImportPage';
 import { UsersAndInvitationsPage } from '@/features/users/pages/UsersAndInvitationsPage';
 import { AppShell } from '@/layouts/AppShell';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -125,6 +133,31 @@ const router = createBrowserRouter([
             children: [{ index: true, element: <AssetDetailPage /> }],
           },
           {
+            path: '/inventory',
+            element: <ProtectedRoute requiredPermission="inventory.materials.view" />,
+            children: [{ index: true, element: <InventoryListPage /> }],
+          },
+          {
+            path: '/inventory/new',
+            element: <ProtectedRoute requiredPermission="inventory.materials.create" />,
+            children: [{ index: true, element: <MaterialCreatePage /> }],
+          },
+          {
+            path: '/inventory/import',
+            element: <ProtectedRoute requiredPermission="inventory.materials.create" />,
+            children: [{ index: true, element: <MaterialImportPage /> }],
+          },
+          {
+            path: '/inventory/:materialId/edit',
+            element: <ProtectedRoute requiredPermission="inventory.materials.update" />,
+            children: [{ index: true, element: <MaterialEditPage /> }],
+          },
+          {
+            path: '/inventory/:materialId',
+            element: <ProtectedRoute requiredPermission="inventory.materials.view" />,
+            children: [{ index: true, element: <MaterialDetailPage /> }],
+          },
+          {
             path: '/notifications',
             element: <NotificationsPage />,
           },
@@ -143,13 +176,8 @@ const router = createBrowserRouter([
             children: [{ index: true, element: <LocationDetailsPage /> }],
           },
           {
-            path: '/departments',
-            element: <ProtectedRoute requiredPermission="departments.read" />,
-            children: [{ index: true, element: <DepartmentsPage /> }],
-          },
-          {
             path: '/shifts',
-            element: <Navigate to="/departments" replace />,
+            element: <Navigate to="/settings?tab=profile" replace />,
           },
           {
             path: '/teams',
@@ -162,9 +190,19 @@ const router = createBrowserRouter([
             children: [{ index: true, element: <UsersAndInvitationsPage /> }],
           },
           {
+            path: '/users/import',
+            element: <ProtectedRoute requiredPermission="users.invite" />,
+            children: [{ index: true, element: <UserImportPage /> }],
+          },
+          {
             path: '/users/:userIdentifier',
             element: <ProtectedRoute requiredPermission="users.read" />,
             children: [{ index: true, element: <UserDetailsPage /> }],
+          },
+          {
+            path: '/documents',
+            element: <ProtectedRoute requiredPermission="documents.read" />,
+            children: [{ index: true, element: <DocumentsPage /> }],
           },
           {
             path: '/invitations',

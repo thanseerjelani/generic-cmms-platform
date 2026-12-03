@@ -98,6 +98,22 @@ class FileManagementService:
             raise NotFoundError("File binary content not found.")
         return file_obj, data
 
+    async def is_file_referenced(
+        self,
+        file_id: UUID,
+        *,
+        excluding_asset_attachment_id: UUID | None = None,
+        excluding_location_attachment_id: UUID | None = None,
+        excluding_material_document_id: UUID | None = None,
+    ) -> bool:
+        """Check whether any module still references this shared file object."""
+        return await self.repo.is_file_referenced(
+            file_id,
+            excluding_asset_attachment_id=excluding_asset_attachment_id,
+            excluding_location_attachment_id=excluding_location_attachment_id,
+            excluding_material_document_id=excluding_material_document_id,
+        )
+
     async def delete_file(self, file_id: UUID, actor_user_id: UUID | None = None) -> None:
         """Delete file object, cascading deletion to PostgreSQL BYTEA content."""
         file_obj = await self.get_file_metadata(file_id)

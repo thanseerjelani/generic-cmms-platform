@@ -42,7 +42,6 @@ export function UserDetailsPage() {
     setPendingEmailChange,
     effectivePerms,
     userTeams,
-    departments,
     assignableRoles,
     assignableTeams,
     isLoading,
@@ -185,7 +184,6 @@ export function UserDetailsPage() {
       {activeTab === 'overview' && (
         <UserOverviewTab
           user={user}
-          departments={departments}
           pendingEmailChange={pendingEmailChange}
           canUpdate={canUpdate}
           isSubmittingAction={isSubmittingAction}
@@ -230,7 +228,6 @@ export function UserDetailsPage() {
         isOpen={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         user={user}
-        departments={departments}
         isSubmitting={isSubmittingAction}
         onSubmit={updateProfile}
       />

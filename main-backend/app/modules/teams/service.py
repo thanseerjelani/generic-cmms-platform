@@ -51,12 +51,6 @@ class TeamService:
         if existing_name is not None:
             raise ConflictError(f"Team with name '{req.name}' already exists.")
 
-        # Validate department if provided
-        if req.department_id is not None:
-            dept = await self.repo.get_department(req.department_id, org_id)
-            if dept is None:
-                raise NotFoundError("Department not found in this organization.")
-
         # Validate caller authorization for initial member and lead assignment:
         # Creating an empty team requires 'teams.create' (verified at route dependency).
         # Supplying initial members or a team lead requires 'teams.manage_members'.
@@ -91,7 +85,6 @@ class TeamService:
             team_code=req.team_code,
             name=req.name,
             description=req.description,
-            department_id=req.department_id,
             status=req.status,
         )
 
@@ -124,7 +117,6 @@ class TeamService:
     async def list_teams(
         self,
         actor: User,
-        department_id: UUID | None = None,
         status: str | None = None,
         user_id: UUID | None = None,
         search: str | None = None,
@@ -135,7 +127,6 @@ class TeamService:
 
         team_rows = await self.repo.list_teams(
             organization_id=actor.organization_id,
-            department_id=department_id,
             status=status,
             user_id=user_id,
             search=search,
@@ -148,7 +139,6 @@ class TeamService:
                 team_code=team.team_code,
                 name=team.name,
                 description=team.description,
-                department_id=team.department_id,
                 team_lead_user_id=team.team_lead_user_id,
                 team_lead_name=lead_name,
                 status=team.status,
@@ -189,7 +179,6 @@ class TeamService:
             team_code=team.team_code,
             name=team.name,
             description=team.description,
-            department_id=team.department_id,
             team_lead_user_id=team.team_lead_user_id,
             team_lead_name=lead_name,
             status=team.status,
@@ -206,11 +195,6 @@ class TeamService:
         team = await self.repo.get_team_by_id(team_id, organization_id=actor.organization_id)
         if team is None:
             raise NotFoundError("Team not found in this organization.")
-
-        if req.department_id is not None:
-            dept = await self.repo.get_department(req.department_id, actor.organization_id)
-            if dept is None:
-                raise NotFoundError("Department not found in this organization.")
 
         if req.name is not None and req.name != team.name:
             existing = await self.repo.get_team_by_name(req.name, actor.organization_id)

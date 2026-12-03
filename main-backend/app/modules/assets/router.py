@@ -206,7 +206,6 @@ async def list_assets(
     is_location_unassigned: bool = Query(
         False, description="Filter for assets without an assigned location"
     ),
-    department_id: UUID | None = Query(None, description="Filter by department UUID"),
     parent_asset_id: UUID | None = Query(None, description="Filter by direct parent asset UUID"),
     manufacturer: str | None = Query(None, description="Filter by manufacturer name"),
     is_archived: bool | None = Query(
@@ -240,7 +239,6 @@ async def list_assets(
         location_id=location_id,
         include_descendant_locations=include_descendant_locations,
         is_location_unassigned=is_location_unassigned,
-        department_id=department_id,
         parent_asset_id=parent_asset_id,
         manufacturer=manufacturer,
         is_archived=is_archived,
@@ -275,7 +273,6 @@ async def get_asset_summary(
     is_location_unassigned: bool = Query(
         False, description="Filter for assets without an assigned location"
     ),
-    department_id: UUID | None = Query(None, description="Filter by department UUID"),
     parent_asset_id: UUID | None = Query(None, description="Filter by direct parent asset UUID"),
     manufacturer: str | None = Query(None, description="Filter by manufacturer name"),
 ) -> AssetSummaryOut:
@@ -311,7 +308,6 @@ async def get_asset_summary(
         location_id=location_id,
         include_descendant_locations=include_descendant_locations,
         is_location_unassigned=is_location_unassigned,
-        department_id=department_id,
         parent_asset_id=parent_asset_id,
         manufacturer=manufacturer,
     )

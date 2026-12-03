@@ -69,7 +69,6 @@ export const locationCreateSchema = z.object({
   description: locationDescriptionSchema,
   address: z.string().trim().max(500, 'Address cannot exceed 500 characters').optional().or(z.literal('')),
   timezone: z.string().trim().max(100).optional().or(z.literal('')),
-  department_id: z.string().uuid().optional().nullable().or(z.literal('')),
   barcode_value: barcodeValueSchema,
   sort_order: z.coerce.number().int().default(0),
 });
@@ -96,7 +95,6 @@ export const locationUpdateSchema = z.object({
   description: locationDescriptionSchema,
   address: z.string().trim().max(500, 'Address cannot exceed 500 characters').optional().or(z.literal('')),
   timezone: z.string().trim().max(100).optional().or(z.literal('')),
-  department_id: z.string().uuid().optional().nullable().or(z.literal('')),
   barcode_value: barcodeValueSchema,
   sort_order: z.coerce.number().int().default(0),
 });

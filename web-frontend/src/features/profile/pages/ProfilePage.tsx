@@ -28,7 +28,6 @@ import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { PagePillTabs } from '@/components/ui/PillNav';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { formatDate } from '@/lib/utils';
 import {
@@ -39,7 +38,6 @@ import {
 } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
 import type {
-  Department,
   EmailChangeVerification,
   MyProfile,
   PermissionWithProvenance,
@@ -47,21 +45,6 @@ import type {
 } from '@/types/api';
 
 type TabKey = 'overview' | 'work' | 'permissions' | 'security';
-
-const DAY_LABELS: Record<number, string> = {
-  1: 'Mon',
-  2: 'Tue',
-  3: 'Wed',
-  4: 'Thu',
-  5: 'Fri',
-  6: 'Sat',
-  7: 'Sun',
-};
-
-function formatWorkingDays(days?: number[]): string {
-  if (!days || days.length === 0) return 'Days unassigned';
-  return days.map((d) => DAY_LABELS[d] || `Day ${d}`).join(', ');
-}
 
 export function ProfilePage() {
   const { hasPermission } = useAuthStore();
@@ -72,7 +55,6 @@ export function ProfilePage() {
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [effectivePerms, setEffectivePerms] = useState<UserEffectivePermissions | null>(null);
   const [pendingEmailChange, setPendingEmailChange] = useState<EmailChangeVerification | null>(null);
-  const [departments, setDepartments] = useState<Department[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +88,6 @@ export function ProfilePage() {
       preferred_display_name: '',
       mobile_number: '',
       employee_id: '',
-      department_id: '',
     },
   });
 
@@ -138,16 +119,6 @@ export function ProfilePage() {
         setPendingEmailChange(pending);
       } catch {
         // Pending check is non-fatal
-      }
-
-      // Load departments if admin
-      if (canManageProfiles) {
-        try {
-          const depts = await departmentsApi.listDepartments({ status: 'ACTIVE' });
-          setDepartments(depts);
-        } catch {
-          // Non-fatal
-        }
       }
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
@@ -206,7 +177,6 @@ export function ProfilePage() {
       preferred_display_name: profile.preferred_display_name || '',
       mobile_number: profile.mobile_number || '',
       employee_id: profile.employee_id || '',
-      department_id: profile.department?.id || '',
     });
     setIsEditingOverview(true);
   };
@@ -219,7 +189,6 @@ export function ProfilePage() {
       preferred_display_name: profile.preferred_display_name || '',
       mobile_number: profile.mobile_number || '',
       employee_id: profile.employee_id || '',
-      department_id: profile.department?.id || '',
     });
   };
 
@@ -234,7 +203,6 @@ export function ProfilePage() {
           preferred_display_name: data.preferred_display_name?.trim() || null,
           mobile_number: data.mobile_number?.trim() || null,
           employee_id: data.employee_id?.trim() || null,
-          department_id: data.department_id || null,
         });
         const fresh = await usersApi.getMyProfile();
         setProfile(fresh);
@@ -510,32 +478,6 @@ export function ProfilePage() {
                     error={overviewErrors.employee_id?.message}
                   />
                   <div>
-                    <label htmlFor="overview-dept-select" className="mb-1 block text-xs font-semibold text-foreground">
-                      Department
-                    </label>
-                    <select
-                      id="overview-dept-select"
-                      disabled={officialLocked}
-                      {...registerOverview('department_id')}
-                      className={`h-9 w-full rounded border border-border bg-muted/60 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-primary ${
-                        officialLocked ? 'cursor-not-allowed opacity-80 bg-muted/40' : ''
-                      }`}
-                    >
-                      <option value="">Unassigned</option>
-                      {departments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name} ({d.department_code})
-                        </option>
-                      ))}
-                      {profile.department &&
-                        !departments.some((d) => d.id === profile.department?.id) && (
-                          <option value={profile.department.id}>
-                            {profile.department.name} ({profile.department.department_code})
-                          </option>
-                        )}
-                    </select>
-                  </div>
-                  <div>
                     <TextField
                       id="overview-email"
                       label="Email Address"
@@ -585,19 +527,6 @@ export function ProfilePage() {
                   </div>
                   <div className="rounded-lg border border-border p-3 bg-muted/20">
                     <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                      Department
-                    </span>
-                    <div className="font-semibold text-foreground mt-0.5">
-                      {profile.department ? profile.department.name : 'Unassigned'}
-                    </div>
-                    {profile.department && (
-                      <div className="font-mono text-[11px] text-muted-foreground mt-0.5">
-                        {profile.department.department_code}
-                      </div>
-                    )}
-                  </div>
-                  <div className="rounded-lg border border-border p-3 bg-muted/20">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
                       Email Address
                     </span>
                     <div className="font-mono text-foreground mt-0.5 break-all">{profile.email}</div>
@@ -607,7 +536,7 @@ export function ProfilePage() {
                       </div>
                     )}
                   </div>
-                  <div className="rounded-lg border border-border p-3 bg-muted/20 sm:col-span-2">
+                  <div className="rounded-lg border border-border p-3 bg-muted/20">
                     <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
                       Phone Number
                     </span>
@@ -617,56 +546,6 @@ export function ProfilePage() {
                   </div>
                 </>
               )}
-
-              <div className="rounded-lg border border-border p-3 bg-muted/20 sm:col-span-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Clock className="h-3 w-3 text-primary" />
-                    Applicable Operational Shift
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {profile.shift_resolution_status === 'DEPARTMENT_SHIFT' && (
-                      <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 bg-sky-500/10 border border-sky-500/20 rounded px-1.5 py-0.5">
-                        Department Shift
-                      </span>
-                    )}
-                    {profile.shift_resolution_status === 'ORGANIZATION_DEFAULT' && (
-                      <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5">
-                        Organization Default
-                      </span>
-                    )}
-                    {profile.shift && (
-                      <span className="font-mono text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">
-                        {profile.shift.shift_code}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {profile.shift ? (
-                  <div className="mt-1 space-y-0.5">
-                    <div className="font-semibold text-foreground">{profile.shift.name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">
-                      {profile.shift.start_time.slice(0, 5)} – {profile.shift.end_time.slice(0, 5)}
-                      {profile.shift.crosses_midnight && ' (+1 day)'}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground/80">
-                      {formatWorkingDays(profile.shift.working_days)}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-muted-foreground text-xs mt-1">
-                    {profile.shift_resolution_status === 'AMBIGUOUS_DEPARTMENT' && (
-                      'Multiple active shifts are configured for your department. Individual roster assignment is not available yet.'
-                    )}
-                    {profile.shift_resolution_status === 'AMBIGUOUS_ORGANIZATION_DEFAULT' && (
-                      'Multiple organization-wide shifts are configured. Individual roster assignment is not available yet.'
-                    )}
-                    {(profile.shift_resolution_status === 'NO_SHIFT' || !profile.shift_resolution_status) && (
-                      'No active shift is configured for your department or organization.'
-                    )}
-                  </div>
-                )}
-              </div>
             </div>
 
             {canManageProfiles && (
@@ -724,73 +603,19 @@ export function ProfilePage() {
       {/* ── Tab 2: Organization & Work Information ─────────────────────── */}
       {activeTab === 'work' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Building2 className="h-4 w-4 text-primary" />
-                <span>Operating Facility</span>
-              </div>
-              <div className="text-sm font-bold text-foreground">
-                {profile.organization ? profile.organization.name : 'Unassigned'}
-              </div>
-              {profile.organization && (
-                <div className="font-mono text-xs text-muted-foreground">
-                  Org Code: {profile.organization.organization_code}
-                </div>
-              )}
+          <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Building2 className="h-4 w-4 text-primary" />
+              <span>Operating Facility</span>
             </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Clock className="h-4 w-4 text-primary" />
-                  <span>Applicable Operational Shift</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {profile.shift_resolution_status === 'DEPARTMENT_SHIFT' && (
-                    <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 bg-sky-500/10 border border-sky-500/20 rounded px-1.5 py-0.5">
-                      Department Shift
-                    </span>
-                  )}
-                  {profile.shift_resolution_status === 'ORGANIZATION_DEFAULT' && (
-                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5">
-                      Organization Default
-                    </span>
-                  )}
-                  {profile.shift && (
-                    <span className="font-mono text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">
-                      {profile.shift.shift_code}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {profile.shift ? (
-                <div>
-                  <div className="text-sm font-bold text-foreground">{profile.shift.name}</div>
-                  <div className="font-mono text-xs text-muted-foreground mt-0.5">
-                    {profile.shift.start_time.slice(0, 5)} – {profile.shift.end_time.slice(0, 5)}
-                    {profile.shift.crosses_midnight && ' (+1 day)'}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground/80 mt-1">
-                    {formatWorkingDays(profile.shift.working_days)}
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {profile.shift_resolution_status === 'AMBIGUOUS_DEPARTMENT' && (
-                      'Multiple active shifts are configured for your department. Individual roster assignment is not available yet.'
-                    )}
-                    {profile.shift_resolution_status === 'AMBIGUOUS_ORGANIZATION_DEFAULT' && (
-                      'Multiple organization-wide shifts are configured. Individual roster assignment is not available yet.'
-                    )}
-                    {(profile.shift_resolution_status === 'NO_SHIFT' || !profile.shift_resolution_status) && (
-                      'No active shift is configured for your department or organization.'
-                    )}
-                  </div>
-                </div>
-              )}
+            <div className="text-sm font-bold text-foreground">
+              {profile.organization ? profile.organization.name : 'Unassigned'}
             </div>
+            {profile.organization && (
+              <div className="font-mono text-xs text-muted-foreground">
+                Org Code: {profile.organization.organization_code}
+              </div>
+            )}
           </div>
 
           {/* Teams Table */}

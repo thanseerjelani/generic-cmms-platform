@@ -19,7 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
 from app.modules.attachments.models.file_object import FileObject
-from app.modules.identity.models import Department, Team
+from app.modules.identity.models import Team
 from app.modules.locations.models.location_type import LocationType
 
 
@@ -37,7 +37,6 @@ class Location(Base):
         Index("ix_locations_parent_location_id", "parent_location_id"),
         Index("ix_locations_type_status", "location_type_id", "status"),
         Index("ix_locations_status", "status"),
-        Index("ix_locations_department_id", "department_id"),
         {"schema": "core"},
     )
 
@@ -65,10 +64,6 @@ class Location(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    department_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("core.departments.id", ondelete="SET NULL"),
-        nullable=True,
-    )
     barcode_value: Mapped[str | None] = mapped_column(String(160), nullable=True)
     sort_order: Mapped[int] = mapped_column(
         Integer,
@@ -110,11 +105,6 @@ class Location(Base):
 
     # Relationships
     location_type: Mapped[LocationType] = relationship("LocationType", lazy="selectin")
-    department: Mapped[Department | None] = relationship(
-        "Department",
-        foreign_keys=[department_id],
-        lazy="selectin",
-    )
     parent: Mapped[Location | None] = relationship(
         "Location",
         remote_side=[id],

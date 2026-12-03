@@ -28,8 +28,29 @@ import sys
 from logging.config import fileConfig
 from pathlib import Path
 
+import sqlalchemy as sa
 from alembic import context
 from sqlalchemy import create_engine, pool
+
+# Schemas owned and managed by main-backend migrations.
+# Explicitly excludes notification-service's 'notifications' schema.
+MANAGED_SCHEMAS: frozenset[str | None] = frozenset({None, "public", "core", "inventory"})
+
+
+def include_object(
+    object_: sa.schema.SchemaItem,
+    name: str | None,
+    type_: str,
+    reflected: bool,
+    compare_to: sa.schema.SchemaItem | None,
+) -> bool:
+    """Restrict Alembic autogeneration to schemas owned by main-backend."""
+    if type_ == "table":
+        return getattr(object_, "schema", None) in MANAGED_SCHEMAS
+    table = getattr(object_, "table", None)
+    if table is not None:
+        return getattr(table, "schema", None) in MANAGED_SCHEMAS
+    return True
 
 # ── Ensure the app package is importable when Alembic runs from the service root.
 _service_root = Path(__file__).resolve().parents[1]
@@ -83,6 +104,7 @@ def run_migrations_offline() -> None:
         # Isolate version tracking from pm-scheduler's version table.
         version_table="alembic_version",
         include_schemas=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -105,6 +127,7 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             version_table="alembic_version",
             include_schemas=True,
+            include_object=include_object,
         )
         with context.begin_transaction():
             context.run_migrations()

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserProfileMenu } from '@/components/navigation/UserProfileMenu';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { useAuthStore } from '@/store/auth.store';
@@ -20,12 +19,6 @@ vi.mock('@/lib/api/users.api', () => ({
     getPendingEmailChange: vi.fn(),
     resendEmailChange: vi.fn(),
     cancelEmailChange: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -48,11 +41,6 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
       id: 'org-1',
       organization_code: 'ORG-ACME',
       name: 'Acme Global Manufacturing Ltd.',
-    },
-    department: {
-      id: 'dept-1',
-      department_code: 'MAINT-PLANT',
-      name: 'Plant Maintenance',
     },
     teams: [
       {
@@ -177,7 +165,6 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     vi.mocked(usersApi.getMyProfile).mockResolvedValue(mockProfile);
     vi.mocked(usersApi.getMyEffectivePermissions).mockResolvedValue(mockPermissions);
     vi.mocked(usersApi.getPendingEmailChange).mockResolvedValue(null);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
   });
 
   it('renders My Profile without requiring users.read or administrative permissions', async () => {
@@ -200,7 +187,7 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     expect(usersApi.getMyEffectivePermissions).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Organization & Work Information including department, employee ID, and team lead badge', async () => {
+  it('renders Organization & Work Information including employee ID and team lead badge', async () => {
     render(
       <BrowserRouter>
         <ProfilePage />
@@ -212,9 +199,7 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
       expect(screen.getByText('Marcus Vance')).toBeInTheDocument();
     });
 
-    // Department + Employee ID live on Profile Overview
-    expect(screen.getByText('Plant Maintenance')).toBeInTheDocument();
-    expect(screen.getByText(/MAINT-PLANT/i)).toBeInTheDocument();
+    // Employee ID lives on Profile Overview
     expect(screen.getByText('EMP-9821')).toBeInTheDocument();
 
     // Click "Organization & Work" tab
@@ -488,132 +473,6 @@ describe('Enhancement 1: Universal My Profile Page (/profile)', () => {
     await waitFor(() => {
       expect(screen.getByText(/pending email change/i)).toBeInTheDocument();
       expect(screen.getByText('marcus.new@plant.acme.com')).toBeInTheDocument();
-    });
-  });
-
-  it('renders applicable operational shift with DEPARTMENT_SHIFT badge', async () => {
-    vi.mocked(usersApi.getMyProfile).mockResolvedValueOnce({
-      ...mockProfile,
-      shift_resolution_status: 'DEPARTMENT_SHIFT',
-      shift: {
-        id: 'shift-1',
-        shift_code: 'SHIFT-MORNING',
-        name: 'Morning Operational Shift',
-        start_time: '06:00:00',
-        end_time: '14:30:00',
-        crosses_midnight: false,
-        working_days: [1, 2, 3, 4, 5],
-      },
-    });
-
-    render(
-      <BrowserRouter>
-        <ProfilePage />
-      </BrowserRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Morning Operational Shift')).toBeInTheDocument();
-      expect(screen.getByText('SHIFT-MORNING')).toBeInTheDocument();
-      expect(screen.getByText('Department Shift')).toBeInTheDocument();
-      expect(screen.getByText(/06:00 – 14:30/)).toBeInTheDocument();
-      expect(screen.getByText('Mon, Tue, Wed, Thu, Fri')).toBeInTheDocument();
-    });
-
-    // Switch to Organization & Work tab
-    fireEvent.click(screen.getByRole('button', { name: /organization & work/i }));
-    expect(screen.getAllByText('Department Shift').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('renders ORGANIZATION_DEFAULT badge for organization-level shift', async () => {
-    vi.mocked(usersApi.getMyProfile).mockResolvedValueOnce({
-      ...mockProfile,
-      shift_resolution_status: 'ORGANIZATION_DEFAULT',
-      shift: {
-        id: 'shift-org',
-        shift_code: 'ORG-STD',
-        name: 'Standard Plant Shift',
-        start_time: '08:00:00',
-        end_time: '16:30:00',
-        crosses_midnight: false,
-        working_days: [1, 2, 3, 4, 5],
-      },
-    });
-
-    render(
-      <BrowserRouter>
-        <ProfilePage />
-      </BrowserRouter>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Standard Plant Shift')).toBeInTheDocument();
-      expect(screen.getByText('ORG-STD')).toBeInTheDocument();
-      expect(screen.getByText('Organization Default')).toBeInTheDocument();
-    });
-  });
-
-  it('renders AMBIGUOUS_DEPARTMENT resolution message when multiple department shifts exist', async () => {
-    vi.mocked(usersApi.getMyProfile).mockResolvedValueOnce({
-      ...mockProfile,
-      shift_resolution_status: 'AMBIGUOUS_DEPARTMENT',
-      shift: null,
-    });
-
-    render(
-      <BrowserRouter>
-        <ProfilePage />
-      </BrowserRouter>
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(
-          'Multiple active shifts are configured for your department. Individual roster assignment is not available yet.'
-        )
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('renders AMBIGUOUS_ORGANIZATION_DEFAULT message when multiple org-wide shifts exist', async () => {
-    vi.mocked(usersApi.getMyProfile).mockResolvedValueOnce({
-      ...mockProfile,
-      shift_resolution_status: 'AMBIGUOUS_ORGANIZATION_DEFAULT',
-      shift: null,
-    });
-
-    render(
-      <BrowserRouter>
-        <ProfilePage />
-      </BrowserRouter>
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(
-          'Multiple organization-wide shifts are configured. Individual roster assignment is not available yet.'
-        )
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('renders NO_SHIFT message when no active shifts are configured', async () => {
-    vi.mocked(usersApi.getMyProfile).mockResolvedValueOnce({
-      ...mockProfile,
-      shift_resolution_status: 'NO_SHIFT',
-      shift: null,
-    });
-
-    render(
-      <BrowserRouter>
-        <ProfilePage />
-      </BrowserRouter>
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('No active shift is configured for your department or organization.')
-      ).toBeInTheDocument();
     });
   });
 

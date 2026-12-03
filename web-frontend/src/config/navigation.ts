@@ -2,7 +2,6 @@ import type { ComponentType } from 'react';
 import {
   Activity,
   Barcode,
-  Boxes,
   Calendar,
   CalendarDays,
   CheckSquare,
@@ -89,7 +88,7 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     children: [
       {
         id: 'admin-users-invitations',
-        title: 'Users & Invitations',
+        title: 'Users',
         icon: User,
         group: 'PEOPLE & ACCESS',
         path: '/users',
@@ -109,17 +108,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
         roles: ['ADMIN'],
       },
     ],
-  },
-  {
-    id: 'admin-departments-shifts',
-    title: 'Departments & Shifts',
-    icon: Boxes,
-    group: 'PEOPLE & ACCESS',
-    path: '/departments',
-    requiredPermissions: ['departments.read', 'shifts.read'],
-    permissionMatch: 'any',
-    status: 'active',
-    roles: ['ADMIN'],
   },
 
   // ── 3. RESOURCES (MANAGER) ──────────────────────────────────────────────────
@@ -143,17 +131,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
       },
     ],
   },
-  {
-    id: 'manager-departments-shifts',
-    title: 'Departments & Shifts',
-    icon: Boxes,
-    group: 'RESOURCES',
-    path: '/departments',
-    requiredPermissions: ['departments.read', 'shifts.read'],
-    permissionMatch: 'any',
-    status: 'active',
-    roles: ['MANAGER'],
-  },
   // M9: Locations & Sites
   {
     id: 'resources-locations-sites',
@@ -173,6 +150,28 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     group: 'RESOURCES',
     path: '/assets',
     requiredPermissions: ['assets.read'],
+    status: 'active',
+  },
+  // Documents
+  {
+    id: 'resources-documents',
+    title: 'Documents',
+    icon: FileText,
+    group: 'RESOURCES',
+    path: '/documents',
+    requiredPermissions: ['documents.read'],
+    status: 'active',
+    roles: ['ADMIN', 'MANAGER'],
+  },
+  // M15: Inventory (Active — permission-driven for ADMIN, MANAGER, and custom roles)
+  {
+    id: 'resources-parts-inventory',
+    title: 'Inventory',
+    icon: Package,
+    group: 'RESOURCES',
+    path: '/inventory',
+    requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
+    permissionMatch: 'any',
     status: 'active',
   },
 
@@ -287,17 +286,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     group: 'COMING SOON',
     status: 'planned',
     badge: 'M14',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-
-  // M15: Inventory
-  {
-    id: 'planned-parts-inventory',
-    title: 'Parts Inventory',
-    icon: Package,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M15',
     roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
   },
 

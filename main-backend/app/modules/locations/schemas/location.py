@@ -39,7 +39,6 @@ class LocationCreateRequest(BaseModel):
     description: str | None = None
     address: str | None = None
     timezone: str | None = None
-    department_id: UUID | None = None
     barcode_value: str | None = Field(None, max_length=160)
     sort_order: int = 0
 
@@ -67,7 +66,6 @@ class LocationUpdateRequest(BaseModel):
     description: str | None = None
     address: str | None = None
     timezone: str | None = None
-    department_id: UUID | None = None
     barcode_value: str | None = Field(None, max_length=160)
     sort_order: int | None = None
     location_code: str | None = Field(None, max_length=40)
@@ -178,8 +176,6 @@ class LocationDetailOut(BaseModel):
     description: str | None
     address: str | None
     timezone: str | None
-    department_id: UUID | None
-    department_name: str | None
     barcode_value: str | None
     sort_order: int
     version: int

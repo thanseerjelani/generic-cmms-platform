@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from app.modules.assets.models.asset_attachment import AssetAttachment
     from app.modules.assets.models.asset_category import AssetCategory
     from app.modules.assets.models.asset_status_history import AssetStatusHistory
-    from app.modules.identity.models import Department, Organization
+    from app.modules.identity.models import Organization
     from app.modules.locations.models.location import Location
 
 
@@ -79,7 +79,6 @@ class Asset(Base):
         Index("ix_assets_category_id", "category_id"),
         Index("ix_assets_parent_asset_id", "parent_asset_id"),
         Index("ix_assets_location_id", "location_id"),
-        Index("ix_assets_department_id", "department_id"),
         Index("ix_assets_status", "status"),
         Index("ix_assets_asset_level", "asset_level"),
         Index("ix_assets_criticality_rating", "criticality_rating"),
@@ -123,13 +122,9 @@ class Asset(Base):
         nullable=True,
     )
 
-    # Physical Location and Department
+    # Physical Location
     location_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("core.locations.id", ondelete="RESTRICT"),
-        nullable=True,
-    )
-    department_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("core.departments.id", ondelete="SET NULL"),
         nullable=True,
     )
 
@@ -210,11 +205,6 @@ class Asset(Base):
         lazy="selectin",
     )
     location: Mapped[Location | None] = relationship("Location", lazy="selectin")
-    department: Mapped[Department | None] = relationship(
-        "Department",
-        foreign_keys=[department_id],
-        lazy="selectin",
-    )
     status_history: Mapped[list[AssetStatusHistory]] = relationship(
         "AssetStatusHistory",
         back_populates="asset",

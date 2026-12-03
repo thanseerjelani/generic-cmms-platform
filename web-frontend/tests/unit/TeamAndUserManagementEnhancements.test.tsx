@@ -4,11 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { InvitationsPage } from '@/features/users/pages/InvitationsPage';
 import { UsersPage } from '@/features/users/pages/UsersPage';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
-import type { Department, Team, TeamMember, UserDetail, UserListItem } from '@/types/api';
+import type { Team, TeamMember, UserDetail, UserListItem } from '@/types/api';
 
 vi.mock('@/lib/api/teams.api', () => ({
   teamsApi: {
@@ -40,26 +39,7 @@ vi.mock('@/lib/api/users.api', () => ({
   },
 }));
 
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
-  },
-}));
-
 describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin-Only Invitations)', () => {
-  const mockDepartments: Department[] = [
-    {
-      id: 'dept-1',
-      organization_id: 'org-1',
-      department_code: 'DEPT-ENG',
-      name: 'Engineering',
-      description: 'Engineering Dept',
-      status: 'ACTIVE',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-  ];
-
   const mockUsers: UserListItem[] = [
     {
       id: 'usr-1',
@@ -69,7 +49,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
       email: 'alice@plant.com',
       employee_id: 'EMP-001',
       mobile_number: null,
-      department_id: null,
       last_login_at: null,
       status: 'ACTIVE',
       roles: ['TECHNICIAN'],
@@ -83,7 +62,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
       email: 'bob@plant.com',
       employee_id: 'EMP-002',
       mobile_number: null,
-      department_id: null,
       last_login_at: null,
       status: 'ACTIVE',
       roles: ['TECHNICIAN'],
@@ -98,7 +76,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
       team_code: 'MECH-01',
       name: 'Mechanical Maintenance Team',
       description: 'Static equipment crew',
-      department_id: 'dept-1',
       team_lead_user_id: 'usr-1',
       team_lead_name: 'Alice Spark',
       status: 'ACTIVE',
@@ -129,7 +106,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
     email: 'alice@plant.com',
     mobile_number: '+919876543210',
     employee_id: 'EMP-001',
-    department_id: 'dept-1',
     status: 'ACTIVE',
     force_password_change: false,
     email_verified_at: new Date().toISOString(),
@@ -150,7 +126,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue(mockDepartments);
     vi.mocked(usersApi.listUsers).mockResolvedValue({ items: mockUsers, total: mockUsers.length, limit: 50, offset: 0 });
     vi.mocked(teamsApi.listTeams).mockResolvedValue(mockTeams);
     vi.mocked(teamsApi.getUserTeams).mockResolvedValue(mockTeams);
@@ -275,7 +250,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
       team_code: 'HYD-01',
       name: 'Hydraulics Line Crew',
       description: 'Hydraulics crew',
-      department_id: null,
       team_lead_user_id: 'usr-1',
       team_lead_name: 'Alice Spark',
       status: 'ACTIVE',
@@ -330,7 +304,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
         team_code: 'HYD-01',
         name: 'Hydraulics Line Crew',
         description: null,
-        department_id: null,
         status: 'ACTIVE',
         member_user_ids: ['usr-1', 'usr-2'],
         lead_user_id: 'usr-1',
@@ -623,7 +596,6 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
         team_code: 'SPLIT-01',
         name: 'Split Empty Team',
         description: null,
-        department_id: null,
         status: 'ACTIVE',
         member_user_ids: undefined,
         lead_user_id: null,

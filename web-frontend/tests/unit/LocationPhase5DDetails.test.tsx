@@ -24,7 +24,7 @@ import type {
   LocationDetail,
   LocationListResponse,
 } from '@/features/locations/types/location.types';
-import type { CurrentUser, Team, Department } from '@/types/api';
+import type { CurrentUser, Team } from '@/types/api';
 
 // ── Mock Axios Client ────────────────────────────────────────────────────────
 
@@ -53,8 +53,6 @@ const mockRevokeObjectURL = vi.fn();
 const ROOT_LOCATION_ID = '11111111-1111-1111-1111-111111111111';
 const CHILD_LOCATION_ID = '22222222-2222-2222-2222-222222222222';
 const SITE_TYPE_ID = '33333333-3333-3333-3333-333333333333';
-const OPS_DEPT_ID = '44444444-4444-4444-4444-444444444444';
-const FAC_DEPT_ID = '55555555-5555-5555-5555-555555555555';
 const MECH_TEAM_ID = '66666666-6666-6666-6666-666666666666';
 const ELEC_TEAM_ID = '77777777-7777-7777-7777-777777777777';
 const HVAC_TEAM_ID = '88888888-8888-8888-8888-888888888888';
@@ -83,7 +81,6 @@ const mockAdminUser: CurrentUser = {
     'locations.documents.read',
     'locations.documents.upload',
     'teams.read',
-    'departments.read',
   ],
 };
 
@@ -99,8 +96,6 @@ const mockSampleLocationDetail: LocationDetail = {
   description: 'Primary high-capacity manufacturing facility.',
   address: '100 Industrial Parkway, Sector 4',
   timezone: 'America/New_York',
-  department_id: OPS_DEPT_ID,
-  department_name: 'Operations & Maintenance',
   barcode_value: 'BAR-PLANT-001',
   sort_order: 10,
   version: 3,
@@ -199,7 +194,6 @@ const mockActiveTeams: Team[] = [
     name: 'Mechanical Reliability Team',
     team_code: 'MECH-01',
     description: null,
-    department_id: OPS_DEPT_ID,
     team_lead_user_id: null,
     status: 'ACTIVE',
     created_at: '2026-01-01T00:00:00Z',
@@ -212,7 +206,6 @@ const mockActiveTeams: Team[] = [
     name: 'Electrical Systems Team',
     team_code: 'ELEC-01',
     description: null,
-    department_id: OPS_DEPT_ID,
     team_lead_user_id: null,
     status: 'ACTIVE',
     created_at: '2026-01-01T00:00:00Z',
@@ -225,35 +218,11 @@ const mockActiveTeams: Team[] = [
     name: 'HVAC & Facilities Team',
     team_code: 'HVAC-01',
     description: null,
-    department_id: FAC_DEPT_ID,
     team_lead_user_id: null,
     status: 'ACTIVE',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     member_count: 3,
-  },
-];
-
-const mockDepartments: Department[] = [
-  {
-    id: OPS_DEPT_ID,
-    organization_id: 'org-test-uuid',
-    department_code: 'OPS',
-    name: 'Operations & Maintenance',
-    description: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: FAC_DEPT_ID,
-    organization_id: 'org-test-uuid',
-    department_code: 'FAC',
-    name: 'Facilities Management',
-    description: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
   },
 ];
 
@@ -321,9 +290,6 @@ describe('MaintOps M9 Phase 5D — Location Details, Teams & Documents Suite', (
       }
       if (url === '/teams') {
         return Promise.resolve({ data: mockActiveTeams });
-      }
-      if (url === '/departments') {
-        return Promise.resolve({ data: mockDepartments });
       }
       return Promise.resolve({ data: {} });
     });
@@ -545,7 +511,6 @@ describe('MaintOps M9 Phase 5D — Location Details, Teams & Documents Suite', (
       expect(screen.getAllByText('PLANT-A').length).toBeGreaterThanOrEqual(1);
 
       // Operational card
-      expect(screen.getByText('Operations & Maintenance')).toBeInTheDocument();
       expect(screen.getByText('100 Industrial Parkway, Sector 4')).toBeInTheDocument();
       expect(screen.getByText('BAR-PLANT-001')).toBeInTheDocument();
 

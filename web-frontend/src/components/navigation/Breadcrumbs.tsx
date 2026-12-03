@@ -5,8 +5,6 @@ import { formatRoleName } from '@/lib/utils';
 import { useUIStore } from '@/store/ui.store';
 
 const ROUTE_LABELS: Record<string, string> = {
-  departments: 'Departments & Shifts',
-  shifts: 'Departments & Shifts',
   teams: 'Teams & Members',
   users: 'Users Directory',
   invitations: 'Users & Invitations',

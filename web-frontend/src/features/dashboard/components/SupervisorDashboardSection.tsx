@@ -1,4 +1,4 @@
-import { ArrowUpRight, Award, CheckSquare, ClipboardCheck, Clock, Users } from 'lucide-react';
+import { ArrowUpRight, Award, CheckSquare, ClipboardCheck, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
@@ -85,12 +85,6 @@ export function SupervisorDashboardSection({
             <Link to="/teams">
               <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
               Open Team Directory
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/departments">
-              <Clock className="mr-1.5 h-3.5 w-3.5 text-warning" />
-              View Shift Windows
             </Link>
           </Button>
         </div>

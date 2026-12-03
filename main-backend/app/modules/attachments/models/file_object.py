@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base
 
 if TYPE_CHECKING:
+    from app.modules.documents.models.document import Document
     from app.modules.identity.models import User
 
 
@@ -53,6 +54,12 @@ class FileObject(Base):
         "User",
         foreign_keys=[uploaded_by_user_id],
         lazy="joined",
+    )
+    documents: Mapped[list[Document]] = relationship(
+        "Document",
+        back_populates="file_object",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 

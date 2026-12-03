@@ -45,7 +45,6 @@ class AssetExportRequest(BaseModel):
     location_id: UUID | None = None
     include_descendant_locations: bool = True
     is_location_unassigned: bool = False
-    department_id: UUID | None = None
     parent_asset_id: UUID | None = None
     manufacturer: str | None = None
     is_archived: bool | None = False

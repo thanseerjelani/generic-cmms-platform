@@ -151,15 +151,7 @@ class LocationService:
             if existing_bc is not None:
                 raise ConflictError(f"Barcode value '{payload.barcode_value}' is already in use.")
 
-        # 5. Department validation
-        if payload.department_id is not None:
-            is_active_dept = await self.repo.is_active_department(payload.department_id)
-            if not is_active_dept:
-                raise ValidationError(
-                    f"Department '{payload.department_id}' does not exist or is not ACTIVE."
-                )
-
-        # 6. Persist Location
+        # 5. Persist Location
         location = Location(
             location_code=code,
             name=payload.name,
@@ -169,7 +161,6 @@ class LocationService:
             description=payload.description,
             address=payload.address,
             timezone=payload.timezone,
-            department_id=payload.department_id,
             barcode_value=payload.barcode_value.strip() if payload.barcode_value else None,
             sort_order=payload.sort_order,
             version=1,
@@ -221,7 +212,6 @@ class LocationService:
             "description": location.description,
             "address": location.address,
             "timezone": location.timezone,
-            "department_id": str(location.department_id) if location.department_id else None,
             "barcode_value": location.barcode_value,
             "sort_order": location.sort_order,
         }
@@ -250,16 +240,6 @@ class LocationService:
         if payload.sort_order is not None:
             location.sort_order = payload.sort_order
 
-        # Department validation
-        if payload.department_id is not None:
-            if payload.department_id != location.department_id:
-                is_active = await self.repo.is_active_department(payload.department_id)
-                if not is_active:
-                    raise ValidationError(
-                        f"Department '{payload.department_id}' does not exist or is not ACTIVE."
-                    )
-                location.department_id = payload.department_id
-
         # Barcode validation
         if payload.barcode_value is not None:
             clean_bc = payload.barcode_value.strip() or None
@@ -285,9 +265,6 @@ class LocationService:
                     "description": location.description,
                     "address": location.address,
                     "timezone": location.timezone,
-                    "department_id": (
-                        str(location.department_id) if location.department_id else None
-                    ),
                     "barcode_value": location.barcode_value,
                     "sort_order": location.sort_order,
                 },
@@ -543,8 +520,6 @@ class LocationService:
             description=location.description,
             address=location.address,
             timezone=location.timezone,
-            department_id=location.department_id,
-            department_name=location.department.name if location.department else None,
             barcode_value=location.barcode_value,
             sort_order=location.sort_order,
             version=location.version,

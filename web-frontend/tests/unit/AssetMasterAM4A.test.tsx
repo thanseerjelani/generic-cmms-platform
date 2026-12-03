@@ -12,7 +12,6 @@ import { AssetImportPage } from '@/features/assets/pages/AssetImportPage';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { assetsApi } from '@/lib/api/assets.api';
 import { locationsApi } from '@/lib/api/locations.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useAuthStore } from '@/store/auth.store';
 import type {
   AssetCategory,
@@ -21,7 +20,6 @@ import type {
   PaginatedAssetListResponse,
 } from '@/features/assets/types/asset.types';
 import type { LocationTreeNode } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 vi.mock('@/lib/api/assets.api', () => ({
   assetsApi: {
@@ -38,12 +36,6 @@ vi.mock('@/lib/api/assets.api', () => ({
 vi.mock('@/lib/api/locations.api', () => ({
   locationsApi: {
     getLocationTree: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -102,21 +94,6 @@ const mockLocationTree: LocationTreeNode[] = [
   },
 ];
 
-const mockDepartments: Department[] = [
-  {
-    id: 'dept-1',
-    organization_id: 'org-1',
-    department_code: 'MNT',
-    name: 'Mechanical Maintenance',
-    description: null,
-    default_location_id: null,
-    address: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-];
-
 const mockAssets: AssetListItem[] = [
   {
     id: 'asset-1',
@@ -128,7 +105,6 @@ const mockAssets: AssetListItem[] = [
     status: 'ACTIVE',
     criticality_rating: 'HIGH',
     location: { id: 'loc-bay-1', location_code: 'BAY-1', name: 'Machining Bay 1' },
-    department: { id: 'dept-1', name: 'Mechanical Maintenance' },
     parent: null,
     manufacturer: 'Haas',
     model: 'VF-2',
@@ -147,7 +123,6 @@ const mockAssets: AssetListItem[] = [
     status: 'UNDER_MAINTENANCE',
     criticality_rating: null,
     location: null,
-    department: null,
     parent: null,
     manufacturer: 'Atlas Copco',
     model: 'GA-55',
@@ -236,7 +211,6 @@ describe('MaintOps AM-4A: Asset Master Dashboard & Listing', () => {
     vi.mocked(assetsApi.getSummary).mockResolvedValue(mockSummaryResponse);
     vi.mocked(assetsApi.listCategories).mockResolvedValue(mockCategories);
     vi.mocked(locationsApi.getLocationTree).mockResolvedValue(mockLocationTree);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue(mockDepartments);
   });
 
   // ── 1. Page Access & Permissions ──────────────────────────────────────────
@@ -394,7 +368,7 @@ describe('MaintOps AM-4A: Asset Master Dashboard & Listing', () => {
 
   it('debounces search, applies filters to both list and summary, and preserves Global Location on Clear All', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    setUserWithPermissions(['assets.read', 'locations.read', 'departments.read']);
+    setUserWithPermissions(['assets.read', 'locations.read']);
     renderAssetMasterPage();
 
     await screen.findByTestId('asset-list-view');
@@ -447,7 +421,7 @@ describe('MaintOps AM-4A: Asset Master Dashboard & Listing', () => {
       );
     });
 
-    // Open Filter panel & apply Unassigned Category + Level + Department
+    // Open Filter panel & apply Unassigned Category + Level
     fireEvent.click(screen.getByTestId('toggle-filters-btn'));
     fireEvent.change(screen.getByTestId('filter-category-select'), {
       target: { value: 'UNASSIGNED' },
@@ -455,16 +429,12 @@ describe('MaintOps AM-4A: Asset Master Dashboard & Listing', () => {
     fireEvent.change(screen.getByTestId('filter-level-select'), {
       target: { value: 'PLANT' },
     });
-    fireEvent.change(screen.getByTestId('filter-department-select'), {
-      target: { value: 'dept-1' },
-    });
 
     await waitFor(() => {
       expect(vi.mocked(assetsApi.listAssets)).toHaveBeenLastCalledWith(
         expect.objectContaining({
           is_category_unassigned: true,
           asset_level: 'PLANT',
-          department_id: 'dept-1',
           location_id: 'loc-plant-a',
         }),
         expect.any(AbortSignal)
@@ -473,14 +443,13 @@ describe('MaintOps AM-4A: Asset Master Dashboard & Listing', () => {
         expect.objectContaining({
           is_category_unassigned: true,
           asset_level: 'PLANT',
-          department_id: 'dept-1',
           location_id: 'loc-plant-a',
         }),
         expect.any(AbortSignal)
       );
     });
 
-    // Clear All ordinary filters -> resets search/category/level/department while keeping Global Location
+    // Clear All ordinary filters -> resets search/category/level while keeping Global Location
     fireEvent.click(screen.getByTestId('clear-all-filters-btn'));
     await waitFor(() => {
       const lastParams = vi.mocked(assetsApi.listAssets).mock.calls.at(-1)?.[0];

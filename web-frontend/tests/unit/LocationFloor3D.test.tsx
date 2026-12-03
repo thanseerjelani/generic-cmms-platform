@@ -117,7 +117,6 @@ const makeAsset = (overrides: Partial<AssetListItem>): AssetListItem => ({
   status: 'ACTIVE',
   criticality_rating: 'HIGH',
   location: { id: 'loc-room-1', location_code: 'LOC-000009', name: 'CNC Bay' },
-  department: null,
   parent: null,
   manufacturer: 'Mazak',
   model: 'SQT-10M',

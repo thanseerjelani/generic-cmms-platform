@@ -100,8 +100,6 @@ export interface LocationDetail {
   description?: string | null;
   address?: string | null;
   timezone?: string | null;
-  department_id?: string | null;
-  department_name?: string | null;
   barcode_value?: string | null;
   sort_order: number;
   version: number;
@@ -171,7 +169,6 @@ export interface LocationCreateRequest {
   description?: string | null;
   address?: string | null;
   timezone?: string | null;
-  department_id?: string | null;
   barcode_value?: string | null;
   sort_order?: number;
 }
@@ -182,7 +179,6 @@ export interface LocationUpdateRequest {
   description?: string | null;
   address?: string | null;
   timezone?: string | null;
-  department_id?: string | null;
   barcode_value?: string | null;
   sort_order?: number | null;
   location_code?: string | null;

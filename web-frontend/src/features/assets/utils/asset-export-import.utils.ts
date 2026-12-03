@@ -308,7 +308,6 @@ export function buildAssetExportPayload(options: {
   if (listParams.asset_level) payload.asset_level = listParams.asset_level;
   if (listParams.criticality_rating) payload.criticality_rating = listParams.criticality_rating;
   if (listParams.location_id) payload.location_id = listParams.location_id;
-  if (listParams.department_id) payload.department_id = listParams.department_id;
   if (listParams.parent_asset_id) payload.parent_asset_id = listParams.parent_asset_id;
   if (listParams.manufacturer) payload.manufacturer = listParams.manufacturer;
 
