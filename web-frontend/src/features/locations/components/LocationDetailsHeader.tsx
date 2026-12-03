@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Edit3,
+  Eye,
   FolderTree,
   GitBranch,
   MapPin,
@@ -190,6 +191,17 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(`/locations/${location.id}/3d`)}
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
+            data-testid="header-view-3d-btn"
+            title="View this location and its assets in 3D"
+          >
+            3D View
+          </Button>
+
           {/* Subtree actions */}
           {location.status === 'ACTIVE' && canDeactivateSubtree && onOpenSubtreeDeactivate && (
             <Button
