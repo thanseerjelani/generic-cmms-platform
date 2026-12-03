@@ -1,0 +1,402 @@
+/**
+ * Material Category Management Modal (Stage I-6).
+ * Fields: Category Name, Description, Active/Inactive (SAP Material Group excluded).
+ * Supports List, Search, Active Filter, Create, Edit, Activate, and Deactivate.
+ */
+
+import React, { useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CheckCircle2, Edit3, FolderPlus, Power, Search, X } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { Alert } from '@/components/feedback/Alert';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
+import {
+  useActivateCategoryMutation,
+  useCreateCategoryMutation,
+  useDeactivateCategoryMutation,
+  useUpdateCategoryMutation,
+} from '@/features/inventory/hooks/useInventoryMutations';
+import { useMaterialCategoriesQuery } from '@/features/inventory/hooks/useInventoryQueries';
+import {
+  categoryFormSchema,
+  type CategoryFormValues,
+} from '@/features/inventory/schemas/inventory.schemas';
+import { extractInventoryApiError } from '@/features/inventory/utils/inventory.utils';
+import { toast } from '@/store/toast.store';
+import type { MaterialCategory } from '@/features/inventory/types/inventory.types';
+
+export interface MaterialCategoryManagerModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  canManageCategories: boolean;
+  onCategoryCreated?: (category: MaterialCategory) => void;
+}
+
+export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModalProps> = ({
+  isOpen,
+  onClose,
+  canManageCategories,
+  onCategoryCreated,
+}) => {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [editingCategory, setEditingCategory] = useState<MaterialCategory | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmToggleTarget, setConfirmToggleTarget] = useState<MaterialCategory | null>(null);
+
+  const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, isOpen);
+  const createMutation = useCreateCategoryMutation();
+  const updateMutation = useUpdateCategoryMutation();
+  const activateMutation = useActivateCategoryMutation();
+  const deactivateMutation = useDeactivateCategoryMutation();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CategoryFormValues>({
+    resolver: zodResolver(categoryFormSchema),
+    defaultValues: { name: '', description: '', is_active: true },
+  });
+
+  const filteredCategories = useMemo(() => {
+    const all = categoriesQuery.data?.items ?? [];
+    const term = search.trim().toLowerCase();
+    return all.filter((cat) => {
+      if (statusFilter === 'active' && !cat.is_active) return false;
+      if (statusFilter === 'inactive' && cat.is_active) return false;
+      if (
+        term &&
+        !cat.name.toLowerCase().includes(term) &&
+        !(cat.description ?? '').toLowerCase().includes(term)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [categoriesQuery.data?.items, search, statusFilter]);
+
+  const startCreate = () => {
+    setEditingCategory(null);
+    setFormError(null);
+    reset({ name: '', description: '', is_active: true });
+  };
+
+  const startEdit = (cat: MaterialCategory) => {
+    setEditingCategory(cat);
+    setFormError(null);
+    reset({
+      name: cat.name,
+      description: cat.description ?? '',
+      is_active: cat.is_active,
+    });
+  };
+
+  const onSubmit = async (values: CategoryFormValues) => {
+    setFormError(null);
+    try {
+      if (editingCategory) {
+        const updated = await updateMutation.mutateAsync({
+          categoryId: editingCategory.id,
+          payload: {
+            name: values.name.trim(),
+            description: values.description.trim() || null,
+          },
+        });
+        toast.success(`Category "${updated.name}" updated.`);
+        startCreate();
+      } else {
+        const created = await createMutation.mutateAsync({
+          name: values.name.trim(),
+          description: values.description.trim() || null,
+          is_active: values.is_active,
+        });
+        toast.success(`Category "${created.name}" created.`);
+        onCategoryCreated?.(created);
+        startCreate();
+      }
+    } catch (err) {
+      setFormError(extractInventoryApiError(err));
+    }
+  };
+
+  const handleConfirmToggle = async () => {
+    if (!confirmToggleTarget) return;
+    try {
+      if (confirmToggleTarget.is_active) {
+        await deactivateMutation.mutateAsync(confirmToggleTarget.id);
+        toast.success(`Category "${confirmToggleTarget.name}" deactivated.`);
+      } else {
+        await activateMutation.mutateAsync(confirmToggleTarget.id);
+        toast.success(`Category "${confirmToggleTarget.name}" activated.`);
+      }
+      setConfirmToggleTarget(null);
+    } catch (err) {
+      toast.error(extractInventoryApiError(err));
+    }
+  };
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        className="max-w-3xl"
+        data-testid="material-category-manager-modal"
+      >
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <div>
+            <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
+              Material Categories
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Organize Parts Inventory materials into active categories.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label="Close category manager"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
+          {/* Left: Create / Edit Category Form */}
+          {canManageCategories && (
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              className="space-y-3.5 rounded-lg border border-border bg-muted/30 p-4 md:col-span-5"
+              data-testid="category-form"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {editingCategory ? 'Edit Category' : 'Add Category'}
+                </h3>
+                {editingCategory && (
+                  <button
+                    type="button"
+                    onClick={startCreate}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    New instead
+                  </button>
+                )}
+              </div>
+
+              {formError && <Alert type="error">{formError}</Alert>}
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="category-name-input"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Category Name <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="category-name-input"
+                  type="text"
+                  maxLength={100}
+                  {...register('name')}
+                  data-testid="category-name-input"
+                  placeholder="e.g. Bearings, Seals, Electrical"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                {errors.name && (
+                  <p className="text-xs text-destructive">{errors.name.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="category-description-input"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="category-description-input"
+                  rows={3}
+                  maxLength={500}
+                  {...register('description')}
+                  data-testid="category-description-input"
+                  placeholder="Optional description of materials in this category"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                {errors.description && (
+                  <p className="text-xs text-destructive">{errors.description.message}</p>
+                )}
+              </div>
+
+              {!editingCategory && (
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    {...register('is_active')}
+                    data-testid="category-active-checkbox"
+                    className="h-4 w-4 rounded border-input text-primary"
+                  />
+                  <span>Active on creation</span>
+                </label>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                {editingCategory && (
+                  <Button type="button" variant="outline" size="sm" onClick={startCreate}>
+                    Cancel
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  isLoading={isSaving}
+                  leftIcon={<FolderPlus className="h-3.5 w-3.5" />}
+                  data-testid="category-submit-btn"
+                >
+                  {editingCategory ? 'Save Category' : 'Create Category'}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {/* Right: Existing Categories List */}
+          <div
+            className={`space-y-3 ${canManageCategories ? 'md:col-span-7' : 'md:col-span-12'}`}
+          >
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search categories..."
+                  aria-label="Search categories"
+                  data-testid="category-search-input"
+                  className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
+                }
+                aria-label="Filter categories by status"
+                data-testid="category-status-filter"
+                className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground"
+              >
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+
+            {categoriesQuery.isLoading ? (
+              <div className="space-y-2">
+                <div className="h-12 animate-pulse rounded-md bg-muted/60" />
+                <div className="h-12 animate-pulse rounded-md bg-muted/60" />
+              </div>
+            ) : filteredCategories.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                No material categories match your criteria.
+              </div>
+            ) : (
+              <div
+                className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border"
+                data-testid="category-list"
+              >
+                {filteredCategories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="flex items-center justify-between gap-3 bg-card px-3.5 py-2.5"
+                    data-testid={`category-item-${cat.name}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {cat.name}
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                            cat.is_active
+                              ? 'border-success/30 bg-success/10 text-success'
+                              : 'border-border bg-muted text-muted-foreground'
+                          }`}
+                        >
+                          {cat.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
+                      {cat.description && (
+                        <p className="truncate text-xs text-muted-foreground">{cat.description}</p>
+                      )}
+                    </div>
+
+                    {canManageCategories && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEdit(cat)}
+                          aria-label={`Edit ${cat.name}`}
+                          data-testid={`edit-category-${cat.name}`}
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmToggleTarget(cat)}
+                          aria-label={
+                            cat.is_active ? `Deactivate ${cat.name}` : `Activate ${cat.name}`
+                          }
+                          data-testid={`toggle-category-${cat.name}`}
+                        >
+                          {cat.is_active ? (
+                            <Power className="h-3.5 w-3.5 text-warning" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={confirmToggleTarget !== null}
+        onClose={() => setConfirmToggleTarget(null)}
+        onConfirm={handleConfirmToggle}
+        variant={confirmToggleTarget?.is_active ? 'warning' : 'primary'}
+        title={
+          confirmToggleTarget?.is_active
+            ? `Deactivate "${confirmToggleTarget.name}"?`
+            : `Activate "${confirmToggleTarget?.name ?? ''}"?`
+        }
+        description={
+          confirmToggleTarget?.is_active
+            ? 'Inactive categories remain linked to existing materials but cannot be assigned to new materials.'
+            : 'This category will become available for assigning to new and updated materials.'
+        }
+        confirmText={confirmToggleTarget?.is_active ? 'Deactivate' : 'Activate'}
+        isLoading={activateMutation.isPending || deactivateMutation.isPending}
+        data-testid="confirm-category-toggle-dialog"
+      />
+    </>
+  );
+};

@@ -181,6 +181,78 @@ async def clean_db() -> AsyncIterator[None]:
             text(
                 "DO $$ BEGIN IF EXISTS ("
                 "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'material_documents'"
+                ") THEN DELETE FROM inventory.material_documents; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'material_compatible_assets'"
+                ") THEN DELETE FROM inventory.material_compatible_assets; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'inventory_transactions'"
+                ") THEN DELETE FROM inventory.inventory_transactions; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'stock_policies'"
+                ") THEN DELETE FROM inventory.stock_policies; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'stock_balances'"
+                ") THEN DELETE FROM inventory.stock_balances; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'materials'"
+                ") THEN DELETE FROM inventory.materials; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'inventory' AND table_name = 'material_categories'"
+                ") THEN DELETE FROM inventory.material_categories; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'document_assets'"
+                ") THEN DELETE FROM core.document_assets; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'documents'"
+                ") THEN DELETE FROM core.documents; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
                 "  WHERE table_schema = 'core' AND table_name = 'assets'"
                 ") THEN DELETE FROM core.assets; END IF; END $$;"
             )

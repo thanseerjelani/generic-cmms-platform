@@ -732,15 +732,13 @@ class LocationRepository:
     async def is_file_referenced_elsewhere(
         self, file_object_id: UUID, excluding_attachment_id: UUID | None = None
     ) -> bool:
-        """Check if file_object_id is attached to any other location record."""
-        stmt = select(func.count(LocationAttachment.id)).where(
-            LocationAttachment.file_object_id == file_object_id
+        """Check if file_object_id is attached to any other location, asset, or material record."""
+        from app.modules.attachments.repositories.file_repository import FileRepository
+
+        return await FileRepository(self.session).is_file_referenced(
+            file_object_id,
+            excluding_location_attachment_id=excluding_attachment_id,
         )
-        if excluding_attachment_id:
-            stmt = stmt.where(LocationAttachment.id != excluding_attachment_id)
-        res = await self.session.execute(stmt)
-        count = res.scalar_one() or 0
-        return count > 0
 
     # ── Foreign Key Validation ─────────────────────────────────────────────────
 

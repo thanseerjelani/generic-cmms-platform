@@ -15,7 +15,6 @@ from app.modules.assets.models.asset_attachment import AssetAttachment
 from app.modules.assets.models.asset_status_history import AssetStatusHistory
 from app.modules.attachments.models.file_object import FileObject
 from app.modules.identity.models import User
-from app.modules.locations.models.location import LocationAttachment
 
 
 class AssetRepository:
@@ -535,22 +534,13 @@ class AssetRepository:
         file_object_id: UUID,
         excluding_attachment_id: UUID | None = None,
     ) -> bool:
-        """Check if file_object_id is attached to any other asset or location record."""
-        stmt_assets = select(func.count(AssetAttachment.id)).where(
-            AssetAttachment.file_object_id == file_object_id
-        )
-        if excluding_attachment_id:
-            stmt_assets = stmt_assets.where(AssetAttachment.id != excluding_attachment_id)
-        res_assets = await self.session.execute(stmt_assets)
-        count_assets = res_assets.scalar_one() or 0
+        """Check if file_object_id is attached to any other asset, location, or material record."""
+        from app.modules.attachments.repositories.file_repository import FileRepository
 
-        stmt_locs = select(func.count(LocationAttachment.id)).where(
-            LocationAttachment.file_object_id == file_object_id
+        return await FileRepository(self.session).is_file_referenced(
+            file_object_id,
+            excluding_asset_attachment_id=excluding_attachment_id,
         )
-        res_locs = await self.session.execute(stmt_locs)
-        count_locs = res_locs.scalar_one() or 0
-
-        return (count_assets + count_locs) > 0
 
     async def list_available_files(
         self,

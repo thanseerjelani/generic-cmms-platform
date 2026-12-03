@@ -11,4 +11,5 @@ import app.modules.assets.models
 import app.modules.attachments.models
 import app.modules.documents.models
 import app.modules.identity.models
+import app.modules.inventory.models
 import app.modules.locations.models  # noqa: F401

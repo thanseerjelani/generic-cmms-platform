@@ -19,6 +19,13 @@ import { DocumentsPage } from '@/features/documents/pages/DocumentsPage';
 import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
 import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBoundary';
+import {
+  InventoryListPage,
+  MaterialCreatePage,
+  MaterialDetailPage,
+  MaterialEditPage,
+  MaterialImportPage,
+} from '@/features/inventory';
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
 import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
 import { LocationImportPage } from '@/features/locations/pages/LocationImportPage';
@@ -114,6 +121,31 @@ const router = createBrowserRouter([
             path: '/assets/:assetId',
             element: <ProtectedRoute requiredPermission="assets.read" />,
             children: [{ index: true, element: <AssetDetailPage /> }],
+          },
+          {
+            path: '/inventory',
+            element: <ProtectedRoute requiredPermission="inventory.materials.view" />,
+            children: [{ index: true, element: <InventoryListPage /> }],
+          },
+          {
+            path: '/inventory/new',
+            element: <ProtectedRoute requiredPermission="inventory.materials.create" />,
+            children: [{ index: true, element: <MaterialCreatePage /> }],
+          },
+          {
+            path: '/inventory/import',
+            element: <ProtectedRoute requiredPermission="inventory.materials.create" />,
+            children: [{ index: true, element: <MaterialImportPage /> }],
+          },
+          {
+            path: '/inventory/:materialId/edit',
+            element: <ProtectedRoute requiredPermission="inventory.materials.update" />,
+            children: [{ index: true, element: <MaterialEditPage /> }],
+          },
+          {
+            path: '/inventory/:materialId',
+            element: <ProtectedRoute requiredPermission="inventory.materials.view" />,
+            children: [{ index: true, element: <MaterialDetailPage /> }],
           },
           {
             path: '/notifications',
