@@ -836,8 +836,8 @@ async def test_stock_balance_repository_enforces_organization_scope(
 
 
 @pytest.mark.asyncio
-async def test_migration_0023_downgrade_and_reupgrade_preserves_prior_stages() -> None:
-    """Verify migration 0023 cleanly downgrades to 0022 and re-upgrades to head on cmms_test."""
+async def test_migration_0026_downgrade_and_reupgrade_preserves_prior_stages() -> None:
+    """Verify migration 0026 cleanly downgrades to 0025 and re-upgrades to head on cmms_test."""
     settings = get_settings()
     assert settings.postgres_db == "cmms_test", (
         f"Refusing migration round-trip test against non-test DB '{settings.postgres_db}'."
@@ -850,13 +850,13 @@ async def test_migration_0023_downgrade_and_reupgrade_preserves_prior_stages() -
     engine = create_async_engine(settings.async_database_url)
     sf = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
-    command.downgrade(alembic_cfg, "0022")
+    command.downgrade(alembic_cfg, "0025")
 
     async with sf() as session:
         rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert rev == "0022"
+        assert rev == "0025"
         tables = [
             r[0]
             for r in (
@@ -879,7 +879,7 @@ async def test_migration_0023_downgrade_and_reupgrade_preserves_prior_stages() -
         rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert rev == "0023"
+        assert rev == "0026"
         tables = [
             r[0]
             for r in (

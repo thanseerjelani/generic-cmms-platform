@@ -183,11 +183,11 @@ def test_alembic_env_schema_filter_excludes_notifications() -> None:
         Path(__file__).resolve().parents[2]
         / "migrations"
         / "versions"
-        / "0020_inventory_foundation_reference_rbac.py"
+        / "0023_inventory_foundation_reference_rbac.py"
     )
-    spec = importlib.util.spec_from_file_location("mig_0020", mig_path)
+    spec = importlib.util.spec_from_file_location("mig_0023", mig_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert mod.revision == "0020"
-    assert mod.down_revision == "0019"
+    assert mod.revision == "0023"
+    assert mod.down_revision == "0022"

@@ -718,13 +718,13 @@ async def test_stock_operations_rbac_and_cross_organization_isolation(
 
 
 @pytest.mark.anyio
-async def test_migration_0022_backfill_reconciliation_and_downgrade_on_cmms_test(
+async def test_migration_0025_backfill_reconciliation_and_downgrade_on_cmms_test(
     clean_db: None,
 ) -> None:
-    """Verify migration 0022:
-    1. Deterministically backfills existing pre-0022 transactions (quantity_delta & balance_after).
+    """Verify migration 0025:
+    1. Deterministically backfills existing pre-0025 transactions (quantity_delta & balance_after).
     2. Fails safely when existing stock_balances does not reconcile with transactions.
-    3. Cleanly downgrades to 0021 and re-upgrades to 0022 on cmms_test.
+    3. Cleanly downgrades to 0024 and re-upgrades to 0025 (then head 0026) on cmms_test.
     """
     settings = get_settings()
     assert settings.postgres_db == "cmms_test"
@@ -733,8 +733,8 @@ async def test_migration_0022_backfill_reconciliation_and_downgrade_on_cmms_test
     alembic_cfg = Config(str(backend_root / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_root / "migrations"))
 
-    # Downgrade to 0021 first
-    command.downgrade(alembic_cfg, "0021")
+    # Downgrade to 0024 first
+    command.downgrade(alembic_cfg, "0024")
 
     engine = create_async_engine(settings.async_database_url)
     session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
@@ -805,7 +805,7 @@ async def test_migration_0022_backfill_reconciliation_and_downgrade_on_cmms_test
 
     # Mismatched ledger vs balance MUST abort upgrade safely
     with pytest.raises(RuntimeError, match="does not reconcile"):
-        command.upgrade(alembic_cfg, "0022")
+        command.upgrade(alembic_cfg, "0025")
 
     # Fix balance to reconcile (25) and verify clean deterministic backfill
     async with session_factory() as session:
@@ -818,13 +818,13 @@ async def test_migration_0022_backfill_reconciliation_and_downgrade_on_cmms_test
         )
         await session.commit()
 
-    command.upgrade(alembic_cfg, "0022")
+    command.upgrade(alembic_cfg, "0025")
 
     async with session_factory() as session:
         rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert rev == "0022"
+        assert rev == "0025"
 
         row = (
             await session.execute(
@@ -840,12 +840,12 @@ async def test_migration_0022_backfill_reconciliation_and_downgrade_on_cmms_test
         assert Decimal(row.balance_after) == Decimal("25")
         assert row.adjustment_direction is None
 
-    # Restore cmms_test back to current head (0023)
+    # Restore cmms_test back to current head (0026)
     command.upgrade(alembic_cfg, "head")
     async with session_factory() as session:
         head_rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert head_rev == "0023"
+        assert head_rev == "0026"
 
     await engine.dispose()

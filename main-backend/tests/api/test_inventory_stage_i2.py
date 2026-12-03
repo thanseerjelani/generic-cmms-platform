@@ -657,8 +657,8 @@ async def test_material_search_filters_lifecycle_org_isolation_and_rbac(
 
 
 @pytest.mark.anyio
-async def test_migration_0021_downgrade_and_reupgrade_preserves_stage_i1(clean_db: None) -> None:
-    """Verify migration 0021 cleanly downgrades to 0020 and re-upgrades to 0021 on cmms_test
+async def test_migration_0024_downgrade_and_reupgrade_preserves_stage_i1(clean_db: None) -> None:
+    """Verify migration 0024 cleanly downgrades to 0023 and re-upgrades to head on cmms_test
     while keeping Stage I-1 reference data and RBAC intact.
     """
     settings = get_settings()
@@ -668,14 +668,14 @@ async def test_migration_0021_downgrade_and_reupgrade_preserves_stage_i1(clean_d
     alembic_cfg = Config(str(backend_root / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_root / "migrations"))
 
-    command.downgrade(alembic_cfg, "0020")
+    command.downgrade(alembic_cfg, "0023")
 
     engine = create_async_engine(settings.async_database_url)
     session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
-        assert rev_res.scalar_one() == "0020"
+        assert rev_res.scalar_one() == "0023"
 
         tables_res = await session.execute(
             text(
@@ -695,7 +695,7 @@ async def test_migration_0021_downgrade_and_reupgrade_preserves_stage_i1(clean_d
 
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
-        assert rev_res.scalar_one() == "0023"
+        assert rev_res.scalar_one() == "0026"
 
         tables_res = await session.execute(
             text(

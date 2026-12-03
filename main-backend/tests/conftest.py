@@ -237,6 +237,22 @@ async def clean_db() -> AsyncIterator[None]:
             text(
                 "DO $$ BEGIN IF EXISTS ("
                 "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'document_assets'"
+                ") THEN DELETE FROM core.document_assets; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'documents'"
+                ") THEN DELETE FROM core.documents; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
                 "  WHERE table_schema = 'core' AND table_name = 'assets'"
                 ") THEN DELETE FROM core.assets; END IF; END $$;"
             )

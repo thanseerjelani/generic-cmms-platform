@@ -90,8 +90,9 @@ class FileRepository:
         excluding_asset_attachment_id: UUID | None = None,
         excluding_location_attachment_id: UUID | None = None,
         excluding_material_document_id: UUID | None = None,
+        excluding_document_id: UUID | None = None,
     ) -> bool:
-        """Check if file_object_id is still referenced by any Assets, Locations, or Inventory row.
+        """Check if file_object_id is referenced by Assets, Locations, Documents, or Inventory.
 
         Uses ``to_regclass`` guards so older/downgraded schemas remain safe during tests.
         """
@@ -119,7 +120,23 @@ class FileRepository:
         if (await self.session.execute(text(loc_sql), loc_params)).first() is not None:
             return True
 
-        # 3. inventory.material_documents (present once Stage I-4 migration 0023 is applied)
+        # 3. core.documents (present once Documents migration 0021 is applied)
+        has_core_docs = (
+            await self.session.execute(text("SELECT to_regclass('core.documents')"))
+        ).scalar_one_or_none()
+        if has_core_docs is not None:
+            doc_sql = (
+                "SELECT 1 FROM core.documents WHERE file_object_id = :fid"
+                + (" AND id <> :excl" if excluding_document_id is not None else "")
+                + " LIMIT 1"
+            )
+            doc_params: dict[str, Any] = {"fid": file_object_id}
+            if excluding_document_id is not None:
+                doc_params["excl"] = excluding_document_id
+            if (await self.session.execute(text(doc_sql), doc_params)).first() is not None:
+                return True
+
+        # 4. inventory.material_documents (present once Stage I-4 migration 0026 is applied)
         has_mat_docs = (
             await self.session.execute(text("SELECT to_regclass('inventory.material_documents')"))
         ).scalar_one_or_none()

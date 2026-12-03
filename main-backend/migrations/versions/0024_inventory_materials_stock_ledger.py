@@ -1,7 +1,7 @@
 """inventory_materials_stock_ledger
 
-Revision ID: 0021
-Revises: 0020
+Revision ID: 0024
+Revises: 0023
 Create Date: 2026-12-03 09:20:00.000000
 
 Stage I-2 Migration (Material Master, Global Stock Balance, Stock Policies & Ledger):
@@ -28,8 +28,8 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = "0021"
-down_revision: str | Sequence[str] | None = "0020"
+revision: str = "0024"
+down_revision: str | Sequence[str] | None = "0023"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

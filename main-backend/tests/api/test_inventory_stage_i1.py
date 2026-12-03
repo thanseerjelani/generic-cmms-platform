@@ -469,8 +469,8 @@ async def test_rbac_admin_manager_grants_boundaries_and_legacy_compatibility(
 
 
 @pytest.mark.anyio
-async def test_migration_0020_downgrade_and_reupgrade_on_cmms_test(clean_db: None) -> None:
-    """Verify full downgrade to 0019 and re-upgrade to head on cmms_test."""
+async def test_migration_0023_downgrade_and_reupgrade_on_cmms_test(clean_db: None) -> None:
+    """Verify full downgrade to 0022 (preserving Documents) and re-upgrade to head on cmms_test."""
     settings = get_settings()
     assert settings.postgres_db == "cmms_test"
 
@@ -478,7 +478,7 @@ async def test_migration_0020_downgrade_and_reupgrade_on_cmms_test(clean_db: Non
     alembic_cfg = Config(str(backend_root / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_root / "migrations"))
 
-    command.downgrade(alembic_cfg, "0019")
+    command.downgrade(alembic_cfg, "0022")
 
     engine = create_async_engine(settings.async_database_url)
     session_factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
@@ -486,7 +486,7 @@ async def test_migration_0020_downgrade_and_reupgrade_on_cmms_test(clean_db: Non
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         rev = rev_res.scalar_one()
-        assert rev == "0019"
+        assert rev == "0022"
 
         schema_exists = (
             await session.execute(
@@ -522,7 +522,7 @@ async def test_migration_0020_downgrade_and_reupgrade_on_cmms_test(clean_db: Non
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         rev = rev_res.scalar_one()
-        assert rev == "0023"
+        assert rev == "0026"
 
         uom_count = (
             await session.execute(text("SELECT count(*) FROM inventory.units_of_measure;"))

@@ -1,6 +1,6 @@
 """Inventory Stage I-4: Material Compatible Assets & Material Documents.
 
-Additive reversible migration on top of revision 0022:
+Additive reversible migration on top of revision 0025:
 - Creates ``inventory.material_compatible_assets`` (M:N link between
   ``inventory.materials`` and ``core.assets`` with unique ``(material_id, asset_id)``,
   organization scoping, optional compatibility note, and actor/timestamp audit fields).
@@ -12,8 +12,8 @@ Additive reversible migration on top of revision 0022:
 Strict Stage I-4 exclusions: no Work Order tables/columns, no vendor/supplier tables,
 no team relationship tables, no site/location columns, no cost/SAP/ABC columns.
 
-Revision ID: 0023
-Revises: 0022
+Revision ID: 0026
+Revises: 0025
 Create Date: 2026-12-03
 """
 
@@ -25,8 +25,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0023"
-down_revision: str | None = "0022"
+revision: str = "0026"
+down_revision: str | None = "0025"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
