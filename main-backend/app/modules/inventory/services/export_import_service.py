@@ -80,8 +80,6 @@ IMPORT_TEMPLATE_HEADERS: tuple[str, ...] = (
     "weight",
     "weight_unit_code",
     "dimensions",
-    "lead_time_days",
-    "minimum_order_quantity",
     "opening_stock_quantity",
     "minimum_quantity",
     "maximum_quantity",
@@ -104,8 +102,6 @@ EXPORT_CSV_HEADERS: tuple[str, ...] = (
     "weight",
     "weight_unit_code",
     "dimensions",
-    "lead_time_days",
-    "minimum_order_quantity",
     "on_hand_quantity",
     "minimum_quantity",
     "maximum_quantity",
@@ -122,6 +118,8 @@ EXPORT_CSV_HEADERS: tuple[str, ...] = (
 FORBIDDEN_IMPORT_COLUMNS: tuple[str, ...] = (
     "material_code",
     "part_code",
+    "lead_time_days",
+    "minimum_order_quantity",
     "cost",
     "unit_cost",
     "price",
@@ -177,16 +175,6 @@ def _parse_optional_decimal(raw: str | None, *, field_label: str) -> Decimal | N
         raise ValueError(f"{field_label} must be a valid decimal number.") from exc
 
 
-def _parse_optional_int(raw: str | None, *, field_label: str) -> int | None:
-    if raw is None or not raw.strip():
-        return None
-    try:
-        val = int(raw.strip())
-    except ValueError as exc:
-        raise ValueError(f"{field_label} must be a whole integer.") from exc
-    return val
-
-
 class _ValidatedImportRow:
     """Internal validated row ready for atomic database persistence."""
 
@@ -199,7 +187,6 @@ class _ValidatedImportRow:
         uom: UnitOfMeasure,
         weight_uom: UnitOfMeasure,
         opening_qty: Decimal,
-        moq: Decimal | None,
         weight: Decimal | None,
         min_q: Decimal | None,
         max_q: Decimal | None,
@@ -212,7 +199,6 @@ class _ValidatedImportRow:
         self.uom = uom
         self.weight_uom = weight_uom
         self.opening_qty = opening_qty
-        self.moq = moq
         self.weight = weight
         self.min_q = min_q
         self.max_q = max_q
@@ -404,8 +390,6 @@ class MaterialExportImportService:
                     _sanitize_csv_cell(mat.weight),
                     mat.weight_unit.code,
                     _sanitize_csv_cell(mat.dimensions),
-                    _sanitize_csv_cell(mat.lead_time_days),
-                    _sanitize_csv_cell(mat.minimum_order_quantity),
                     str(on_hand),
                     _sanitize_csv_cell(policy.minimum_quantity if policy else None),
                     _sanitize_csv_cell(policy.maximum_quantity if policy else None),
@@ -441,8 +425,6 @@ class MaterialExportImportService:
                     "0.128",
                     "KG",
                     "25x52x15 mm",
-                    "7",
-                    "10",
                     "25",
                     "5",
                     "50",
@@ -626,6 +608,11 @@ class MaterialExportImportService:
                 row_errors.append(f"Weight unit '{weight_unit_code}' is not recognized.")
             elif not weight_uom_obj.is_active:
                 row_errors.append(f"Weight unit '{weight_unit_code}' is inactive.")
+            elif weight_uom_obj.unit_type != "WEIGHT":
+                row_errors.append(
+                    f"Weight unit '{weight_unit_code}' is not a weight unit "
+                    "(e.g. KG, G, LB, OZ, TON)."
+                )
 
             # 3. Parse enums, numbers, booleans
             inv_type_raw = (row.get("inventory_type") or InventoryType.INTERNAL.value).upper()
@@ -650,7 +637,6 @@ class MaterialExportImportService:
             parsed: dict[str, Any] = {}
             for field_name, label, parser in (
                 ("weight", "weight", _parse_optional_decimal),
-                ("minimum_order_quantity", "minimum_order_quantity", _parse_optional_decimal),
                 ("opening_stock_quantity", "opening_stock_quantity", _parse_optional_decimal),
                 ("minimum_quantity", "minimum_quantity", _parse_optional_decimal),
                 ("maximum_quantity", "maximum_quantity", _parse_optional_decimal),
@@ -661,13 +647,6 @@ class MaterialExportImportService:
                     parsed[field_name] = parser(row.get(field_name), field_label=label)
                 except ValueError as exc:
                     row_errors.append(str(exc))
-
-            try:
-                parsed["lead_time_days"] = _parse_optional_int(
-                    row.get("lead_time_days"), field_label="lead_time_days"
-                )
-            except ValueError as exc:
-                row_errors.append(str(exc))
 
             for bool_field, default_val in (
                 ("is_critical", False),
@@ -699,8 +678,6 @@ class MaterialExportImportService:
                         weight=parsed.get("weight"),
                         weight_unit_id=weight_uom_obj.id,
                         dimensions=row.get("dimensions") or None,
-                        lead_time_days=parsed.get("lead_time_days"),
-                        minimum_order_quantity=parsed.get("minimum_order_quantity"),
                         is_critical=bool(parsed.get("is_critical", False)),
                         is_repairable=bool(parsed.get("is_repairable", False)),
                         is_hazardous=bool(parsed.get("is_hazardous", False)),
@@ -716,16 +693,6 @@ class MaterialExportImportService:
                         decimal_precision=uom_obj.decimal_precision,
                         field_label="opening_stock_quantity",
                         uom_code=uom_obj.code,
-                    )
-                    moq = (
-                        validate_quantity_precision(
-                            req_payload.minimum_order_quantity,
-                            decimal_precision=uom_obj.decimal_precision,
-                            field_label="minimum_order_quantity",
-                            uom_code=uom_obj.code,
-                        )
-                        if req_payload.minimum_order_quantity is not None
-                        else None
                     )
                     weight = (
                         validate_quantity_precision(
@@ -753,7 +720,6 @@ class MaterialExportImportService:
                             uom=uom_obj,
                             weight_uom=weight_uom_obj,
                             opening_qty=opening_qty,
-                            moq=moq,
                             weight=weight,
                             min_q=min_q,
                             max_q=max_q,
@@ -847,8 +813,6 @@ class MaterialExportImportService:
                     weight=item.weight,
                     weight_unit_id=item.weight_uom.id,
                     dimensions=item.payload.dimensions,
-                    lead_time_days=item.payload.lead_time_days,
-                    minimum_order_quantity=item.moq,
                     technical_specifications=item.payload.technical_specifications,
                     is_critical=item.payload.is_critical,
                     is_repairable=item.payload.is_repairable,

@@ -17,7 +17,6 @@ from app.modules.inventory.code_generator import (
 from app.modules.inventory.exceptions import (
     InvalidQuantityPrecisionError,
     StockPolicyValidationError,
-    TechnicalSpecificationsValidationError,
 )
 from app.modules.inventory.models import (
     InventoryTransaction,
@@ -43,7 +42,6 @@ from app.modules.inventory.schemas import (
 from app.modules.inventory.validators import (
     validate_quantity_precision,
     validate_stock_policy_bounds,
-    validate_technical_specifications,
 )
 
 
@@ -147,22 +145,29 @@ def test_stock_policy_bounds_validation() -> None:
         )
 
 
-def test_technical_specifications_validation() -> None:
-    """Verify technical specifications accepts clean flat objects and rejects invalid payloads."""
-    valid = validate_technical_specifications(
-        {"  bore_diameter_mm ": 25, "grade": "  ISO 492 ", "sealed": True}
+def test_technical_specifications_is_simple_free_text() -> None:
+    """Verify technical specifications is a trimmed free-text field (max 5000 chars)."""
+    cat_id = uuid4()
+    req = MaterialCreateRequest(
+        material_name="Test Bearing",
+        category_id=cat_id,
+        technical_specifications="  20A, 240V, Type C  ",
     )
-    assert valid == {"bore_diameter_mm": 25, "grade": "ISO 492", "sealed": True}
-    assert validate_technical_specifications({}) is None
+    assert req.technical_specifications == "20A, 240V, Type C"
 
-    with pytest.raises(TechnicalSpecificationsValidationError):
-        validate_technical_specifications({"nested": {"a": 1}})
+    blank = MaterialCreateRequest(
+        material_name="Test Bearing", category_id=cat_id, technical_specifications="   "
+    )
+    assert blank.technical_specifications is None
 
-    with pytest.raises(TechnicalSpecificationsValidationError):
-        validate_technical_specifications({f"k{i}": i for i in range(51)})
-
-    with pytest.raises(TechnicalSpecificationsValidationError):
-        validate_technical_specifications({"huge": "x" * 256})
+    with pytest.raises(PydanticValidationError):
+        MaterialCreateRequest(
+            material_name="Test Bearing",
+            category_id=cat_id,
+            technical_specifications="x" * 5001,
+        )
+    with pytest.raises(PydanticValidationError):
+        MaterialUpdateRequest(technical_specifications={"a": 1})  # type: ignore[arg-type]
 
 
 def test_material_schemas_reject_forbidden_and_immutable_fields() -> None:
@@ -183,6 +188,8 @@ def test_material_schemas_reject_forbidden_and_immutable_fields() -> None:
         {"site_id": str(uuid4())},
         {"storage_location_id": str(uuid4())},
         {"work_order_id": str(uuid4())},
+        {"lead_time_days": 7},
+        {"minimum_order_quantity": 10},
     ]
     for extra in forbidden_create_payloads:
         with pytest.raises(PydanticValidationError):
@@ -203,6 +210,8 @@ def test_material_schemas_reject_forbidden_and_immutable_fields() -> None:
         {"sap_material_number": "SAP-2"},
         {"site_id": str(uuid4())},
         {"work_order_id": str(uuid4())},
+        {"lead_time_days": 5},
+        {"minimum_order_quantity": 10},
     ]
     for extra in forbidden_update_payloads:
         with pytest.raises(PydanticValidationError):
@@ -229,6 +238,8 @@ def test_stage_i2_strict_exclusions_across_models_schemas_routes_and_imports() -
         "available_quantity",
         "transfer",
         "part_number",
+        "lead_time",
+        "minimum_order",
     )
 
     all_models = (

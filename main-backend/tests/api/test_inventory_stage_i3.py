@@ -840,12 +840,12 @@ async def test_migration_0025_backfill_reconciliation_and_downgrade_on_cmms_test
         assert Decimal(row.balance_after) == Decimal("25")
         assert row.adjustment_direction is None
 
-    # Restore cmms_test back to current head (0026)
+    # Restore cmms_test back to current head (0028)
     command.upgrade(alembic_cfg, "head")
     async with session_factory() as session:
         head_rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert head_rev == "0026"
+        assert head_rev == "0028"
 
     await engine.dispose()

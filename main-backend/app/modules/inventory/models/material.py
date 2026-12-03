@@ -13,13 +13,12 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
-    Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -55,12 +54,8 @@ class Material(Base):
         ),
         CheckConstraint("weight IS NULL OR weight >= 0", name="weight_non_negative"),
         CheckConstraint(
-            "lead_time_days IS NULL OR lead_time_days >= 0",
-            name="lead_time_non_negative",
-        ),
-        CheckConstraint(
-            "minimum_order_quantity IS NULL OR minimum_order_quantity > 0",
-            name="moq_positive",
+            "technical_specifications IS NULL OR char_length(technical_specifications) <= 5000",
+            name="technical_specifications_length",
         ),
         Index("ix_materials_organization_id", "organization_id"),
         Index("ix_materials_org_active", "organization_id", "is_active"),
@@ -109,15 +104,7 @@ class Material(Base):
         nullable=False,
     )
     dimensions: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    lead_time_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    minimum_order_quantity: Mapped[Decimal | None] = mapped_column(
-        Numeric(14, 4),
-        nullable=True,
-    )
-    technical_specifications: Mapped[dict[str, Any] | None] = mapped_column(
-        JSONB,
-        nullable=True,
-    )
+    technical_specifications: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_critical: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

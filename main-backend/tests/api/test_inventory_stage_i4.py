@@ -879,7 +879,7 @@ async def test_migration_0026_downgrade_and_reupgrade_preserves_prior_stages() -
         rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert rev == "0026"
+        assert rev == "0028"
         tables = [
             r[0]
             for r in (

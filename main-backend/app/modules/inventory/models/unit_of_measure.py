@@ -39,6 +39,7 @@ class UnitOfMeasure(Base):
             "decimal_precision >= 0 AND decimal_precision <= 4",
             name="decimal_precision_range",
         ),
+        CheckConstraint("unit_type IN ('GENERAL', 'WEIGHT')", name="unit_type"),
         Index("uq_units_of_measure_code_upper", text("upper(btrim(code))"), unique=True),
         Index("ix_units_of_measure_is_active", "is_active"),
         {"schema": "inventory"},
@@ -63,6 +64,12 @@ class UnitOfMeasure(Base):
         default=True,
         server_default=text("TRUE"),
     )
+    unit_type: Mapped[str] = mapped_column(
+        String(10),
+        nullable=False,
+        default="GENERAL",
+        server_default=text("'GENERAL'"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -84,4 +91,5 @@ class UnitOfMeasure(Base):
             kwargs["name"] = kwargs["name"].strip()
         kwargs.setdefault("decimal_precision", 0)
         kwargs.setdefault("is_active", True)
+        kwargs.setdefault("unit_type", "GENERAL")
         super().__init__(**kwargs)

@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.validators import validate_name
 from app.modules.inventory.enums import InventoryType, MaterialType, StockStatus
-from app.modules.inventory.validators import validate_technical_specifications
 
 
 def _clean_optional_text(value: str | None, *, max_length: int) -> str | None:
@@ -44,9 +42,7 @@ class MaterialCreateRequest(BaseModel):
     weight: Decimal | None = Field(default=None, ge=Decimal("0"))
     weight_unit_id: UUID | None = None
     dimensions: str | None = None
-    lead_time_days: int | None = Field(default=None, ge=0)
-    minimum_order_quantity: Decimal | None = Field(default=None, gt=Decimal("0"))
-    technical_specifications: dict[str, Any] | None = None
+    technical_specifications: str | None = None
     is_critical: bool = False
     is_repairable: bool = False
     is_hazardous: bool = False
@@ -78,10 +74,8 @@ class MaterialCreateRequest(BaseModel):
 
     @field_validator("technical_specifications")
     @classmethod
-    def validate_tech_specs(
-        cls, v: dict[str, Any] | None
-    ) -> dict[str, str | int | float | bool | None] | None:
-        return validate_technical_specifications(v)
+    def validate_tech_specs(cls, v: str | None) -> str | None:
+        return _clean_optional_text(v, max_length=5000)
 
 
 class MaterialUpdateRequest(BaseModel):
@@ -102,9 +96,7 @@ class MaterialUpdateRequest(BaseModel):
     weight: Decimal | None = Field(default=None, ge=Decimal("0"))
     weight_unit_id: UUID | None = None
     dimensions: str | None = None
-    lead_time_days: int | None = Field(default=None, ge=0)
-    minimum_order_quantity: Decimal | None = Field(default=None, gt=Decimal("0"))
-    technical_specifications: dict[str, Any] | None = None
+    technical_specifications: str | None = None
     is_critical: bool | None = None
     is_repairable: bool | None = None
     is_hazardous: bool | None = None
@@ -134,10 +126,8 @@ class MaterialUpdateRequest(BaseModel):
 
     @field_validator("technical_specifications")
     @classmethod
-    def validate_tech_specs_if_present(
-        cls, v: dict[str, Any] | None
-    ) -> dict[str, str | int | float | bool | None] | None:
-        return validate_technical_specifications(v)
+    def validate_tech_specs_if_present(cls, v: str | None) -> str | None:
+        return _clean_optional_text(v, max_length=5000)
 
 
 class MaterialCategorySummary(BaseModel):
@@ -240,9 +230,7 @@ class MaterialDetailOut(BaseModel):
     weight: Decimal | None = None
     weight_unit: UomSummary
     dimensions: str | None = None
-    lead_time_days: int | None = None
-    minimum_order_quantity: Decimal | None = None
-    technical_specifications: dict[str, Any] | None = None
+    technical_specifications: str | None = None
     is_critical: bool
     is_repairable: bool
     is_hazardous: bool

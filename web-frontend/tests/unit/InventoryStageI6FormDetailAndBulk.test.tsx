@@ -63,9 +63,7 @@ const MOCK_DETAIL: MaterialDetail = {
   weight: '0.128',
   weight_unit: { id: 'uom-kg', code: 'KG', name: 'Kilogram', decimal_precision: 3 },
   dimensions: '25x52x15 mm',
-  lead_time_days: 7,
-  minimum_order_quantity: '10',
-  technical_specifications: { bore_mm: '25' },
+  technical_specifications: 'Bore: 25 mm',
   is_critical: true,
   is_repairable: false,
   is_hazardous: false,
@@ -171,8 +169,8 @@ describe('Parts Inventory Stage I-6: Create/Edit Form, Details Tabs & Bulk Uploa
     });
     vi.mocked(inventoryApi.listUoms).mockResolvedValue({
       items: [
-        { id: 'uom-pcs', code: 'PCS', name: 'Pieces', decimal_precision: 0, is_active: true },
-        { id: 'uom-kg', code: 'KG', name: 'Kilogram', decimal_precision: 3, is_active: true },
+        { id: 'uom-pcs', code: 'PCS', name: 'Pieces', decimal_precision: 0, unit_type: 'GENERAL', is_active: true },
+        { id: 'uom-kg', code: 'KG', name: 'Kilogram', decimal_precision: 3, unit_type: 'WEIGHT', is_active: true },
       ],
       total: 2,
     });

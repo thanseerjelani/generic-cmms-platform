@@ -2,20 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from decimal import Decimal
-from typing import Any
 
 from app.modules.inventory.exceptions import (
     InvalidQuantityPrecisionError,
     StockPolicyValidationError,
-    TechnicalSpecificationsValidationError,
 )
-
-MAX_TECH_SPEC_KEYS = 50
-MAX_TECH_SPEC_KEY_LENGTH = 64
-MAX_TECH_SPEC_STR_VALUE_LENGTH = 255
-MAX_TECH_SPEC_PAYLOAD_BYTES = 8192
 
 
 def validate_quantity_precision(
@@ -81,63 +73,3 @@ def validate_stock_policy_bounds(
         )
 
     return min_q, max_q, reorder_q, safety_q
-
-
-def validate_technical_specifications(
-    specs: dict[str, Any] | None,
-) -> dict[str, str | int | float | bool | None] | None:
-    """Validate structured technical specifications JSONB payload.
-
-    Enforces a clean flat key-value object with bounded key count, scalar values,
-    string length limits, and serialized payload size cap (8 KB).
-    """
-    if specs is None:
-        return None
-    if not isinstance(specs, dict):
-        raise TechnicalSpecificationsValidationError(
-            "Technical specifications must be a key-value JSON object."
-        )
-    if len(specs) == 0:
-        return None
-    if len(specs) > MAX_TECH_SPEC_KEYS:
-        raise TechnicalSpecificationsValidationError(
-            f"Technical specifications cannot contain more than {MAX_TECH_SPEC_KEYS} entries."
-        )
-
-    cleaned: dict[str, str | int | float | bool | None] = {}
-    for raw_key, raw_val in specs.items():
-        if not isinstance(raw_key, str) or not raw_key.strip():
-            raise TechnicalSpecificationsValidationError(
-                "Technical specification keys must be non-empty strings."
-            )
-        key = raw_key.strip()
-        if len(key) > MAX_TECH_SPEC_KEY_LENGTH:
-            raise TechnicalSpecificationsValidationError(
-                f"Technical specification key '{key[:20]}...' exceeds "
-                f"{MAX_TECH_SPEC_KEY_LENGTH} characters."
-            )
-
-        if raw_val is None or isinstance(raw_val, (bool, int, float)):
-            cleaned[key] = raw_val
-        elif isinstance(raw_val, str):
-            val_str = raw_val.strip()
-            if len(val_str) > MAX_TECH_SPEC_STR_VALUE_LENGTH:
-                raise TechnicalSpecificationsValidationError(
-                    f"Technical specification value for '{key}' exceeds "
-                    f"{MAX_TECH_SPEC_STR_VALUE_LENGTH} characters."
-                )
-            cleaned[key] = val_str or None
-        else:
-            raise TechnicalSpecificationsValidationError(
-                f"Technical specification value for '{key}' must be a scalar "
-                "(string, number, boolean, or null); nested objects and arrays are not supported."
-            )
-
-    encoded_size = len(json.dumps(cleaned, ensure_ascii=False).encode("utf-8"))
-    if encoded_size > MAX_TECH_SPEC_PAYLOAD_BYTES:
-        raise TechnicalSpecificationsValidationError(
-            f"Technical specifications payload exceeds maximum size of "
-            f"{MAX_TECH_SPEC_PAYLOAD_BYTES} bytes."
-        )
-
-    return cleaned

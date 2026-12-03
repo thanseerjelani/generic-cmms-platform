@@ -3,18 +3,17 @@
  * Sections:
  * 1. Basic Information
  * 2. Physical Properties
- * 3. Supply Chain
- * 4. Technical Details (Technical Specifications + Compatible Assets)
- * 5. Properties (Critical, Repairable, Hazardous, Active)
- * 6. Stock & Inventory (Opening stock ONLY in create mode; thresholds editable; no Reserved/Available)
+ * 3. Technical Details (Technical Specifications + Compatible Assets)
+ * 4. Properties (Critical, Repairable, Hazardous, Active)
+ * 5. Stock & Inventory (Opening stock ONLY in create mode; thresholds editable; no Reserved/Available)
  *
  * Strictly excludes cost, SAP, ABC, site/location, vendor, and Work Order fields.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FolderPlus, Info, Plus, Save, Search, Trash2, Wrench } from 'lucide-react';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { FolderPlus, Info, Save } from 'lucide-react';
+import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -91,14 +90,15 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
     [categories]
   );
   const uoms = useMemo(() => uomsQuery.data?.items ?? [], [uomsQuery.data?.items]);
+  const weightUoms = useMemo(() => uoms.filter((u) => u.unit_type === 'WEIGHT'), [uoms]);
 
   const defaultPcsId = useMemo(
     () => uoms.find((u) => u.code === 'PCS')?.id ?? uoms[0]?.id ?? '',
     [uoms]
   );
   const defaultKgId = useMemo(
-    () => uoms.find((u) => u.code === 'KG')?.id ?? uoms[0]?.id ?? '',
-    [uoms]
+    () => weightUoms.find((u) => u.code === 'KG')?.id ?? weightUoms[0]?.id ?? '',
+    [weightUoms]
   );
 
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -114,6 +114,8 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
     Array<{ id: string; asset_code: string; name: string; status: string }>
   >([]);
   const [isSearchingAssets, setIsSearchingAssets] = useState(false);
+  const [assetSearchFailed, setAssetSearchFailed] = useState(false);
+  const assetReqSeqRef = useRef(0);
 
   useEffect(() => {
     if (initialCompatibleAssets) {
@@ -132,7 +134,6 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
 
   const {
     register,
-    control,
     handleSubmit,
     setValue,
     watch,
@@ -141,11 +142,6 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
   } = useForm<MaterialFormValues>({
     resolver: zodResolver(mode === 'create' ? materialCreateFormSchema : materialEditFormSchema),
     defaultValues,
-  });
-
-  const { fields: specFields, append: appendSpec, remove: removeSpec } = useFieldArray({
-    control,
-    name: 'technical_specifications',
   });
 
   // Apply default PCS / KG UOMs once UOMs finish loading in create mode
@@ -172,61 +168,82 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
     onDirtyChange?.(combinedDirty);
   }, [combinedDirty, onDirtyChange]);
 
-  const handleSearchAssets = async () => {
-    if (!canReadAssets) return;
-    setIsSearchingAssets(true);
-    try {
-      const res = await assetsApi.listAssets({
-        search: assetSearch.trim() || undefined,
-        status: 'ACTIVE',
-        is_archived: false,
-        page: 1,
-        page_size: 20,
-      });
-      setAssetResults(
-        res.items.map((a) => ({
-          id: a.id,
-          asset_code: a.asset_code,
-          name: a.name,
-          status: a.status,
-        }))
-      );
-    } catch {
-      setAssetResults([]);
-    } finally {
-      setIsSearchingAssets(false);
-    }
-  };
-
-  const handleAddSelectedAsset = (asset: {
-    id: string;
-    asset_code: string;
-    name: string;
-    status: string;
-  }) => {
-    if (selectedAssets.some((a) => a.asset_id === asset.id)) return;
-    setSelectedAssets((prev) => [
-      ...prev,
-      {
-        asset_id: asset.id,
-        asset_code: asset.asset_code,
-        asset_name: asset.name,
-        asset_status: asset.status,
-        compatibility_note: '',
+  // Debounced live search of active Assets (also loads the initial list on mount).
+  const canPickAssets = canManageRelationships && canReadAssets;
+  useEffect(() => {
+    if (!canPickAssets) return;
+    const term = assetSearch.trim();
+    const seq = ++assetReqSeqRef.current;
+    const timer = window.setTimeout(
+      async () => {
+        setIsSearchingAssets(true);
+        try {
+          const res = await assetsApi.listAssets({
+            search: term || undefined,
+            status: 'ACTIVE',
+            is_archived: false,
+            page: 1,
+            page_size: 50,
+          });
+          if (seq !== assetReqSeqRef.current) return;
+          setAssetResults(
+            res.items.map((a) => ({
+              id: a.id,
+              asset_code: a.asset_code,
+              name: a.name,
+              status: a.status,
+            }))
+          );
+          setAssetSearchFailed(false);
+        } catch {
+          if (seq !== assetReqSeqRef.current) return;
+          setAssetResults([]);
+          setAssetSearchFailed(true);
+        } finally {
+          if (seq === assetReqSeqRef.current) setIsSearchingAssets(false);
+        }
       },
-    ]);
-    setAssetsDirty(true);
-  };
-
-  const handleRemoveSelectedAsset = (assetId: string) => {
-    setSelectedAssets((prev) => prev.filter((a) => a.asset_id !== assetId));
-    setAssetsDirty(true);
-  };
-
-  const handleUpdateAssetNote = (assetId: string, note: string) => {
-    setSelectedAssets((prev) =>
-      prev.map((a) => (a.asset_id === assetId ? { ...a, compatibility_note: note } : a))
+      term ? 300 : 0
     );
+    return () => {
+      window.clearTimeout(timer);
+      assetReqSeqRef.current += 1;
+    };
+  }, [assetSearch, canPickAssets]);
+
+  // Rows: while not searching, keep already-selected assets visible at the top.
+  const visibleAssetOptions = useMemo(() => {
+    if (assetSearch.trim()) return assetResults;
+    const resultIds = new Set(assetResults.map((a) => a.id));
+    const pinnedSelected = selectedAssets
+      .filter((s) => !resultIds.has(s.asset_id))
+      .map((s) => ({
+        id: s.asset_id,
+        asset_code: s.asset_code,
+        name: s.asset_name,
+        status: s.asset_status,
+      }));
+    return [...pinnedSelected, ...assetResults];
+  }, [assetSearch, assetResults, selectedAssets]);
+
+  const handleToggleAsset = (
+    asset: { id: string; asset_code: string; name: string; status: string },
+    checked: boolean
+  ) => {
+    setSelectedAssets((prev) => {
+      if (!checked) return prev.filter((a) => a.asset_id !== asset.id);
+      if (prev.some((a) => a.asset_id === asset.id)) return prev;
+      return [
+        ...prev,
+        {
+          asset_id: asset.id,
+          asset_code: asset.asset_code,
+          asset_name: asset.name,
+          asset_status: asset.status,
+          compatibility_note: '',
+        },
+      ];
+    });
     setAssetsDirty(true);
   };
 
@@ -477,11 +494,13 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
               </label>
               <input
                 id="mat-weight"
-                type="text"
+                type="number"
                 inputMode="decimal"
+                min={0}
+                step="any"
                 {...register('weight')}
                 data-testid="input-weight"
-                placeholder="e.g. 0.128"
+                placeholder="0"
                 className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               {errors.weight && <p className="text-xs text-destructive">{errors.weight.message}</p>}
@@ -500,7 +519,7 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
                 data-testid="select-weight-unit"
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {uoms.map((u) => (
+                {weightUoms.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.code} — {u.name}
                   </option>
@@ -525,216 +544,107 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
           </div>
         </section>
 
-        {/* Section 3: Supply Chain */}
-        <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
-          <div className="border-b border-border pb-2.5">
-            <h2 className="font-display text-base font-semibold text-foreground">Supply Chain</h2>
-            <p className="text-xs text-muted-foreground">
-              Replenishment planning parameters (procurement and costing are excluded in V1).
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label htmlFor="mat-lead-time" className="block text-xs font-medium text-foreground">
-                Lead Time (days)
-              </label>
-              <input
-                id="mat-lead-time"
-                type="text"
-                inputMode="numeric"
-                {...register('lead_time_days')}
-                data-testid="input-lead-time"
-                placeholder="e.g. 7"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {errors.lead_time_days && (
-                <p className="text-xs text-destructive">{errors.lead_time_days.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="mat-moq" className="block text-xs font-medium text-foreground">
-                Minimum Order Quantity
-              </label>
-              <input
-                id="mat-moq"
-                type="text"
-                inputMode="decimal"
-                {...register('minimum_order_quantity')}
-                data-testid="input-moq"
-                placeholder="e.g. 10"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {errors.minimum_order_quantity && (
-                <p className="text-xs text-destructive">{errors.minimum_order_quantity.message}</p>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Section 4: Technical Details */}
+        {/* Section 3: Technical Details */}
         <section className="space-y-5 rounded-lg border border-border bg-card p-5 shadow-card">
           <div className="border-b border-border pb-2.5">
             <h2 className="font-display text-base font-semibold text-foreground">
               Technical Details
             </h2>
             <p className="text-xs text-muted-foreground">
-              Key-value engineering specifications and compatible plant Assets.
+              Engineering specifications and compatible plant Assets.
             </p>
           </div>
 
           {/* Technical Specifications */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground">
-                Technical Specifications
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => appendSpec({ key: '', value: '' })}
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                data-testid="add-tech-spec-btn"
-              >
-                Add Specification
-              </Button>
-            </div>
-
-            {specFields.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No technical specifications added yet (optional).
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {specFields.map((field, index) => (
-                  <div key={field.id} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Property (e.g. Bore Diameter)"
-                      {...register(`technical_specifications.${index}.key`)}
-                      className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Value (e.g. 25 mm)"
-                      {...register(`technical_specifications.${index}.value`)}
-                      className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeSpec(index)}
-                      aria-label="Remove specification"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
+          <div className="space-y-1.5">
+            <label htmlFor="mat-tech-specs" className="block text-xs font-medium text-foreground">
+              Technical Specifications
+            </label>
+            <textarea
+              id="mat-tech-specs"
+              rows={3}
+              maxLength={5000}
+              {...register('technical_specifications')}
+              data-testid="input-tech-specs"
+              placeholder="e.g., 20A, 240V, Type C"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            {errors.technical_specifications && (
+              <p className="text-xs text-destructive">{errors.technical_specifications.message}</p>
             )}
           </div>
 
-          {/* Compatible Assets Selector */}
+          {/* Compatible Assets Selector (Live Search + Checkbox Selection) */}
           {canManageRelationships && canReadAssets && (
             <div className="space-y-3 border-t border-border pt-4">
-              <div className="flex items-center gap-2">
-                <Wrench className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span className="text-xs font-semibold text-foreground">Compatible Assets</span>
-              </div>
-
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    type="text"
-                    value={assetSearch}
-                    onChange={(e) => setAssetSearch(e.target.value)}
-                    placeholder="Search active Assets by code or name..."
-                    data-testid="form-asset-search-input"
-                    className="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-sm text-foreground"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleSearchAssets()}
-                  isLoading={isSearchingAssets}
-                  data-testid="form-asset-search-btn"
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="mat-asset-search"
+                  className="text-xs font-medium text-foreground"
                 >
-                  Search Assets
-                </Button>
+                  Compatible Assets
+                </label>
+                {selectedAssets.length > 0 && (
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {selectedAssets.length} selected
+                  </span>
+                )}
               </div>
 
-              {assetResults.length > 0 && (
-                <div className="max-h-40 divide-y divide-border overflow-y-auto rounded-md border border-border bg-muted/20">
-                  {assetResults.map((asset) => {
-                    const alreadyAdded = selectedAssets.some((a) => a.asset_id === asset.id);
-                    return (
-                      <div
-                        key={asset.id}
-                        className="flex items-center justify-between px-3 py-2 text-xs"
-                      >
-                        <div>
-                          <span className="font-mono font-semibold text-primary">
-                            {asset.asset_code}
-                          </span>{' '}
-                          <span className="text-foreground">{asset.name}</span>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={alreadyAdded}
-                          onClick={() => handleAddSelectedAsset(asset)}
-                        >
-                          {alreadyAdded ? 'Added' : 'Link'}
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <input
+                id="mat-asset-search"
+                type="text"
+                value={assetSearch}
+                onChange={(e) => setAssetSearch(e.target.value)}
+                placeholder="Search assets..."
+                data-testid="form-asset-search-input"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
 
-              {selectedAssets.length > 0 && (
-                <div className="space-y-2" data-testid="form-selected-compatible-assets">
-                  {selectedAssets.map((item) => (
-                    <div
-                      key={item.asset_id}
-                      className="flex flex-col gap-2 rounded-md border border-border bg-background p-2.5 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <span className="font-mono text-xs font-semibold text-primary">
-                          {item.asset_code}
-                        </span>{' '}
-                        <span className="text-sm font-medium text-foreground">
-                          {item.asset_name}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        value={item.compatibility_note}
-                        onChange={(e) => handleUpdateAssetNote(item.asset_id, e.target.value)}
-                        placeholder="Optional compatibility note"
-                        maxLength={500}
-                        className="h-8 flex-1 rounded border border-input bg-background px-2.5 text-xs text-foreground"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveSelectedAsset(item.asset_id)}
-                        aria-label={`Remove ${item.asset_code}`}
+              <div
+                className="max-h-48 divide-y divide-border overflow-y-auto rounded-md border border-border bg-background"
+                data-testid="form-compatible-assets-list"
+              >
+                {isSearchingAssets && visibleAssetOptions.length === 0 ? (
+                  <div className="px-3 py-3 text-xs text-muted-foreground">
+                    Searching assets...
+                  </div>
+                ) : assetSearchFailed ? (
+                  <div className="px-3 py-3 text-xs text-destructive">
+                    Unable to load assets. Try refining your search.
+                  </div>
+                ) : visibleAssetOptions.length === 0 ? (
+                  <div className="px-3 py-3 text-xs text-muted-foreground">
+                    {assetSearch.trim()
+                      ? 'No matching active assets found.'
+                      : 'No active assets available.'}
+                  </div>
+                ) : (
+                  visibleAssetOptions.map((asset) => {
+                    const checked = selectedAssets.some((a) => a.asset_id === asset.id);
+                    return (
+                      <label
+                        key={asset.id}
+                        className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/40"
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => handleToggleAsset(asset, e.target.checked)}
+                          data-testid={`form-asset-checkbox-${asset.asset_code}`}
+                          className="h-4 w-4 rounded border-input text-primary"
+                        />
+                        <span className="text-foreground">
+                          {asset.name}{' '}
+                          <span className="font-mono text-xs text-muted-foreground">
+                            ({asset.asset_code})
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
         </section>

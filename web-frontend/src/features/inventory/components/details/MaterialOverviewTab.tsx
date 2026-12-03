@@ -19,13 +19,10 @@ export interface MaterialOverviewTabProps {
 
 export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ material }) => {
   const precision = material.unit_of_measure.decimal_precision;
-  const specEntries = material.technical_specifications
-    ? Object.entries(material.technical_specifications)
-    : [];
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3" data-testid="material-tab-overview">
-      {/* Left 2 columns: Identity, Physical, Supply Chain, Tech Specs */}
+      {/* Left 2 columns: Identity, Physical, Tech Specs */}
       <div className="space-y-5 lg:col-span-2">
         <section className="rounded-lg border border-border bg-card p-5 shadow-card">
           <h3 className="mb-3 border-b border-border pb-2 font-display text-sm font-semibold text-foreground">
@@ -77,9 +74,9 @@ export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ materi
 
         <section className="rounded-lg border border-border bg-card p-5 shadow-card">
           <h3 className="mb-3 border-b border-border pb-2 font-display text-sm font-semibold text-foreground">
-            Physical Properties &amp; Supply Chain
+            Physical Properties
           </h3>
-          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs text-muted-foreground">Weight</dt>
               <dd className="mt-0.5 font-mono tabular-nums text-foreground">
@@ -92,20 +89,6 @@ export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ materi
               <dt className="text-xs text-muted-foreground">Dimensions</dt>
               <dd className="mt-0.5 text-foreground">{material.dimensions ?? '—'}</dd>
             </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Lead Time</dt>
-              <dd className="mt-0.5 font-mono tabular-nums text-foreground">
-                {material.lead_time_days !== null ? `${material.lead_time_days} days` : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Min Order Qty</dt>
-              <dd className="mt-0.5 font-mono tabular-nums text-foreground">
-                {material.minimum_order_quantity !== null
-                  ? `${formatQuantity(material.minimum_order_quantity, precision)} ${material.unit_of_measure.code}`
-                  : '—'}
-              </dd>
-            </div>
           </dl>
         </section>
 
@@ -113,21 +96,14 @@ export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ materi
           <h3 className="mb-3 border-b border-border pb-2 font-display text-sm font-semibold text-foreground">
             Technical Specifications
           </h3>
-          {specEntries.length === 0 ? (
+          {material.technical_specifications ? (
+            <p className="whitespace-pre-wrap text-sm text-foreground">
+              {material.technical_specifications}
+            </p>
+          ) : (
             <p className="text-xs text-muted-foreground">
               No technical specifications recorded for this material.
             </p>
-          ) : (
-            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-              {specEntries.map(([key, val]) => (
-                <div key={key} className="rounded-md border border-border/70 bg-muted/30 px-3 py-2">
-                  <dt className="text-xs text-muted-foreground">{key}</dt>
-                  <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
-                    {val === null || val === undefined ? '—' : String(val)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
           )}
         </section>
       </div>

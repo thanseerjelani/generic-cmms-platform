@@ -103,7 +103,15 @@ async def test_bulk_csv_template_validate_all_or_nothing_commit_and_export(
     tpl_headers = next(csv.reader(io.StringIO(tpl.text)))
     assert "material_name" in tpl_headers
     assert "category_name" in tpl_headers
-    for forbidden in ("material_code", "unit_cost", "sap_material_group", "abc_class", "site_id"):
+    for forbidden in (
+        "material_code",
+        "unit_cost",
+        "sap_material_group",
+        "abc_class",
+        "site_id",
+        "lead_time_days",
+        "minimum_order_quantity",
+    ):
         assert forbidden not in tpl_headers
 
     # 2. Forbidden column rejected during validation
@@ -183,7 +191,15 @@ async def test_bulk_csv_template_validate_all_or_nothing_commit_and_export(
     assert len(rows) == 1
     assert rows[0]["material_name"] == "Grease EP2"
     assert rows[0]["stock_status"] == "BELOW_MINIMUM"
-    for forbidden in ("unit_cost", "sap_material_group", "abc_class", "site_id", "work_order_id"):
+    for forbidden in (
+        "unit_cost",
+        "sap_material_group",
+        "abc_class",
+        "site_id",
+        "work_order_id",
+        "lead_time_days",
+        "minimum_order_quantity",
+    ):
         assert forbidden not in rows[0]
 
     # 6. History & available files endpoints work cleanly

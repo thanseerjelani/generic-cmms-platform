@@ -23,6 +23,7 @@ from app.modules.inventory.enums import (
     TransactionType,
 )
 from app.modules.inventory.exceptions import (
+    InvalidWeightUnitError,
     MaterialCategoryInactiveError,
     MaterialCategoryNotFoundError,
     MaterialNotFoundError,
@@ -146,8 +147,6 @@ class MaterialService:
             weight=material.weight,
             weight_unit=UomSummary.model_validate(material.weight_unit),
             dimensions=material.dimensions,
-            lead_time_days=material.lead_time_days,
-            minimum_order_quantity=material.minimum_order_quantity,
             technical_specifications=material.technical_specifications,
             is_critical=material.is_critical,
             is_repairable=material.is_repairable,
@@ -248,6 +247,7 @@ class MaterialService:
         *,
         default_code: str,
         field_label: str,
+        weight_only: bool = False,
     ) -> UnitOfMeasure:
         if uom_id is None:
             uom = await self.uom_repo.get_by_code(default_code)
@@ -265,6 +265,10 @@ class MaterialService:
         if not uom.is_active:
             raise UnitOfMeasureInactiveError(
                 f"{field_label} '{uom.code}' is inactive and cannot be assigned."
+            )
+        if weight_only and uom.unit_type != "WEIGHT":
+            raise InvalidWeightUnitError(
+                f"{field_label} '{uom.code}' is not a weight unit (e.g. KG, G, LB, OZ, TON)."
             )
         return uom
 
@@ -290,6 +294,7 @@ class MaterialService:
             payload.weight_unit_id,
             default_code=DEFAULT_WEIGHT_UNIT_CODE,
             field_label="Weight unit",
+            weight_only=True,
         )
 
         # 2. Validate decimal precisions and stock policy bounds
@@ -299,15 +304,6 @@ class MaterialService:
             field_label="Opening stock quantity",
             uom_code=uom.code,
         )
-
-        moq: Decimal | None = None
-        if payload.minimum_order_quantity is not None:
-            moq = validate_quantity_precision(
-                payload.minimum_order_quantity,
-                decimal_precision=uom.decimal_precision,
-                field_label="Minimum order quantity",
-                uom_code=uom.code,
-            )
 
         weight: Decimal | None = None
         if payload.weight is not None:
@@ -343,8 +339,6 @@ class MaterialService:
                 weight=weight,
                 weight_unit_id=weight_uom.id,
                 dimensions=payload.dimensions,
-                lead_time_days=payload.lead_time_days,
-                minimum_order_quantity=moq,
                 technical_specifications=payload.technical_specifications,
                 is_critical=payload.is_critical,
                 is_repairable=payload.is_repairable,
@@ -494,8 +488,6 @@ class MaterialService:
             material.material_type = payload.material_type.value
         if "dimensions" in fields:
             material.dimensions = payload.dimensions
-        if "lead_time_days" in fields:
-            material.lead_time_days = payload.lead_time_days
         if "technical_specifications" in fields:
             material.technical_specifications = payload.technical_specifications
         if "is_critical" in fields and payload.is_critical is not None:
@@ -544,6 +536,7 @@ class MaterialService:
                 payload.weight_unit_id,
                 default_code=DEFAULT_WEIGHT_UNIT_CODE,
                 field_label="Weight unit",
+                weight_only=True,
             )
             material.weight_unit_id = effective_weight_uom.id
 
@@ -557,25 +550,6 @@ class MaterialService:
                     uom_code=effective_weight_uom.code,
                 )
                 if target_weight is not None
-                else None
-            )
-
-        if "minimum_order_quantity" in fields or (
-            "unit_of_measure_id" in fields and material.minimum_order_quantity is not None
-        ):
-            target_moq = (
-                payload.minimum_order_quantity
-                if "minimum_order_quantity" in fields
-                else material.minimum_order_quantity
-            )
-            material.minimum_order_quantity = (
-                validate_quantity_precision(
-                    target_moq,
-                    decimal_precision=effective_uom.decimal_precision,
-                    field_label="Minimum order quantity",
-                    uom_code=effective_uom.code,
-                )
-                if target_moq is not None
                 else None
             )
 

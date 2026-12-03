@@ -366,7 +366,7 @@ describe('Parts Inventory Stage I-6: Main Page, Summary Cards, Filters, Categori
           <AppShell />
         </MemoryRouter>
       );
-      const links = screen.getAllByRole('link', { name: /parts inventory/i });
+      const links = screen.getAllByRole('link', { name: /^inventory$/i });
       expect(links.length).toBeGreaterThan(0);
       expect(links[0]).toHaveAttribute('href', '/inventory');
       unmount();

@@ -94,10 +94,10 @@ class StockPolicyValidationError(ValidationError):
     error_code = "STOCK_POLICY_VALIDATION_ERROR"
 
 
-class TechnicalSpecificationsValidationError(ValidationError):
-    """Raised when technical specifications payload is invalid or oversized."""
+class InvalidWeightUnitError(ValidationError):
+    """Raised when a non-weight unit is selected as a Material's weight unit."""
 
-    error_code = "TECHNICAL_SPECIFICATIONS_INVALID"
+    error_code = "INVALID_WEIGHT_UNIT"
 
 
 class MaterialInactiveError(ConflictError):

@@ -179,13 +179,7 @@ async def test_material_creation_defaults_zero_vs_positive_opening_stock(
             "unit_of_measure_id": uoms["LTR"]["id"],
             "weight": "0.875",
             "dimensions": "20L Drum",
-            "lead_time_days": 7,
-            "minimum_order_quantity": "20.5",
-            "technical_specifications": {
-                "viscosity_grade": "ISO VG 46",
-                "flash_point_c": 220,
-                "synthetic": False,
-            },
+            "technical_specifications": "Viscosity grade: ISO VG 46\nFlash point: 220 C",
             "is_critical": True,
             "is_hazardous": True,
             "opening_stock_quantity": "50.250",
@@ -204,9 +198,38 @@ async def test_material_creation_defaults_zero_vs_positive_opening_stock(
     assert mat2["material_type"] == "LUBRICANT"
     assert mat2["unit_of_measure"]["code"] == "LTR"
     assert mat2["weight_unit"]["code"] == "KG"
+    assert mat2["technical_specifications"] == "Viscosity grade: ISO VG 46\nFlash point: 220 C"
+
+    # Weight unit must be a weight-type unit (PCS rejected, G accepted)
+    bad_weight_unit = await real_db_client.post(
+        "/api/v1/inventory/materials",
+        json={
+            "material_name": "Bad Weight Unit Material",
+            "category_id": cat_oils["id"],
+            "weight": "1",
+            "weight_unit_id": uoms["PCS"]["id"],
+        },
+        headers=admin_headers,
+    )
+    assert bad_weight_unit.status_code == 422
+    uom_list = await real_db_client.get("/api/v1/inventory/uoms", headers=admin_headers)
+    gram = next(u for u in uom_list.json()["items"] if u["code"] == "G")
+    assert gram["unit_type"] == "WEIGHT"
+    ok_weight_unit = await real_db_client.post(
+        "/api/v1/inventory/materials",
+        json={
+            "material_name": "Gram Weight Material",
+            "category_id": cat_oils["id"],
+            "weight": "12.5",
+            "weight_unit_id": gram["id"],
+        },
+        headers=admin_headers,
+    )
+    assert ok_weight_unit.status_code == 201
+    assert ok_weight_unit.json()["weight_unit"]["code"] == "G"
     assert float(mat2["weight"]) == 0.875
-    assert mat2["lead_time_days"] == 7
-    assert float(mat2["minimum_order_quantity"]) == 20.5
+    assert "lead_time_days" not in mat2
+    assert "minimum_order_quantity" not in mat2
     assert mat2["is_critical"] is True
     assert mat2["is_hazardous"] is True
     assert float(mat2["stock_balance"]["on_hand_quantity"]) == 50.25
@@ -695,7 +718,7 @@ async def test_migration_0024_downgrade_and_reupgrade_preserves_stage_i1(clean_d
 
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
-        assert rev_res.scalar_one() == "0026"
+        assert rev_res.scalar_one() == "0028"
 
         tables_res = await session.execute(
             text(

@@ -77,7 +77,7 @@ describe('Navigation Registry & Role Taxonomies', () => {
     expect(pmItem?.badge).toBe('M16'); // V1.3 PM Schedule Management
 
     // Parts Inventory is activated under RESOURCES (no longer in COMING SOON)
-    const partsPlanned = comingSoon?.items.find((i) => i.title === 'Parts Inventory');
+    const partsPlanned = comingSoon?.items.find((i) => i.title === 'Inventory');
     expect(partsPlanned).toBeUndefined();
 
     // Locations & Sites is no longer in COMING SOON
@@ -206,21 +206,21 @@ describe('Navigation Registry & Role Taxonomies', () => {
     for (const role of ['ADMIN', 'MANAGER']) {
       const groups = getVisibleNavigation([role], hasInventoryPerm);
       const resGroup = groups.find((g) => g.group === 'RESOURCES');
-      const invItem = resGroup?.items.find((i) => i.title === 'Parts Inventory');
+      const invItem = resGroup?.items.find((i) => i.title === 'Inventory');
 
       expect(invItem).toBeDefined();
       expect(invItem?.status).toBe('active');
       expect(invItem?.path).toBe('/inventory');
 
       const comingSoon = groups.find((g) => g.group === 'COMING SOON');
-      expect(comingSoon?.items.find((i) => i.title === 'Parts Inventory')).toBeUndefined();
+      expect(comingSoon?.items.find((i) => i.title === 'Inventory')).toBeUndefined();
     }
 
     // Without explicit Inventory permissions, Parts Inventory is hidden even for ADMIN/MANAGER
     for (const role of ['ADMIN', 'MANAGER', 'SUPERVISOR', 'TECHNICIAN']) {
       const deniedGroups = getVisibleNavigation([role], () => false);
       const deniedRes = deniedGroups.find((g) => g.group === 'RESOURCES');
-      expect(deniedRes?.items.find((i) => i.title === 'Parts Inventory')).toBeUndefined();
+      expect(deniedRes?.items.find((i) => i.title === 'Inventory')).toBeUndefined();
     }
 
     // Manager restrictions on RBAC management remain preserved

@@ -44,6 +44,11 @@ EXPECTED_BASELINE_UOMS: dict[str, tuple[str, int]] = {
     "TUBE": ("Tube", 0),
     "BOTTLE": ("Bottle", 0),
     "CAN": ("Can", 0),
+    "MG": ("Milligram", 3),
+    "G": ("Gram", 3),
+    "LB": ("Pound", 3),
+    "OZ": ("Ounce", 3),
+    "TON": ("Metric Ton", 3),
 }
 
 
@@ -179,7 +184,7 @@ async def test_inventory_schema_tables_and_seeded_uoms(real_db_client: AsyncClie
         )
         assert resp.status_code == 200
         body = resp.json()
-        assert body["total"] == 12
+        assert body["total"] == 17
         assert body["default_weight_unit_code"] == "KG"
         assert {item["code"] for item in body["items"]} == set(EXPECTED_BASELINE_UOMS.keys())
 
@@ -522,12 +527,12 @@ async def test_migration_0023_downgrade_and_reupgrade_on_cmms_test(clean_db: Non
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         rev = rev_res.scalar_one()
-        assert rev == "0026"
+        assert rev == "0028"
 
         uom_count = (
             await session.execute(text("SELECT count(*) FROM inventory.units_of_measure;"))
         ).scalar_one()
-        assert uom_count == 12
+        assert uom_count == 17
 
         grant_counts = (
             await session.execute(

@@ -84,11 +84,14 @@ export interface MaterialCategorySummary {
   is_active: boolean;
 }
 
+export type UnitType = 'GENERAL' | 'WEIGHT';
+
 export interface UnitOfMeasure {
   id: string;
   code: string;
   name: string;
   decimal_precision: number;
+  unit_type: UnitType;
   is_active: boolean;
 }
 
@@ -169,9 +172,7 @@ export interface MaterialDetail {
   weight: string | null;
   weight_unit: UomSummary;
   dimensions: string | null;
-  lead_time_days: number | null;
-  minimum_order_quantity: string | null;
-  technical_specifications: Record<string, string | number | boolean | null> | null;
+  technical_specifications: string | null;
   is_critical: boolean;
   is_repairable: boolean;
   is_hazardous: boolean;
@@ -340,7 +341,7 @@ export interface BulkMaterialCommitResponse {
   created_materials: BulkMaterialCreatedItem[];
 }
 
-// ── Query Parameter & Request Payload Types ──────────────────────────────────
+// â”€â”€ Query Parameter & Request Payload Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface MaterialListParams {
   search?: string;
@@ -372,9 +373,7 @@ export interface MaterialCreatePayload {
   weight?: string | null;
   weight_unit_id?: string | null;
   dimensions?: string | null;
-  lead_time_days?: number | null;
-  minimum_order_quantity?: string | null;
-  technical_specifications?: Record<string, string | number | boolean | null> | null;
+  technical_specifications?: string | null;
   is_critical: boolean;
   is_repairable: boolean;
   is_hazardous: boolean;
@@ -396,9 +395,7 @@ export interface MaterialUpdatePayload {
   weight?: string | null;
   weight_unit_id?: string;
   dimensions?: string | null;
-  lead_time_days?: number | null;
-  minimum_order_quantity?: string | null;
-  technical_specifications?: Record<string, string | number | boolean | null> | null;
+  technical_specifications?: string | null;
   is_critical?: boolean;
   is_repairable?: boolean;
   is_hazardous?: boolean;

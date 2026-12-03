@@ -17,25 +17,6 @@ const optionalDecimalString = z
     message: 'Must be a non-negative number.',
   });
 
-const optionalPositiveDecimalString = z
-  .string()
-  .trim()
-  .refine((v) => v === '' || (!Number.isNaN(Number(v)) && Number(v) > 0), {
-    message: 'Must be greater than zero.',
-  });
-
-const optionalNonNegativeIntString = z
-  .string()
-  .trim()
-  .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) >= 0), {
-    message: 'Must be a non-negative whole number.',
-  });
-
-const techSpecEntrySchema = z.object({
-  key: z.string().trim().max(80, 'Key must not exceed 80 characters.'),
-  value: z.string().trim().max(255, 'Value must not exceed 255 characters.'),
-});
-
 const baseMaterialFields = {
   material_name: z
     .string()
@@ -59,9 +40,10 @@ const baseMaterialFields = {
   weight: optionalDecimalString,
   weight_unit_id: z.string().min(1, 'Weight Unit is required.'),
   dimensions: z.string().trim().max(100, 'Dimensions must not exceed 100 characters.'),
-  lead_time_days: optionalNonNegativeIntString,
-  minimum_order_quantity: optionalPositiveDecimalString,
-  technical_specifications: z.array(techSpecEntrySchema).max(50),
+  technical_specifications: z
+    .string()
+    .trim()
+    .max(5000, 'Technical specifications must not exceed 5000 characters.'),
   is_critical: z.boolean(),
   is_repairable: z.boolean(),
   is_hazardous: z.boolean(),
@@ -121,9 +103,7 @@ export function getCreateMaterialDefaults(
     weight: '',
     weight_unit_id: defaultWeightUnitId,
     dimensions: '',
-    lead_time_days: '',
-    minimum_order_quantity: '',
-    technical_specifications: [],
+    technical_specifications: '',
     is_critical: false,
     is_repairable: false,
     is_hazardous: false,
@@ -137,13 +117,6 @@ export function getCreateMaterialDefaults(
 }
 
 export function mapMaterialDetailToFormValues(material: MaterialDetail): MaterialCreateFormValues {
-  const specs = material.technical_specifications
-    ? Object.entries(material.technical_specifications).map(([key, val]) => ({
-        key,
-        value: val === null || val === undefined ? '' : String(val),
-      }))
-    : [];
-
   return {
     material_name: material.material_name,
     description: material.description ?? '',
@@ -154,9 +127,7 @@ export function mapMaterialDetailToFormValues(material: MaterialDetail): Materia
     weight: material.weight ?? '',
     weight_unit_id: material.weight_unit.id,
     dimensions: material.dimensions ?? '',
-    lead_time_days: material.lead_time_days !== null ? String(material.lead_time_days) : '',
-    minimum_order_quantity: material.minimum_order_quantity ?? '',
-    technical_specifications: specs,
+    technical_specifications: material.technical_specifications ?? '',
     is_critical: material.is_critical,
     is_repairable: material.is_repairable,
     is_hazardous: material.is_hazardous,
@@ -167,20 +138,6 @@ export function mapMaterialDetailToFormValues(material: MaterialDetail): Materia
     reorder_point: material.reorder_point ?? '',
     safety_stock: material.safety_stock ?? '',
   };
-}
-
-function buildTechSpecsPayload(
-  entries: { key: string; value: string }[]
-): Record<string, string> | null {
-  const result: Record<string, string> = {};
-  for (const entry of entries) {
-    const k = entry.key.trim();
-    const v = entry.value.trim();
-    if (k && v) {
-      result[k] = v;
-    }
-  }
-  return Object.keys(result).length > 0 ? result : null;
 }
 
 export function buildCreateMaterialPayload(
@@ -196,9 +153,7 @@ export function buildCreateMaterialPayload(
     weight: values.weight.trim() || null,
     weight_unit_id: values.weight_unit_id || null,
     dimensions: values.dimensions.trim() || null,
-    lead_time_days: values.lead_time_days.trim() ? Number(values.lead_time_days.trim()) : null,
-    minimum_order_quantity: values.minimum_order_quantity.trim() || null,
-    technical_specifications: buildTechSpecsPayload(values.technical_specifications),
+    technical_specifications: values.technical_specifications.trim() || null,
     is_critical: values.is_critical,
     is_repairable: values.is_repairable,
     is_hazardous: values.is_hazardous,
@@ -224,9 +179,7 @@ export function buildUpdateMaterialPayload(
     weight: values.weight.trim() || null,
     weight_unit_id: values.weight_unit_id,
     dimensions: values.dimensions.trim() || null,
-    lead_time_days: values.lead_time_days.trim() ? Number(values.lead_time_days.trim()) : null,
-    minimum_order_quantity: values.minimum_order_quantity.trim() || null,
-    technical_specifications: buildTechSpecsPayload(values.technical_specifications),
+    technical_specifications: values.technical_specifications.trim() || null,
     is_critical: values.is_critical,
     is_repairable: values.is_repairable,
     is_hazardous: values.is_hazardous,
@@ -237,7 +190,7 @@ export function buildUpdateMaterialPayload(
   };
 }
 
-// ── Category Form Schema ─────────────────────────────────────────────────────
+// â”€â”€ Category Form Schema â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const categoryFormSchema = z.object({
   name: z
@@ -251,7 +204,7 @@ export const categoryFormSchema = z.object({
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
-// ── Stock Operation Form Schema ──────────────────────────────────────────────
+// â”€â”€ Stock Operation Form Schema â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const stockOperationFormSchema = z
   .object({

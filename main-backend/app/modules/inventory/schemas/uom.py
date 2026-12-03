@@ -19,6 +19,7 @@ class UnitOfMeasureOut(BaseModel):
     code: str
     name: str
     decimal_precision: int
+    unit_type: str
     is_active: bool
     created_at: datetime
     updated_at: datetime

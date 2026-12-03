@@ -186,10 +186,10 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'active',
     roles: ['ADMIN', 'MANAGER'],
   },
-  // M15: Parts Inventory (Active — permission-driven for ADMIN, MANAGER, and custom roles)
+  // M15: Inventory (Active — permission-driven for ADMIN, MANAGER, and custom roles)
   {
     id: 'resources-parts-inventory',
-    title: 'Parts Inventory',
+    title: 'Inventory',
     icon: Package,
     group: 'RESOURCES',
     path: '/inventory',
