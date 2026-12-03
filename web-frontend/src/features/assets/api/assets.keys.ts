@@ -32,8 +32,6 @@ export const assetKeys = {
   categoryList: (params?: AssetCategoryListParams) =>
     [...assetKeys.categories(), params ?? {}] as const,
 
-  departments: () => [...assetKeys.all, 'departments'] as const,
-
   documents: (assetId: string) => [...assetKeys.detail(assetId), 'documents'] as const,
   availableDocuments: (search?: string) =>
     [...assetKeys.all, 'available-documents', search ?? ''] as const,

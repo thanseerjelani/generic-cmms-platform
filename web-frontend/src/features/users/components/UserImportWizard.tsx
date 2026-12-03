@@ -19,7 +19,7 @@ import {
   DEFAULT_COUNTRY_CODE,
   validatePhoneNumber,
 } from '@/lib/validation/phone.schema';
-import type { Department, Role } from '@/types/api';
+import type { Role } from '@/types/api';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164_RE = /^\+[1-9]\d{6,14}$/;
@@ -55,20 +55,17 @@ interface BulkUploadRow {
   email: string;
   employee_id: string;
   role_code: string;
-  department_code: string;
   mobile_number: string;
   selected: boolean;
 }
 
 interface UserImportWizardProps {
-  departments: Department[];
   roles: Role[];
   onImported: () => void;
   onExit: () => void;
 }
 
 export function UserImportWizard({
-  departments,
   roles,
   onImported,
   onExit,
@@ -93,24 +90,12 @@ export function UserImportWizard({
   // Assignable roles for the role dropdown
   const assignableRoles = roles.filter((r) => r.is_assignable !== false);
 
-  const activeDepartments = departments.filter((d) => d.status === 'ACTIVE');
-
   const matchRole = (raw: string) => {
     const t = raw.trim().toLowerCase();
     if (!t) return null;
     return (
       assignableRoles.find((r) => r.code.toLowerCase() === t) ??
       assignableRoles.find((r) => r.name.toLowerCase() === t) ??
-      null
-    );
-  };
-
-  const matchDepartment = (raw: string) => {
-    const t = raw.trim().toLowerCase();
-    if (!t) return null;
-    return (
-      activeDepartments.find((d) => d.department_code.toLowerCase() === t) ??
-      activeDepartments.find((d) => d.name.toLowerCase() === t) ??
       null
     );
   };
@@ -122,9 +107,6 @@ export function UserImportWizard({
     else if (!EMAIL_RE.test(row.email.trim())) errs.push('Invalid email format');
     if (!row.role_code.trim()) errs.push('Role is required');
     else if (!matchRole(row.role_code)) errs.push(`Unknown Role '${row.role_code}'`);
-    if (row.department_code.trim() && !matchDepartment(row.department_code)) {
-      errs.push(`Unknown Department '${row.department_code}'`);
-    }
     if (row.mobile_number.trim()) {
       const normalized = normalizeMobile(row.mobile_number);
       if (!E164_RE.test(normalized)) {
@@ -184,12 +166,6 @@ export function UserImportWizard({
             'role code': 'role_code',
             role_code: 'role_code',
             role: 'role_code',
-            'department code': 'department_code',
-            department_code: 'department_code',
-            'dept code': 'department_code',
-            dept_code: 'department_code',
-            department: 'department_code',
-            dept: 'department_code',
           };
           const key = synonyms[h];
           if (key) colMap[key] = i;
@@ -208,10 +184,6 @@ export function UserImportWizard({
               colMap.employee_id !== undefined ? String(row[colMap.employee_id] ?? '').trim() : '',
             role_code:
               colMap.role_code !== undefined ? String(row[colMap.role_code] ?? '').trim() : '',
-            department_code:
-              colMap.department_code !== undefined
-                ? String(row[colMap.department_code] ?? '').trim()
-                : '',
             mobile_number:
               colMap.mobile_number !== undefined
                 ? String(row[colMap.mobile_number] ?? '').trim()
@@ -354,7 +326,6 @@ export function UserImportWizard({
         'email',
         'employee_id',
         'role_code',
-        'department_code',
         'mobile_number',
       ];
       const csvLines = [headers.join(',')];
@@ -364,7 +335,6 @@ export function UserImportWizard({
           row.email,
           row.employee_id,
           matchRole(row.role_code)?.code ?? row.role_code,
-          matchDepartment(row.department_code)?.department_code ?? row.department_code,
           normalizeMobile(row.mobile_number),
         ];
         csvLines.push(values.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
@@ -409,7 +379,6 @@ export function UserImportWizard({
         row.email,
         row.employee_id,
         row.role_code,
-        row.department_code,
         row.mobile_number,
       ]
         .join(' ')
@@ -461,10 +430,6 @@ export function UserImportWizard({
                 </code>
                 ,{' '}
                 <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
-                  department_code
-                </code>
-                ,{' '}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
                   mobile_number
                 </code>
                 . All extracted users are previewed in an editable table before being sent to the
@@ -488,7 +453,6 @@ export function UserImportWizard({
                       'email',
                       'employee_id',
                       'role_code',
-                      'department_code',
                       'mobile_number',
                     ],
                     [
@@ -496,7 +460,6 @@ export function UserImportWizard({
                       'sample.user@example.com',
                       'EMP-001',
                       'TECHNICIAN',
-                      'MAINT',
                       '+919547812630',
                     ],
                   ];
@@ -694,7 +657,6 @@ export function UserImportWizard({
                       <th className="px-3 py-3">Email</th>
                       <th className="px-3 py-3">Employee ID</th>
                       <th className="px-3 py-3">Role</th>
-                      <th className="px-3 py-3">Department</th>
                       <th className="px-3 py-3">Mobile Number</th>
                       <th className="px-3 py-3">Status</th>
                       <th className="w-10 px-3 py-3 text-right">
@@ -770,31 +732,6 @@ export function UserImportWizard({
                                   {row.role_code} (not found)
                                 </option>
                               )}
-                            </select>
-                          </td>
-                          <td className="px-3 py-2">
-                            <select
-                              value={
-                                matchDepartment(row.department_code)?.department_code ??
-                                row.department_code
-                              }
-                              onChange={(e) =>
-                                handleCellEdit(row.id, 'department_code', e.target.value)
-                              }
-                              className="w-full rounded border border-border bg-background px-2 py-1 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                            >
-                              <option value="">Select department...</option>
-                              {activeDepartments.map((d) => (
-                                <option key={d.id} value={d.department_code}>
-                                  {d.name} ({d.department_code})
-                                </option>
-                              ))}
-                              {row.department_code.trim() &&
-                                !matchDepartment(row.department_code) && (
-                                  <option value={row.department_code}>
-                                    {row.department_code} (not found)
-                                  </option>
-                                )}
                             </select>
                           </td>
                           <td className="px-3 py-2">

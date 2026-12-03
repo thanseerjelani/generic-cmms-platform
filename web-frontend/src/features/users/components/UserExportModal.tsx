@@ -13,7 +13,7 @@ import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from '@/store/toast.store';
-import type { Department, InvitationOut, UserListItem } from '@/types/api';
+import type { InvitationOut, UserListItem } from '@/types/api';
 
 const EXPORT_MAX_ROWS = 5000;
 
@@ -31,7 +31,6 @@ export interface UserExportModalProps {
   /** Rows visible on the current page for the "current page" scope. */
   pageUsers: UserListItem[];
   pageInvitations: InvitationOut[];
-  departments: Department[];
 }
 
 function escapeCsvCell(value: string): string {
@@ -59,7 +58,6 @@ export const UserExportModal: React.FC<UserExportModalProps> = ({
   allInvitations,
   pageUsers,
   pageInvitations,
-  departments,
 }) => {
   const [scope, setScope] = useState<ExportScope>('all_matching');
   const [format, setFormat] = useState<ExportFormat>('csv');
@@ -105,12 +103,6 @@ export const UserExportModal: React.FC<UserExportModalProps> = ({
     return options;
   }, [isUsersView, totalMatchingCount, currentPageCount]);
 
-  const departmentById = useMemo(() => {
-    const map = new Map<string, Department>();
-    departments.forEach((d) => map.set(d.id, d));
-    return map;
-  }, [departments]);
-
   const handleClose = () => {
     if (isExporting) return;
     onClose();
@@ -136,25 +128,18 @@ export const UserExportModal: React.FC<UserExportModalProps> = ({
           'Full Name',
           'Email',
           'Employee ID',
-          'Department Code',
-          'Department Name',
           'Roles',
           'Mobile Number',
           'Status',
         ];
-        data = (rows as UserListItem[]).map((u) => {
-          const dept = u.department_id ? departmentById.get(u.department_id) : undefined;
-          return [
-            u.full_name,
-            u.email,
-            u.employee_id || u.user_code,
-            dept?.department_code || '',
-            dept?.name || '',
-            u.roles.join('; '),
-            u.mobile_number || '',
-            u.status,
-          ];
-        });
+        data = (rows as UserListItem[]).map((u) => [
+          u.full_name,
+          u.email,
+          u.employee_id || u.user_code,
+          u.roles.join('; '),
+          u.mobile_number || '',
+          u.status,
+        ]);
         sheetName = 'Users';
         baseName = 'maintops_users_export';
       } else {

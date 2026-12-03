@@ -12,7 +12,6 @@ from app.events.models import OutboxEvent
 from app.modules.access_control.models import Role, UserRole
 from app.modules.identity.models import (
     AuditLog,
-    Department,
     EmailChangeVerification,
     Organization,
     User,
@@ -68,7 +67,6 @@ class UserRepository:
     async def list_users(
         self,
         organization_id: UUID,
-        department_id: UUID | None = None,
         status: str | None = None,
         role_code: str | None = None,
         search: str | None = None,
@@ -78,8 +76,6 @@ class UserRepository:
         """List users for an organization with optional filtering and pagination."""
         base_query = select(User).where(User.organization_id == organization_id)
 
-        if department_id is not None:
-            base_query = base_query.where(User.department_id == department_id)
         if status is not None:
             base_query = base_query.where(User.status == status)
         if search:
@@ -130,7 +126,6 @@ class UserRepository:
         full_name: str,
         email: str,
         normalized_email: str,
-        department_id: UUID | None = None,
         mobile_number: str | None = None,
         employee_id: str | None = None,
     ) -> User:
@@ -140,7 +135,6 @@ class UserRepository:
             full_name=full_name,
             email=email,
             normalized_email=normalized_email,
-            department_id=department_id,
             mobile_number=mobile_number,
             employee_id=employee_id,
             status="INVITED",
@@ -310,15 +304,6 @@ class UserRepository:
         )
         res = await self.session.execute(stmt)
         return res.scalars().first()
-
-    async def get_department(self, department_id: UUID, organization_id: UUID) -> Department | None:
-        """Check if a department exists and belongs to the given organization."""
-        stmt = select(Department).where(
-            Department.id == department_id,
-            Department.organization_id == organization_id,
-        )
-        res = await self.session.execute(stmt)
-        return res.scalar_one_or_none()
 
     async def record_audit_log(
         self,

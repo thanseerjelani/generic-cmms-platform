@@ -80,7 +80,6 @@ const mockCreatedAsset: AssetDetail = {
   category: null,
   location: null,
   parent: null,
-  department: null,
   maintenance_type: null,
   manufacturer: null,
   model: null,
@@ -157,7 +156,6 @@ describe('AM-4C.2: Asset Documents During Create and Edit', () => {
         'assets.documents.read',
         'assets.documents.manage',
         'locations.read',
-        'departments.read',
       ],
     });
 

@@ -3,7 +3,6 @@ import type { Team, TeamMember } from '@/types/api';
 
 export const teamsApi = {
   listTeams: async (params?: {
-    department_id?: string;
     status?: string;
     user_id?: string;
     search?: string;
@@ -28,7 +27,6 @@ export const teamsApi = {
     name: string;
     team_code: string;
     description?: string | null;
-    department_id?: string | null;
     status?: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
     member_user_ids?: string[];
     lead_user_id?: string | null;
@@ -42,7 +40,6 @@ export const teamsApi = {
     payload: {
       name?: string;
       description?: string | null;
-      department_id?: string | null;
     }
   ): Promise<Team> => {
     const res = await apiClient.patch<Team>(`/teams/${teamId}`, payload);

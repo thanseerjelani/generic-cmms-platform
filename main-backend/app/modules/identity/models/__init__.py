@@ -165,15 +165,6 @@ class User(Base):
     normalized_email: Mapped[str] = mapped_column(String(320), nullable=False)
     mobile_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
     employee_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    department_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey(
-            "core.departments.id",
-            ondelete="SET NULL",
-            use_alter=True,
-            name="fk_users_department_id_departments",
-        ),
-        nullable=True,
-    )
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     force_password_change: Mapped[bool] = mapped_column(
         Boolean,
@@ -384,65 +375,6 @@ class InstallationSetup(Base):
     )
 
 
-class Department(Base):
-    """Department within an organization."""
-
-    __tablename__ = "departments"
-    __table_args__ = (
-        CheckConstraint(
-            "status IN ('ACTIVE', 'INACTIVE', 'ARCHIVED')",
-            name="departments_status_ck",
-        ),
-        UniqueConstraint("organization_id", "department_code", name="departments_org_code_uq"),
-        UniqueConstraint("organization_id", "name", name="departments_org_name_uq"),
-        Index("ix_departments_default_location_id", "default_location_id"),
-        {"schema": "core"},
-    )
-
-    id: Mapped[UUID] = mapped_column(
-        primary_key=True,
-        default=uuid4,
-        server_default=text("gen_random_uuid()"),
-    )
-    organization_id: Mapped[UUID] = mapped_column(
-        ForeignKey("core.organizations.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    department_code: Mapped[str] = mapped_column(String(40), nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    default_location_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("core.locations.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-    address: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(20),
-        nullable=False,
-        default="ACTIVE",
-        server_default=text("'ACTIVE'"),
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-        server_default=text("now()"),
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-        server_default=text("now()"),
-        onupdate=lambda: datetime.now(timezone.utc),
-    )
-
-    default_location: Mapped[Any | None] = relationship(
-        "Location",
-        foreign_keys=[default_location_id],
-        lazy="selectin",
-    )
-
-
 class Shift(Base):
     """Operational shift definition."""
 
@@ -465,10 +397,6 @@ class Shift(Base):
     organization_id: Mapped[UUID] = mapped_column(
         ForeignKey("core.organizations.id", ondelete="CASCADE"),
         nullable=False,
-    )
-    department_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("core.departments.id", ondelete="SET NULL"),
-        nullable=True,
     )
     shift_code: Mapped[str] = mapped_column(String(40), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -529,10 +457,6 @@ class Team(Base):
     organization_id: Mapped[UUID] = mapped_column(
         ForeignKey("core.organizations.id", ondelete="CASCADE"),
         nullable=False,
-    )
-    department_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("core.departments.id", ondelete="SET NULL"),
-        nullable=True,
     )
     team_code: Mapped[str] = mapped_column(String(40), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Activity, Cpu, Database, HardDrive, ShieldCheck, Sparkles } from 'lucide-react';
 
-import { departmentsApi } from '@/lib/api/departments.api';
 import { shiftsApi } from '@/lib/api/shifts.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
@@ -18,7 +17,6 @@ export function DashboardPage() {
   const [stats, setStats] = useState({
     usersCount: 0,
     teamsCount: 0,
-    departmentsCount: 0,
     shiftsCount: 0,
     isLoading: true,
   });
@@ -26,18 +24,15 @@ export function DashboardPage() {
   useEffect(() => {
     async function loadStats() {
       try {
-        const [usersRes, teamsRes, deptsRes, shiftsRes] = await Promise.allSettled([
+        const [usersRes, teamsRes, shiftsRes] = await Promise.allSettled([
           hasPermission('users.read') ? usersApi.listUsers({ limit: 1 }) : Promise.resolve(null),
           hasPermission('teams.read') ? teamsApi.listTeams() : Promise.resolve(null),
-          hasPermission('departments.read') ? departmentsApi.listDepartments() : Promise.resolve(null),
           hasPermission('shifts.read') ? shiftsApi.listShifts() : Promise.resolve(null),
         ]);
 
         setStats({
           usersCount: usersRes.status === 'fulfilled' && usersRes.value ? usersRes.value.total : 0,
           teamsCount: teamsRes.status === 'fulfilled' && teamsRes.value ? teamsRes.value.length : 0,
-          departmentsCount:
-            deptsRes.status === 'fulfilled' && deptsRes.value ? deptsRes.value.length : 0,
           shiftsCount:
             shiftsRes.status === 'fulfilled' && shiftsRes.value ? shiftsRes.value.length : 0,
           isLoading: false,
@@ -114,7 +109,7 @@ export function DashboardPage() {
       {isAdmin && (
         <AdminDashboardSection
           usersCount={stats.usersCount}
-          departmentsCount={stats.departmentsCount}
+          teamsCount={stats.teamsCount}
           shiftsCount={stats.shiftsCount}
           isLoading={stats.isLoading}
           canInvite={hasPermission('users.invite')}

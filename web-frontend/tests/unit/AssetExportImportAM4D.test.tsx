@@ -20,7 +20,6 @@ import {
 } from '@/features/assets/utils/asset-export-import.utils';
 import { assetsApi } from '@/lib/api/assets.api';
 import { locationsApi } from '@/lib/api/locations.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useAuthStore } from '@/store/auth.store';
 import type {
   AssetCategory,
@@ -32,7 +31,6 @@ import type {
   PaginatedAssetListResponse,
 } from '@/features/assets/types/asset.types';
 import type { LocationTreeNode } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 vi.mock('@/lib/api/assets.api', () => ({
   assetsApi: {
@@ -50,12 +48,6 @@ vi.mock('@/lib/api/assets.api', () => ({
 vi.mock('@/lib/api/locations.api', () => ({
   locationsApi: {
     getLocationTree: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -90,21 +82,6 @@ const mockLocationTree: LocationTreeNode[] = [
   },
 ];
 
-const mockDepartments: Department[] = [
-  {
-    id: 'dept-1',
-    organization_id: 'org-1',
-    department_code: 'MNT',
-    name: 'Maintenance',
-    description: null,
-    default_location_id: null,
-    address: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-];
-
 const mockAssets: AssetListItem[] = [
   {
     id: 'asset-1',
@@ -116,7 +93,6 @@ const mockAssets: AssetListItem[] = [
     status: 'ACTIVE',
     criticality_rating: 'HIGH',
     location: { id: 'loc-plant-a', location_code: 'PLT-A', name: 'Plant A' },
-    department: { id: 'dept-1', name: 'Maintenance' },
     parent: null,
     manufacturer: 'Ingersoll Rand',
     model: 'Nirvana 75kW',
@@ -135,7 +111,6 @@ const mockAssets: AssetListItem[] = [
     status: 'UNDER_MAINTENANCE',
     criticality_rating: 'MEDIUM',
     location: null,
-    department: null,
     parent: null,
     manufacturer: 'Atlas Copco',
     model: 'GA-55',
@@ -389,7 +364,6 @@ describe('MaintOps AM-4D.2: Asset Export & Bulk Upload UI', () => {
     vi.mocked(assetsApi.getSummary).mockResolvedValue(mockSummaryResponse);
     vi.mocked(assetsApi.listCategories).mockResolvedValue(mockCategories);
     vi.mocked(locationsApi.getLocationTree).mockResolvedValue(mockLocationTree);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue(mockDepartments);
   });
 
   afterEach(() => {

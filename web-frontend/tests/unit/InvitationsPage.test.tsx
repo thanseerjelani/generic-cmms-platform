@@ -2,10 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InvitationsPage } from '@/features/users/pages/InvitationsPage';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
-import type { Department, InvitationOut, Role } from '@/types/api';
+import type { InvitationOut, Role } from '@/types/api';
 
 vi.mock('@/lib/api/users.api', () => ({
   usersApi: {
@@ -14,12 +13,6 @@ vi.mock('@/lib/api/users.api', () => ({
     resendInvitation: vi.fn(),
     revokeInvitation: vi.fn(),
     listRoles: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -38,19 +31,6 @@ describe('InvitationsPage with PhoneField and Form Standardization', () => {
       name: 'Technician',
       description: 'Work order execution',
       is_system: true,
-    },
-  ];
-
-  const mockDepartments: Department[] = [
-    {
-      id: 'dept-1',
-      organization_id: 'org-1',
-      department_code: 'DEPT-ENG',
-      name: 'Engineering',
-      description: 'Engineering Dept',
-      status: 'ACTIVE',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
     },
   ];
 
@@ -88,7 +68,6 @@ describe('InvitationsPage with PhoneField and Form Standardization', () => {
 
     vi.mocked(usersApi.listInvitations).mockResolvedValue(mockInvitations);
     vi.mocked(usersApi.listRoles).mockResolvedValue(mockRoles);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue(mockDepartments);
   });
 
   it('renders invitation management page and lists pending invitations', async () => {
@@ -167,7 +146,6 @@ describe('InvitationsPage with PhoneField and Form Standardization', () => {
         full_name: 'Marcus Vance',
         email: 'marcus@plant.com',
         role_codes: ['TECHNICIAN'],
-        department_id: null,
         mobile_number: '+919876543210', // Canonical E.164 format!
         employee_id: null,
       });

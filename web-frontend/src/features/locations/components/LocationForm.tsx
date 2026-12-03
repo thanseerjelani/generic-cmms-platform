@@ -28,14 +28,9 @@ import type {
   LocationCreateRequest,
   LocationType,
 } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 export interface LocationFormProps {
   locationTypes: LocationType[] | undefined;
-  departments?: Department[];
-  departmentStatus?: 'IDLE' | 'LOADING' | 'SUCCESS' | 'FORBIDDEN' | 'ERROR';
-  departmentErrorMessage?: string | null;
-  onRetryDepartments?: () => void;
   isLoadingTypes?: boolean;
   isSubmitting?: boolean;
   canChangeCode?: boolean;
@@ -53,10 +48,6 @@ export interface LocationFormProps {
 
 export const LocationForm: React.FC<LocationFormProps> = ({
   locationTypes,
-  departments = [],
-  departmentStatus = 'SUCCESS',
-  departmentErrorMessage,
-  onRetryDepartments,
   isLoadingTypes,
   isSubmitting,
   canChangeCode = false,
@@ -91,7 +82,6 @@ export const LocationForm: React.FC<LocationFormProps> = ({
       description: '',
       address: '',
       timezone: '',
-      department_id: '',
       barcode_value: '',
       sort_order: 0,
     },
@@ -196,7 +186,6 @@ export const LocationForm: React.FC<LocationFormProps> = ({
       description: data.description?.trim() || null,
       address: data.address?.trim() || null,
       timezone: data.timezone?.trim() || null,
-      department_id: data.department_id?.trim() || null,
       barcode_value: data.barcode_value?.trim() || null,
       sort_order: data.sort_order || 0,
     };
@@ -395,75 +384,6 @@ export const LocationForm: React.FC<LocationFormProps> = ({
               </option>
             ))}
           </select>
-        </div>
-
-        {/* Department */}
-        <div className="space-y-1.5">
-          <label htmlFor="department_id" className="text-xs font-semibold text-foreground flex items-center justify-between">
-            <span>Owning Department</span>
-            <span className="font-mono text-[10px] text-muted-foreground">Optional</span>
-          </label>
-          {departmentStatus === 'FORBIDDEN' ? (
-            <div>
-              <select
-                id="department_id"
-                disabled
-                className="h-9 w-full rounded-md border border-border bg-muted/40 px-3 text-xs text-muted-foreground cursor-not-allowed"
-              >
-                <option value="">— Department Assignment Unavailable —</option>
-              </select>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Department selection is unavailable because your account lacks the &apos;departments.read&apos; permission. You can still create this location without an assigned department.
-              </p>
-            </div>
-          ) : departmentStatus === 'ERROR' ? (
-            <div className="space-y-1.5">
-              <select
-                id="department_id"
-                disabled
-                className="h-9 w-full rounded-md border border-border bg-muted/40 px-3 text-xs text-muted-foreground cursor-not-allowed"
-              >
-                <option value="">— Unable to Load Departments —</option>
-              </select>
-              <div className="flex items-center justify-between rounded-md bg-destructive/10 border border-destructive/20 px-2.5 py-1.5 text-xs text-destructive">
-                <span>{departmentErrorMessage || 'Failed to load organizational departments.'}</span>
-                {onRetryDepartments && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onRetryDepartments}
-                    className="h-6 px-2 text-[11px] bg-background hover:bg-background/90"
-                  >
-                    Retry
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : departmentStatus === 'LOADING' ? (
-            <select
-              id="department_id"
-              disabled
-              className="h-9 w-full rounded-md border border-border bg-muted/40 px-3 text-xs text-muted-foreground cursor-not-allowed"
-            >
-              <option value="">Loading departments...</option>
-            </select>
-          ) : (
-            <select
-              id="department_id"
-              {...register('department_id')}
-              className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="">— No Department Assigned —</option>
-              {departments
-                .filter((d) => d.status === 'ACTIVE')
-                .map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name} ({dept.department_code})
-                  </option>
-                ))}
-            </select>
-          )}
         </div>
 
         {/* Barcode Value */}

@@ -10,7 +10,6 @@ import { SetupResumePage } from '@/features/auth/pages/SetupResumePage';
 import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { InvitationsPage } from '@/features/users/pages/InvitationsPage';
 import { authApi } from '@/lib/api/auth.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { setupApi } from '@/lib/api/setup.api';
 import { usersApi } from '@/lib/api/users.api';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -47,12 +46,6 @@ vi.mock('@/lib/api/users.api', () => ({
   },
 }));
 
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
-  },
-}));
-
 describe('Cross-Screen Regression Suite (M7)', () => {
   const adminUser: CurrentUser = {
     id: 'usr-admin-1',
@@ -69,7 +62,6 @@ describe('Cross-Screen Regression Suite (M7)', () => {
       'users.read',
       'users.invite',
       'users.assign_roles',
-      'departments.read',
     ],
   };
 
@@ -261,7 +253,6 @@ describe('Cross-Screen Regression Suite (M7)', () => {
     ];
     vi.mocked(usersApi.listRoles).mockResolvedValue(mockRoles);
     vi.mocked(usersApi.listInvitations).mockResolvedValue([]);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
 
     const createdInvitation: InvitationOut = {
       id: 'inv-flow3',
@@ -488,15 +479,15 @@ describe('Cross-Screen Regression Suite (M7)', () => {
 
   // Flow 8: Role/status changes -> updated authorization behavior after session refresh
   it('Flow 8: Role/status changes -> updated authorization behavior after session refresh', async () => {
-    // Technician initially has no departments.read permission
+    // Technician initially has no shifts.read permission
     useAuthStore.getState().setSession(technicianUser, 'tech-token-1', ['teams.read']);
-    expect(useAuthStore.getState().hasPermission('departments.read')).toBe(false);
+    expect(useAuthStore.getState().hasPermission('shifts.read')).toBe(false);
 
-    // Admin promotes user or assigns departments.read role in backend; session refresh occurs:
+    // Admin promotes user or assigns shifts.read role in backend; session refresh occurs:
     const promotedUser: CurrentUser = {
       ...technicianUser,
       roles: ['SUPERVISOR'],
-      effective_permissions: ['teams.read', 'departments.read', 'departments.manage'],
+      effective_permissions: ['teams.read', 'shifts.read', 'shifts.manage'],
     };
 
     vi.mocked(authApi.refresh).mockResolvedValueOnce({
@@ -510,7 +501,7 @@ describe('Cross-Screen Regression Suite (M7)', () => {
     const me = await authApi.getCurrentUser();
     useAuthStore.getState().setSession(me, refreshRes.access_token, me.effective_permissions);
 
-    expect(useAuthStore.getState().hasPermission('departments.read')).toBe(true);
-    expect(useAuthStore.getState().hasPermission('departments.manage')).toBe(true);
+    expect(useAuthStore.getState().hasPermission('shifts.read')).toBe(true);
+    expect(useAuthStore.getState().hasPermission('shifts.manage')).toBe(true);
   });
 });

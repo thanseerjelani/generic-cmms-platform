@@ -69,7 +69,6 @@ export interface MeResponse {
     email: string;
     mobile_number?: string | null;
     employee_id?: string | null;
-    department_id?: string | null;
     status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED' | 'SETUP_PENDING';
     created_at: string;
     last_login_at?: string | null;
@@ -199,7 +198,6 @@ export interface UserListItem {
   email: string;
   mobile_number: string | null;
   employee_id: string | null;
-  department_id: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
   roles: string[];
   created_at: string;
@@ -213,23 +211,6 @@ export interface UserListResponse {
   offset: number;
 }
 
-export type ShiftResolutionStatus =
-  | 'DEPARTMENT_SHIFT'
-  | 'ORGANIZATION_DEFAULT'
-  | 'AMBIGUOUS_DEPARTMENT'
-  | 'AMBIGUOUS_ORGANIZATION_DEFAULT'
-  | 'NO_SHIFT';
-
-export interface UserShiftDetail {
-  id: string;
-  shift_code: string;
-  name: string;
-  start_time: string;
-  end_time: string;
-  crosses_midnight: boolean;
-  working_days: number[];
-}
-
 export interface UserDetail {
   id: string;
   user_code: string;
@@ -239,7 +220,6 @@ export interface UserDetail {
   email: string;
   mobile_number: string | null;
   employee_id: string | null;
-  department_id: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
   force_password_change: boolean;
   email_verified_at: string | null;
@@ -248,8 +228,6 @@ export interface UserDetail {
   created_at: string;
   updated_at: string;
   roles: Role[];
-  shift?: UserShiftDetail | null;
-  shift_resolution_status?: ShiftResolutionStatus | null;
 }
 
 export interface PermissionWithProvenance {
@@ -279,12 +257,6 @@ export interface MyOrganization {
   name: string;
 }
 
-export interface MyDepartment {
-  id: string;
-  department_code: string;
-  name: string;
-}
-
 export interface MyTeamMembership {
   id: string;
   team_code: string;
@@ -310,11 +282,8 @@ export interface MyProfile {
   created_at: string;
   updated_at: string;
   organization: MyOrganization | null;
-  department: MyDepartment | null;
   teams: MyTeamMembership[];
   roles: Role[];
-  shift?: UserShiftDetail | null;
-  shift_resolution_status?: ShiftResolutionStatus | null;
 }
 
 export interface MyProfileUpdateRequest {
@@ -326,7 +295,6 @@ export interface UserUpdateRequest {
   preferred_display_name?: string | null;
   mobile_number?: string | null;
   employee_id?: string | null;
-  department_id?: string | null;
 }
 
 export interface EmailChangeVerification {
@@ -344,7 +312,6 @@ export interface UserInviteRequest {
   full_name: string;
   email: string;
   role_codes: string[];
-  department_id?: string | null;
   mobile_number?: string | null;
   employee_id?: string | null;
 }
@@ -378,7 +345,6 @@ export interface Team {
   team_code: string;
   name: string;
   description: string | null;
-  department_id: string | null;
   team_lead_user_id: string | null;
   team_lead_name?: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
@@ -398,27 +364,11 @@ export interface TeamMember {
   joined_at: string;
 }
 
-// ── Departments & Shifts ───────────────────────────────────────────────────
-
-export interface Department {
-  id: string;
-  organization_id: string;
-  department_code: string;
-  name: string;
-  description: string | null;
-  default_location_id?: string | null;
-  default_location_name?: string | null;
-  default_location_code?: string | null;
-  address?: string | null;
-  status: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
-  created_at: string;
-  updated_at: string;
-}
+// ── Global Shifts ──────────────────────────────────────────────────────────
 
 export interface Shift {
   id: string;
   organization_id: string;
-  department_id: string | null;
   shift_code: string;
   name: string;
   start_time: string;

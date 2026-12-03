@@ -13,12 +13,11 @@ import type { AssetFormValues } from '@/features/assets/schemas/asset-form.schem
 import type {
   AssetCategory,
   AssetCategorySummary,
-  AssetDepartmentSummary,
   AssetLocationSummary,
   AssetParentSummary,
   AssetStatus,
 } from '@/features/assets/types/asset.types';
-import type { Department, OrganizationSettings } from '@/types/api';
+import type { OrganizationSettings } from '@/types/api';
 
 export interface BasicInfoCardProps {
   mode: 'create' | 'edit';
@@ -41,9 +40,6 @@ export interface BasicInfoCardProps {
   selectedParent: AssetParentSummary | null;
   onOpenParentPicker: () => void;
   onClearParent: () => void;
-  canReadDepartments: boolean;
-  departments: Department[];
-  originalDepartment?: AssetDepartmentSummary | null;
 }
 
 export const BasicInfoCard: React.FC<BasicInfoCardProps> = ({
@@ -66,9 +62,6 @@ export const BasicInfoCard: React.FC<BasicInfoCardProps> = ({
   selectedParent,
   onOpenParentPicker,
   onClearParent,
-  canReadDepartments,
-  departments,
-  originalDepartment,
 }) => {
   const showArchivedOriginalCategory =
     mode === 'edit' &&
@@ -374,40 +367,6 @@ export const BasicInfoCard: React.FC<BasicInfoCardProps> = ({
             <p className="text-[11px] text-muted-foreground">
               Select a parent asset (independent of Asset Level or physical Location)
             </p>
-          </div>
-
-          {/* Department Selector */}
-          <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
-            <label
-              htmlFor="asset-department-select"
-              className="block text-xs font-medium text-foreground"
-            >
-              Department (Optional)
-            </label>
-            {canReadDepartments ? (
-              <select
-                id="asset-department-select"
-                data-testid="asset-department-select"
-                {...register('department_id')}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="">No department assigned</option>
-                {departments.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div
-                className="flex h-10 items-center rounded-md border border-border bg-muted/40 px-3 text-xs text-muted-foreground"
-                data-testid="asset-department-unavailable"
-              >
-                {originalDepartment
-                  ? `${originalDepartment.name} (read-only · requires departments.read)`
-                  : 'Department selection unavailable (requires departments.read)'}
-              </div>
-            )}
           </div>
         </div>
 

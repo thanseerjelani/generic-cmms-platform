@@ -373,7 +373,6 @@ describe('Parts Inventory Stage I-6: Create/Edit Form, Details Tabs & Bulk Uploa
           category: null,
           parent: null,
           location: null,
-          department: null,
           criticality_rating: null,
           manufacturer: null,
           model: null,

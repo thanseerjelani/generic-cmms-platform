@@ -328,7 +328,6 @@ async def clean_db() -> AsyncIterator[None]:
         await session.execute(text("DELETE FROM core.team_memberships;"))
         await session.execute(text("DELETE FROM core.teams;"))
         await session.execute(text("DELETE FROM core.shifts;"))
-        await session.execute(text("DELETE FROM core.departments;"))
         await session.execute(text("DELETE FROM core.organization_settings;"))
         await session.execute(text("DELETE FROM core.user_roles;"))
         await session.execute(text("DELETE FROM core.role_permissions WHERE role_id IN (SELECT id FROM core.roles WHERE is_system = FALSE);"))

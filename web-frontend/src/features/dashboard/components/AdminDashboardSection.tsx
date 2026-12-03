@@ -1,11 +1,11 @@
-import { ArrowUpRight, Boxes, Clock, KeyRound, Shield, UserCheck, Users } from 'lucide-react';
+import { ArrowUpRight, Clock, KeyRound, Shield, UserCheck, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
 
 interface AdminDashboardProps {
   usersCount: number;
-  departmentsCount: number;
+  teamsCount: number;
   shiftsCount: number;
   isLoading: boolean;
   canInvite: boolean;
@@ -13,7 +13,7 @@ interface AdminDashboardProps {
 
 export function AdminDashboardSection({
   usersCount,
-  departmentsCount,
+  teamsCount,
   shiftsCount,
   isLoading,
   canInvite,
@@ -65,22 +65,22 @@ export function AdminDashboardSection({
         <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Plant Departments
+              Operational Teams
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent border border-accent/20 group-hover:scale-110 transition-transform">
-              <Boxes className="h-4.5 w-4.5" />
+              <Users className="h-4.5 w-4.5" />
             </div>
           </div>
           <div className="font-display text-3xl font-extrabold text-foreground tracking-tight">
             {isLoading ? (
               <span className="inline-block h-8 w-12 rounded bg-muted animate-pulse" />
             ) : (
-              departmentsCount
+              teamsCount
             )}
           </div>
           <div className="flex items-center justify-between pt-1 border-t border-border/40">
-            <p className="text-[11px] text-muted-foreground">Operational plant divisions</p>
-            <Link to="/departments" className="text-accent hover:text-accent/80 transition-colors">
+            <p className="text-[11px] text-muted-foreground">Active maintenance teams</p>
+            <Link to="/teams" className="text-accent hover:text-accent/80 transition-colors">
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -104,8 +104,8 @@ export function AdminDashboardSection({
             )}
           </div>
           <div className="flex items-center justify-between pt-1 border-t border-border/40">
-            <p className="text-[11px] text-muted-foreground">Scheduled operating shift windows</p>
-            <Link to="/departments" className="text-warning hover:text-warning/80 transition-colors">
+            <p className="text-[11px] text-muted-foreground">Global operating shift windows</p>
+            <Link to="/settings?tab=profile" className="text-warning hover:text-warning/80 transition-colors">
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -137,9 +137,9 @@ export function AdminDashboardSection({
             </Link>
           </Button>
           <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/departments">
-              <Boxes className="mr-1.5 h-3.5 w-3.5 text-accent" />
-              Departments & Shifts
+            <Link to="/teams">
+              <Users className="mr-1.5 h-3.5 w-3.5 text-accent" />
+              Teams &amp; Members
             </Link>
           </Button>
           <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">

@@ -14,7 +14,6 @@ import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { SetupResumePage } from '@/features/auth/pages/SetupResumePage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage';
 import { DocumentsPage } from '@/features/documents/pages/DocumentsPage';
 import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
@@ -166,13 +165,8 @@ const router = createBrowserRouter([
             children: [{ index: true, element: <LocationDetailsPage /> }],
           },
           {
-            path: '/departments',
-            element: <ProtectedRoute requiredPermission="departments.read" />,
-            children: [{ index: true, element: <DepartmentsPage /> }],
-          },
-          {
             path: '/shifts',
-            element: <Navigate to="/departments" replace />,
+            element: <Navigate to="/settings?tab=profile" replace />,
           },
           {
             path: '/teams',

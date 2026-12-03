@@ -9,21 +9,15 @@ import { useNavigate } from 'react-router-dom';
 
 import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { UserImportWizard } from '@/features/users/components/UserImportWizard';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { usersApi } from '@/lib/api/users.api';
 import { toast } from '@/store/toast.store';
-import type { Department, Role } from '@/types/api';
+import type { Role } from '@/types/api';
 
 export function UserImportPage() {
   const navigate = useNavigate();
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
 
   useEffect(() => {
-    void departmentsApi
-      .listDepartments()
-      .then(setDepartments)
-      .catch(() => setDepartments([]));
     void usersApi
       .listRoles()
       .then(setRoles)
@@ -43,7 +37,6 @@ export function UserImportPage() {
     >
       <div className="w-full">
         <UserImportWizard
-          departments={departments}
           roles={roles}
           onImported={() => toast.success('Users imported successfully.')}
           onExit={() => navigate('/users')}

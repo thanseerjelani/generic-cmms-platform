@@ -19,7 +19,6 @@ import { EquipmentDetailsCard } from '@/features/assets/components/form/Equipmen
 import { MaintenanceInfoCard } from '@/features/assets/components/form/MaintenanceInfoCard';
 import { PerformanceMetricsCard } from '@/features/assets/components/form/PerformanceMetricsCard';
 import { useAssetCategoriesQuery } from '@/features/assets/hooks/useAssetCategories';
-import { useAssetDepartmentsQuery } from '@/features/assets/hooks/useAssetDepartments';
 import {
   assetFormSchema,
   getCreateAssetDefaultValues,
@@ -60,11 +59,9 @@ export const AssetForm: React.FC<AssetFormProps> = ({
   const canUpdateCategory = hasPermission('assets.update');
   const canManageCategories = canCreateCategory || canUpdateCategory;
   const canReadLocations = hasPermission('locations.read');
-  const canReadDepartments = hasPermission('departments.read');
   const canReadOrgSettings = hasPermission('organization.settings.manage');
 
   const categoriesQuery = useAssetCategoriesQuery();
-  const departmentsQuery = useAssetDepartmentsQuery(canReadDepartments);
   const orgSettingsQuery = useOrganizationSettingsQuery({ enabled: canReadOrgSettings });
 
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -206,9 +203,6 @@ export const AssetForm: React.FC<AssetFormProps> = ({
           selectedParent={selectedParent}
           onOpenParentPicker={() => setParentPickerOpen(true)}
           onClearParent={handleClearParent}
-          canReadDepartments={canReadDepartments}
-          departments={departmentsQuery.data ?? []}
-          originalDepartment={initialAsset?.department ?? null}
         />
 
         {/* Card 2: Equipment Details */}

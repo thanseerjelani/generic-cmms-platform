@@ -50,7 +50,6 @@ const mockAsset: AssetDetail = {
   category: { id: 'cat-1', name: 'Pumps & Motors' },
   location: null,
   parent: null,
-  department: null,
   maintenance_type: 'PREVENTIVE',
   manufacturer: 'Grundfos',
   model: 'CR-15',

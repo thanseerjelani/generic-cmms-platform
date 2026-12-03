@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
@@ -12,7 +11,6 @@ import { useUIStore } from '@/store/ui.store';
 import type { CurrentUser, Team, UserDetail, UserEffectivePermissions } from '@/types/api';
 
 vi.mock('@/lib/api/users.api');
-vi.mock('@/lib/api/departments.api');
 vi.mock('@/lib/api/teams.api');
 
 function TestNavigationHarness() {
@@ -63,15 +61,12 @@ const userOne: UserDetail = {
   preferred_display_name: 'Alice',
   mobile_number: null,
   employee_id: 'EMP-01',
-  department_id: null,
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: '2026-01-01T00:00:00Z',
   activated_at: '2026-01-01T00:00:00Z',
   last_login_at: null,
   roles: [],
-  shift: null,
-  shift_resolution_status: 'NO_SHIFT',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
 };
@@ -85,15 +80,12 @@ const userTwo: UserDetail = {
   preferred_display_name: 'Bob',
   mobile_number: null,
   employee_id: 'EMP-02',
-  department_id: null,
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: '2026-01-01T00:00:00Z',
   activated_at: '2026-01-01T00:00:00Z',
   last_login_at: null,
   roles: [],
-  shift: null,
-  shift_resolution_status: 'NO_SHIFT',
   created_at: '2026-01-02T00:00:00Z',
   updated_at: '2026-01-02T00:00:00Z',
 };
@@ -105,7 +97,6 @@ const userOneTeams: Team[] = [
     team_code: 'ALPHA',
     name: 'Team Alpha (User 1)',
     description: null,
-    department_id: null,
     team_lead_user_id: null,
     status: 'ACTIVE',
     member_count: 2,
@@ -121,7 +112,6 @@ const userTwoTeams: Team[] = [
     team_code: 'BETA',
     name: 'Team Beta (User 2)',
     description: null,
-    department_id: null,
     team_lead_user_id: null,
     status: 'ACTIVE',
     member_count: 5,
@@ -177,7 +167,6 @@ describe('Targeted Audit — Request Race Conditions & Stale Overwrite Protectio
       mockAdminUser.effective_permissions
     );
 
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
     vi.mocked(teamsApi.listTeams).mockResolvedValue([]);
     vi.mocked(usersApi.listRoles).mockResolvedValue([]);
     vi.mocked(usersApi.getPendingEmailChange).mockResolvedValue(null);

@@ -30,14 +30,6 @@ class LocationSummary(BaseModel):
     name: str
 
 
-class DepartmentSummary(BaseModel):
-    """Minimal department details for asset responses."""
-
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    name: str
-
-
 class ParentAssetSummary(BaseModel):
     """Summary of the parent asset in the hierarchy."""
 
@@ -95,7 +87,6 @@ class AssetCreateRequest(BaseModel):
     # Relationships
     parent_asset_id: UUID | None = None
     location_id: UUID | None = None
-    department_id: UUID | None = None
 
     @field_validator("name")
     @classmethod
@@ -151,8 +142,6 @@ class AssetUpdateRequest(BaseModel):
     ideal_cycle_time_minutes: Decimal | None = Field(None, ge=0)
     design_capacity: Decimal | None = Field(None, ge=0)
     capacity_unit: str | None = Field(None, max_length=40)
-
-    department_id: UUID | None = None
 
     @field_validator("name")
     @classmethod
@@ -211,7 +200,6 @@ class AssetListOut(BaseModel):
     status: str
     criticality_rating: str | None = None
     location: LocationSummary | None = None
-    department: DepartmentSummary | None = None
     parent: ParentAssetSummary | None = None
     manufacturer: str | None = None
     model: str | None = None
@@ -261,7 +249,6 @@ class AssetDetailOut(BaseModel):
     # Relationships
     parent: ParentAssetSummary | None = None
     location: LocationSummary | None = None
-    department: DepartmentSummary | None = None
     children: list[ChildAssetSummary] = Field(default_factory=list)
 
     # Archival & Audit

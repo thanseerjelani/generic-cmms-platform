@@ -31,7 +31,6 @@ from app.modules.users.schemas import (
     EmailChangeVerifyRequest,
     InvitationAcceptRequest,
     InvitationOut,
-    MyDepartmentOut,
     MyOrganizationOut,
     MyProfileOut,
     MyProfileUpdateRequest,
@@ -94,19 +93,12 @@ class UserService:
         if existing_user is not None:
             raise ConflictError(f"User with email '{display_email}' already exists.")
 
-        # 3. Validate department if provided
-        if req.department_id is not None:
-            dept = await self.user_repo.get_department(req.department_id, org_id)
-            if dept is None:
-                raise NotFoundError("Department not found in this organization.")
-
-        # 4. Create user in INVITED status
+        # 3. Create user in INVITED status
         new_user = await self.user_repo.create_invited_user(
             organization_id=org_id,
             full_name=req.full_name,
             email=display_email,
             normalized_email=normalized_email,
-            department_id=req.department_id,
             mobile_number=req.mobile_number,
             employee_id=req.employee_id,
         )
@@ -465,7 +457,6 @@ class UserService:
     async def list_users(
         self,
         actor: User,
-        department_id: UUID | None = None,
         status: str | None = None,
         role_code: str | None = None,
         search: str | None = None,
@@ -478,7 +469,6 @@ class UserService:
 
         user_tuples, total = await self.user_repo.list_users(
             organization_id=actor.organization_id,
-            department_id=department_id,
             status=status,
             role_code=role_code,
             search=search,
@@ -496,7 +486,6 @@ class UserService:
                 email=u.email,
                 mobile_number=u.mobile_number,
                 employee_id=u.employee_id,
-                department_id=u.department_id,
                 status=u.status,
                 roles=roles,
                 created_at=u.created_at,
@@ -506,73 +495,6 @@ class UserService:
         ]
 
         return UserListResponse(items=items, total=total, limit=limit, offset=offset)
-
-    async def _resolve_user_shift(self, user: User):
-        """Resolve the operational shift assigned to the user or inherited from their department."""
-        from sqlalchemy import select
-
-        from app.modules.identity.models import Shift
-        from app.modules.users.schemas import UserShiftDetailOut
-
-        if not user.organization_id:
-            return None, "NO_SHIFT"
-
-        # 1. Department-level resolution
-        if user.department_id is not None:
-            stmt = select(Shift).where(
-                Shift.organization_id == user.organization_id,
-                Shift.department_id == user.department_id,
-                Shift.status == "ACTIVE",
-            )
-            res = await self.session.execute(stmt)
-            dept_shifts = list(res.scalars().all())
-
-            if len(dept_shifts) == 1:
-                shift = dept_shifts[0]
-                return (
-                    UserShiftDetailOut(
-                        id=shift.id,
-                        shift_code=shift.shift_code,
-                        name=shift.name,
-                        start_time=shift.start_time,
-                        end_time=shift.end_time,
-                        crosses_midnight=shift.crosses_midnight,
-                        working_days=shift.working_days or [],
-                    ),
-                    "DEPARTMENT_SHIFT",
-                )
-            elif len(dept_shifts) > 1:
-                # Ambiguous department shifts: do NOT fall back to organization default
-                return None, "AMBIGUOUS_DEPARTMENT"
-
-        # 2. Organization-level fallback (when user has no department,
-        # or department has zero active shifts)
-        stmt = select(Shift).where(
-            Shift.organization_id == user.organization_id,
-            Shift.department_id.is_(None),
-            Shift.status == "ACTIVE",
-        )
-        res = await self.session.execute(stmt)
-        org_shifts = list(res.scalars().all())
-
-        if len(org_shifts) == 1:
-            shift = org_shifts[0]
-            return (
-                UserShiftDetailOut(
-                    id=shift.id,
-                    shift_code=shift.shift_code,
-                    name=shift.name,
-                    start_time=shift.start_time,
-                    end_time=shift.end_time,
-                    crosses_midnight=shift.crosses_midnight,
-                    working_days=shift.working_days or [],
-                ),
-                "ORGANIZATION_DEFAULT",
-            )
-        elif len(org_shifts) > 1:
-            return None, "AMBIGUOUS_ORGANIZATION_DEFAULT"
-
-        return None, "NO_SHIFT"
 
     async def get_user_detail(self, actor: User, user_identifier: str | UUID) -> UserDetailOut:
         """Fetch detailed profile of a user in the caller's organization."""
@@ -594,8 +516,6 @@ class UserService:
             for r in roles
         ]
 
-        shift_out, shift_status = await self._resolve_user_shift(user)
-
         return UserDetailOut(
             id=user.id,
             user_code=user.user_code,
@@ -605,7 +525,6 @@ class UserService:
             email=user.email,
             mobile_number=user.mobile_number,
             employee_id=user.employee_id,
-            department_id=user.department_id,
             status=user.status,
             force_password_change=user.force_password_change,
             email_verified_at=user.email_verified_at,
@@ -614,8 +533,6 @@ class UserService:
             created_at=user.created_at,
             updated_at=user.updated_at,
             roles=role_outs,
-            shift=shift_out,
-            shift_resolution_status=shift_status,
         )
 
     async def get_user_effective_permissions_with_provenance(
@@ -703,11 +620,6 @@ class UserService:
         if actor.organization_id is not None and user.organization_id != actor.organization_id:
             raise NotFoundError("User not found.")
 
-        if req.department_id is not None:
-            dept = await self.user_repo.get_department(req.department_id, actor.organization_id)
-            if dept is None:
-                raise NotFoundError("Department not found in this organization.")
-
         if req.employee_id is not None and actor.organization_id is not None:
             existing_emp = await self.user_repo.get_user_by_employee_id(
                 actor.organization_id, req.employee_id, exclude_user_id=user.id
@@ -723,7 +635,6 @@ class UserService:
             "preferred_display_name": user.preferred_display_name,
             "mobile_number": user.mobile_number,
             "employee_id": user.employee_id,
-            "department_id": str(user.department_id) if user.department_id else None,
         }
 
         updates = req.model_dump(exclude_unset=True)
@@ -1161,20 +1072,7 @@ class UserService:
                     name=org.name,
                 )
 
-        # 4. Department
-        dept_out = None
-        if db_user.department_id is not None:
-            dept = await self.user_repo.get_department(
-                db_user.department_id, db_user.organization_id
-            )
-            if dept is not None:
-                dept_out = MyDepartmentOut(
-                    id=dept.id,
-                    department_code=dept.department_code,
-                    name=dept.name,
-                )
-
-        # 5. Teams
+        # 4. Teams
         team_outs = []
         stmt = (
             select(Team, TeamMembership)
@@ -1200,8 +1098,6 @@ class UserService:
                 )
             )
 
-        shift_out, shift_status = await self._resolve_user_shift(db_user)
-
         return MyProfileOut(
             id=db_user.id,
             user_code=db_user.user_code,
@@ -1218,9 +1114,6 @@ class UserService:
             created_at=db_user.created_at,
             updated_at=db_user.updated_at,
             organization=org_out,
-            department=dept_out,
             teams=team_outs,
             roles=role_outs,
-            shift=shift_out,
-            shift_resolution_status=shift_status,
         )

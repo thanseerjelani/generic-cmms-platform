@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useUIStore } from '@/store/ui.store';
 import type {
-  Department,
   EmailChangeVerification,
   Role,
   Team,
@@ -29,7 +27,6 @@ export interface UseUserDetailsDataReturn {
   userTeams: Team[];
   allOrgTeams: Team[];
   allRoles: Role[];
-  departments: Department[];
   assignableRoles: Role[];
   assignableTeams: Team[];
   isLoading: boolean;
@@ -40,7 +37,6 @@ export interface UseUserDetailsDataReturn {
   loadPermissionsData: () => Promise<void>;
   loadTeamsData: () => Promise<void>;
   loadRoles: () => Promise<void>;
-  loadDepartments: () => Promise<void>;
 }
 
 interface ApiErrorResponse {
@@ -82,7 +78,6 @@ export function useUserDetailsData({
   const [userTeams, setUserTeams] = useState<Team[]>([]);
   const [allOrgTeams, setAllOrgTeams] = useState<Team[]>([]);
   const [allRoles, setAllRoles] = useState<Role[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [pendingEmailChange, setPendingEmailChange] = useState<EmailChangeVerification | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -187,21 +182,11 @@ export function useUserDetailsData({
     }
   }, [canAssignRoles]);
 
-  const loadDepartments = useCallback(async () => {
-    try {
-      const depts = await departmentsApi.listDepartments({ status: 'ACTIVE' });
-      setDepartments(depts);
-    } catch {
-      setDepartments([]);
-    }
-  }, []);
-
   useEffect(() => {
     void loadUserData();
     void loadPermissionsData();
     void loadTeamsData();
     void loadRoles();
-    void loadDepartments();
 
     return () => {
       // Invalidate outstanding request generations when effect cleans up or unmounts
@@ -209,7 +194,7 @@ export function useUserDetailsData({
       permsReqSeqRef.current += 1;
       teamsReqSeqRef.current += 1;
     };
-  }, [loadUserData, loadPermissionsData, loadTeamsData, loadRoles, loadDepartments]);
+  }, [loadUserData, loadPermissionsData, loadTeamsData, loadRoles]);
 
   // Roles available to assign (not already held, and marked assignable)
   const assignableRoles = useMemo(() => {
@@ -233,7 +218,6 @@ export function useUserDetailsData({
     userTeams,
     allOrgTeams,
     allRoles,
-    departments,
     assignableRoles,
     assignableTeams,
     isLoading,
@@ -244,7 +228,6 @@ export function useUserDetailsData({
     loadPermissionsData,
     loadTeamsData,
     loadRoles,
-    loadDepartments,
   };
 }
 

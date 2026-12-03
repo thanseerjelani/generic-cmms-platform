@@ -2,7 +2,6 @@ import React from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Lock,
   RefreshCw,
   ShieldCheck,
@@ -12,13 +11,10 @@ import {
 
 import { Button } from '@/components/ui/Button';
 import { formatDate } from '@/lib/utils';
-import type { Department, EmailChangeVerification, UserDetail } from '@/types/api';
-
-import { formatWorkingDays } from '../../utils/userDetails.utils';
+import type { EmailChangeVerification, UserDetail } from '@/types/api';
 
 export interface UserOverviewTabProps {
   user: UserDetail;
-  departments: Department[];
   pendingEmailChange: EmailChangeVerification | null;
   canUpdate: boolean;
   isSubmittingAction?: boolean;
@@ -29,7 +25,6 @@ export interface UserOverviewTabProps {
 
 export const UserOverviewTab: React.FC<UserOverviewTabProps> = ({
   user,
-  departments,
   pendingEmailChange,
   canUpdate,
   isSubmittingAction = false,
@@ -149,64 +144,6 @@ export const UserOverviewTab: React.FC<UserOverviewTabProps> = ({
               <dd className="font-mono font-medium text-foreground mt-0.5">
                 {user.employee_id || 'Not assigned'}
               </dd>
-            </div>
-
-            <div className="rounded-lg bg-muted/20 border border-border/60 p-3 sm:col-span-2">
-              <dt className="text-muted-foreground text-[11px] font-medium">Department</dt>
-              <dd className="font-medium text-foreground mt-0.5">
-                {departments.find((d) => d.id === user.department_id)?.name ||
-                  (user.department_id ? 'Assigned' : 'Unassigned')}
-              </dd>
-            </div>
-
-            <div className="rounded-lg bg-muted/20 border border-border/60 p-3 sm:col-span-2">
-              <div className="flex items-center justify-between">
-                <dt className="text-muted-foreground text-[11px] font-medium flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-primary" />
-                  Applicable Operational Shift
-                </dt>
-                <div className="flex items-center gap-1.5">
-                  {user.shift_resolution_status === 'DEPARTMENT_SHIFT' && (
-                    <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 bg-sky-500/10 border border-sky-500/20 rounded px-1.5 py-0.5">
-                      Department Shift
-                    </span>
-                  )}
-                  {user.shift_resolution_status === 'ORGANIZATION_DEFAULT' && (
-                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5">
-                      Organization Default
-                    </span>
-                  )}
-                  {user.shift && (
-                    <span className="font-mono text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">
-                      {user.shift.shift_code}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {user.shift ? (
-                <dd className="mt-1 space-y-0.5">
-                  <div className="font-semibold text-foreground text-xs">{user.shift.name}</div>
-                  <div className="font-mono text-xs text-muted-foreground">
-                    {user.shift.start_time.slice(0, 5)} – {user.shift.end_time.slice(0, 5)}
-                    {user.shift.crosses_midnight && ' (+1 day)'}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground/80">
-                    {formatWorkingDays(user.shift.working_days)}
-                  </div>
-                </dd>
-              ) : (
-                <dd className="font-normal text-muted-foreground mt-1 text-xs">
-                  {user.shift_resolution_status === 'AMBIGUOUS_DEPARTMENT' && (
-                    'Multiple active shifts are configured for your department. Individual roster assignment is not available yet.'
-                  )}
-                  {user.shift_resolution_status === 'AMBIGUOUS_ORGANIZATION_DEFAULT' && (
-                    'Multiple organization-wide shifts are configured. Individual roster assignment is not available yet.'
-                  )}
-                  {(user.shift_resolution_status === 'NO_SHIFT' || !user.shift_resolution_status) && (
-                    'No active shift is configured for your department or organization.'
-                  )}
-                </dd>
-              )}
             </div>
           </dl>
         </div>

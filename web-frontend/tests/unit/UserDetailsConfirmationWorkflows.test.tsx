@@ -3,14 +3,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
 import type { CurrentUser, Role, Team, UserDetail, UserEffectivePermissions } from '@/types/api';
 
 vi.mock('@/lib/api/users.api');
-vi.mock('@/lib/api/departments.api');
 vi.mock('@/lib/api/teams.api');
 
 const mockAdminUser: CurrentUser = {
@@ -58,15 +56,12 @@ const mockTargetUser: UserDetail = {
   preferred_display_name: 'AJ',
   mobile_number: '+12025550199',
   employee_id: 'EMP-99',
-  department_id: null,
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: '2026-01-01T00:00:00Z',
   activated_at: '2026-01-01T00:00:00Z',
   last_login_at: '2026-01-02T00:00:00Z',
   roles: [mockAdminRole, mockTechRole],
-  shift: null,
-  shift_resolution_status: 'NO_SHIFT',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
 };
@@ -78,7 +73,6 @@ const mockTargetTeams: Team[] = [
     team_code: 'HVAC-01',
     name: 'HVAC Team',
     description: 'Heating and cooling',
-    department_id: null,
     team_lead_user_id: 'usr-target-id',
     status: 'ACTIVE',
     member_count: 4,
@@ -138,7 +132,6 @@ describe('UserDetailsPage Confirmation Workflows & ConfirmDialog Integration', (
     vi.mocked(usersApi.getUserEffectivePermissions).mockResolvedValue(mockEffectivePerms);
     vi.mocked(usersApi.getUserTeams).mockResolvedValue(mockTargetTeams);
     vi.mocked(usersApi.listRoles).mockResolvedValue([mockAdminRole, mockTechRole]);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([]);
     vi.mocked(teamsApi.listTeams).mockResolvedValue(mockTargetTeams);
     vi.mocked(usersApi.getPendingEmailChange).mockResolvedValue(null);
   });

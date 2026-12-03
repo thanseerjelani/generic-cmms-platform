@@ -5,7 +5,7 @@ import { AddUserToTeamModal } from '@/features/users/components/details/dialogs/
 import { AssignRoleModal } from '@/features/users/components/details/dialogs/AssignRoleModal';
 import { ChangeUserEmailModal } from '@/features/users/components/details/dialogs/ChangeUserEmailModal';
 import { EditUserProfileModal } from '@/features/users/components/details/dialogs/EditUserProfileModal';
-import type { Department, Role, Team, UserDetail } from '@/types/api';
+import type { Role, Team, UserDetail } from '@/types/api';
 
 const mockUser: UserDetail = {
   id: 'usr-123',
@@ -16,7 +16,6 @@ const mockUser: UserDetail = {
   preferred_display_name: 'AJ',
   mobile_number: '+12025550199',
   employee_id: 'EMP-99',
-  department_id: 'dept-eng',
   status: 'ACTIVE',
   force_password_change: false,
   email_verified_at: null,
@@ -26,29 +25,6 @@ const mockUser: UserDetail = {
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
 };
-
-const mockDepartments: Department[] = [
-  {
-    id: 'dept-eng',
-    organization_id: 'org-1',
-    name: 'Engineering',
-    department_code: 'ENG',
-    description: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: 'dept-maint',
-    organization_id: 'org-1',
-    name: 'Maintenance',
-    department_code: 'MNT',
-    description: null,
-    status: 'ACTIVE',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-  },
-];
 
 const mockRoles: Role[] = [
   {
@@ -76,7 +52,6 @@ const mockTeams: Team[] = [
     name: 'Alpha Response',
     team_code: 'ALPHA',
     description: null,
-    department_id: null,
     team_lead_user_id: null,
     status: 'ACTIVE',
     created_at: '2026-01-01T00:00:00Z',
@@ -93,7 +68,6 @@ describe('UserDetails Form and Selection Dialogs', () => {
           isOpen={false}
           onClose={vi.fn()}
           user={mockUser}
-          departments={mockDepartments}
           onSubmit={vi.fn()}
         />
       );
@@ -107,7 +81,6 @@ describe('UserDetails Form and Selection Dialogs', () => {
           isOpen={true}
           onClose={vi.fn()}
           user={mockUser}
-          departments={mockDepartments}
           onSubmit={vi.fn()}
         />
       );
@@ -116,7 +89,6 @@ describe('UserDetails Form and Selection Dialogs', () => {
       expect(screen.getByDisplayValue('AJ')).toBeInTheDocument();
       expect(screen.getByDisplayValue('2025550199')).toBeInTheDocument();
       expect(screen.getByDisplayValue('EMP-99')).toBeInTheDocument();
-      expect(screen.getByLabelText(/Department/i)).toHaveValue('dept-eng');
     });
 
     it('submits valid form and closes on success', async () => {
@@ -128,7 +100,6 @@ describe('UserDetails Form and Selection Dialogs', () => {
           isOpen={true}
           onClose={onClose}
           user={mockUser}
-          departments={mockDepartments}
           onSubmit={onSubmit}
         />
       );
@@ -157,7 +128,6 @@ describe('UserDetails Form and Selection Dialogs', () => {
           isOpen={true}
           onClose={onClose}
           user={mockUser}
-          departments={mockDepartments}
           onSubmit={onSubmit}
         />
       );
@@ -176,7 +146,6 @@ describe('UserDetails Form and Selection Dialogs', () => {
           isOpen={true}
           onClose={vi.fn()}
           user={mockUser}
-          departments={mockDepartments}
           isSubmitting={true}
           onSubmit={vi.fn()}
         />

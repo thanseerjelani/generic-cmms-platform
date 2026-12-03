@@ -8,20 +8,18 @@
  * - Dynamic location types transition validation
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, RefreshCw } from 'lucide-react';
 import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/store/auth.store';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useLocationTypesQuery } from '@/features/locations/hooks/useLocationTypesQuery';
 import { useOrganizationSettingsQuery } from '@/features/locations/hooks/useOrganizationSettingsQuery';
 import { useCreateLocationMutation } from '@/features/locations/hooks/useCreateLocationMutation';
 import { LocationForm } from '@/features/locations/components/LocationForm';
 import type { LocationCreateRequest } from '@/features/locations/types/location.types';
-import type { Department } from '@/types/api';
 
 export function CreateLocationPage() {
   const navigate = useNavigate();
@@ -34,11 +32,6 @@ export function CreateLocationPage() {
     initialParent?: { id: string; name: string; location_code: string; type_code: string };
   })?.initialParent || null;
 
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [departmentStatus, setDepartmentStatus] = useState<
-    'IDLE' | 'LOADING' | 'SUCCESS' | 'FORBIDDEN' | 'ERROR'
-  >('IDLE');
-  const [departmentErrorMessage, setDepartmentErrorMessage] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
   // Fetch Location Types catalogue
@@ -56,39 +49,6 @@ export function CreateLocationPage() {
   // Derive code mode (AUTO vs MANUAL)
   const rawCodeMode = orgSettings?.settings_json?.['location.code_mode'];
   const codeMode: 'AUTO' | 'MANUAL' = rawCodeMode === 'MANUAL' ? 'MANUAL' : 'AUTO';
-
-  // Fetch departments with explicit permission (403) and network error handling
-  const fetchDepartments = useCallback(() => {
-    setDepartmentStatus('LOADING');
-    setDepartmentErrorMessage(null);
-
-    departmentsApi
-      .listDepartments({ status: 'ACTIVE' })
-      .then((data) => {
-        setDepartments(data);
-        setDepartmentStatus('SUCCESS');
-      })
-      .catch((err: unknown) => {
-        const status = (err as { response?: { status?: number } })?.response?.status;
-        if (status === 403) {
-          // Caller lacks departments.read; location can still be created without an assigned department
-          setDepartments([]);
-          setDepartmentStatus('FORBIDDEN');
-        } else {
-          const msg =
-            (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-            (err as { message?: string })?.message ||
-            'Failed to load organizational departments.';
-          setDepartments([]);
-          setDepartmentStatus('ERROR');
-          setDepartmentErrorMessage(msg);
-        }
-      });
-  }, []);
-
-  useEffect(() => {
-    fetchDepartments();
-  }, [fetchDepartments]);
 
   // Location Creation Mutation
   const { mutateAsync: createLocation, isPending: isSubmitting } =
@@ -179,10 +139,6 @@ export function CreateLocationPage() {
         ) : (
           <LocationForm
             locationTypes={locationTypes}
-            departments={departments}
-            departmentStatus={departmentStatus}
-            departmentErrorMessage={departmentErrorMessage}
-            onRetryDepartments={fetchDepartments}
             isLoadingTypes={isLoadingTypes}
             isSubmitting={isSubmitting}
             canChangeCode={canChangeCode}

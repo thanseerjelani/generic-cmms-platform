@@ -76,7 +76,6 @@ export const assetFormSchema = z
       .max(500, 'Status change reason must be 500 characters or fewer.'),
     parent_asset_id: z.string().nullable(),
     location_id: z.string().nullable(),
-    department_id: z.string(),
     description: z.string(),
     technical_specifications: z.string(),
 
@@ -135,7 +134,6 @@ export function getCreateAssetDefaultValues(): AssetFormValues {
     status_change_reason: '',
     parent_asset_id: null,
     location_id: null,
-    department_id: '',
     description: '',
     technical_specifications: '',
     manufacturer: '',
@@ -183,7 +181,6 @@ export function mapAssetDetailToFormValues(asset: AssetDetail): AssetFormValues 
     status_change_reason: '',
     parent_asset_id: asset.parent?.id ?? null,
     location_id: asset.location?.id ?? null,
-    department_id: asset.department?.id ?? '',
     description: asset.description ?? '',
     technical_specifications: asset.technical_specifications ?? '',
     manufacturer: asset.manufacturer ?? '',
@@ -248,7 +245,6 @@ export function buildCreateAssetPayload(values: AssetFormValues): AssetCreatePay
     capacity_unit: cleanOptionalText(values.capacity_unit),
     parent_asset_id: values.parent_asset_id || null,
     location_id: values.location_id || null,
-    department_id: values.department_id || null,
   };
 }
 
@@ -298,13 +294,6 @@ export function buildEditAssetOperations(
 
   if (values.asset_level !== normalizeAssetLevel(original.asset_level)) {
     patch.asset_level = values.asset_level;
-    hasPatchFields = true;
-  }
-
-  const nextDepartmentId = values.department_id || null;
-  const prevDepartmentId = original.department?.id ?? null;
-  if (nextDepartmentId !== prevDepartmentId) {
-    patch.department_id = nextDepartmentId;
     hasPatchFields = true;
   }
 

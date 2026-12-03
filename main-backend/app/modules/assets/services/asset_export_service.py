@@ -54,7 +54,6 @@ EXPORT_COLUMNS: list[tuple[str, str]] = [
     ("category_name", "Category Name"),
     ("location_code", "Location Code"),
     ("location_name", "Location Name"),
-    ("department_name", "Department Name"),
     ("parent_asset_code", "Parent Asset Code"),
     ("parent_asset_name", "Parent Asset Name"),
     ("manufacturer", "Manufacturer"),
@@ -231,7 +230,6 @@ class AssetExportService:
                 .options(
                     selectinload(Asset.category),
                     selectinload(Asset.location),
-                    selectinload(Asset.department),
                     selectinload(Asset.parent),
                 )
             )
@@ -278,7 +276,6 @@ class AssetExportService:
             criticality_rating=request.criticality_rating,
             location_ids=loc_ids,
             is_location_unassigned=request.is_location_unassigned,
-            department_id=request.department_id,
             parent_asset_id=request.parent_asset_id,
             manufacturer=request.manufacturer,
         )
@@ -324,7 +321,6 @@ class AssetExportService:
             .options(
                 selectinload(Asset.category),
                 selectinload(Asset.location),
-                selectinload(Asset.department),
                 selectinload(Asset.parent),
             )
         )
@@ -342,7 +338,6 @@ class AssetExportService:
             "category_name": asset.category.name if asset.category else "Unassigned",
             "location_code": asset.location.location_code if asset.location else "",
             "location_name": asset.location.name if asset.location else "",
-            "department_name": asset.department.name if asset.department else "",
             "parent_asset_code": asset.parent.asset_code if asset.parent else "",
             "parent_asset_name": asset.parent.name if asset.parent else "",
             "manufacturer": asset.manufacturer or "",
@@ -488,8 +483,6 @@ class AssetExportService:
         elif request.location_id:
             desc_flag = "incl. descendants" if request.include_descendant_locations else "exact"
             parts.append(f"Location: Filtered ({desc_flag})")
-        if request.department_id:
-            parts.append("Department: Filtered")
         if request.manufacturer:
             parts.append(f'Manufacturer: "{request.manufacturer}"')
         if request.parent_asset_id:
@@ -737,10 +730,9 @@ class AssetExportService:
                 "Criticality",
                 "Category",
                 "Location",
-                "Department",
                 "Model / Serial",
             ]
-            col_widths = [78, 135, 72, 66, 58, 96, 100, 82, 98]
+            col_widths = [84, 145, 78, 72, 64, 108, 122, 112]
 
             table_data: list[list[Any]] = [
                 [Paragraph(xml_escape(h), header_cell_style) for h in col_headers]
@@ -761,7 +753,6 @@ class AssetExportService:
                 else:
                     location_text = "—"
 
-                dept_text = str(row["department_name"]).strip() or "—"
                 cat_text = str(row["category_name"]).strip() or "Unassigned"
 
                 mfg = str(row["manufacturer"]).strip()
@@ -790,7 +781,6 @@ class AssetExportService:
                         ),
                         Paragraph(xml_escape(cat_text), body_cell_style),
                         Paragraph(xml_escape(location_text), body_cell_style),
-                        Paragraph(xml_escape(dept_text), body_cell_style),
                         Paragraph(ident_html, body_cell_style),
                     ]
                 )

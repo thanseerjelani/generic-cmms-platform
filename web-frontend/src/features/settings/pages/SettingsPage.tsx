@@ -15,6 +15,7 @@ import {
 } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
 import { PagePillTabs } from '@/components/ui/PillNav';
+import { OrgShiftsAndWorkingDaysSection } from '@/features/settings/components/OrgShiftsAndWorkingDaysSection';
 import { authApi } from '@/lib/api/auth.api';
 import { organizationApi } from '@/lib/api/organization.api';
 import { usersApi } from '@/lib/api/users.api';
@@ -101,7 +102,7 @@ export function SettingsPage() {
       try {
         const [profData, settData, permData, roleData] = await Promise.allSettled([
           canReadProfile ? organizationApi.getProfile() : Promise.resolve(null),
-          canManageSettings ? organizationApi.getSettings() : Promise.resolve(null),
+          canReadProfile || canManageSettings ? organizationApi.getSettings() : Promise.resolve(null),
           canReadPermissions ? organizationApi.listPermissions() : Promise.resolve([]),
           canReadPermissions ? usersApi.listRoles() : Promise.resolve([]),
         ]);
@@ -297,7 +298,8 @@ export function SettingsPage() {
 
       {/* ── 1. Organization Profile Tab ────────────────────────────────────── */}
       {activeTab === 'profile' && canReadProfile && (
-        <div className="w-full rounded-lg border border-border bg-card p-6 space-y-5">
+        <div className="space-y-6">
+          <div className="w-full rounded-lg border border-border bg-card p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Organization Profile
@@ -429,6 +431,12 @@ export function SettingsPage() {
               </div>
             </div>
           )}
+          </div>
+
+          <OrgShiftsAndWorkingDaysSection
+            settings={settings}
+            onSettingsUpdated={setSettings}
+          />
         </div>
       )}
 

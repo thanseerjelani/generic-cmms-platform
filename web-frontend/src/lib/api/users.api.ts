@@ -37,7 +37,6 @@ export const usersApi = {
   listUsers: async (params?: {
     search?: string;
     status?: string;
-    department_id?: string;
     role_code?: string;
     limit?: number;
     offset?: number;

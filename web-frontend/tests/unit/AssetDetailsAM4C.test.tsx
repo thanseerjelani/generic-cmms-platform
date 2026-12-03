@@ -14,7 +14,6 @@ import { ToastHost } from '@/components/feedback/ToastHost';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { assetsApi } from '@/lib/api/assets.api';
 import { locationsApi } from '@/lib/api/locations.api';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { useAuthStore } from '@/store/auth.store';
 import { useToastStore } from '@/store/toast.store';
 import type {
@@ -46,12 +45,6 @@ vi.mock('@/lib/api/assets.api', () => ({
 vi.mock('@/lib/api/locations.api', () => ({
   locationsApi: {
     getLocationTree: vi.fn(),
-  },
-}));
-
-vi.mock('@/lib/api/departments.api', () => ({
-  departmentsApi: {
-    listDepartments: vi.fn(),
   },
 }));
 
@@ -122,10 +115,6 @@ const mockParentAsset: AssetDetail = {
     id: 'loc-1',
     location_code: 'PLANT-1',
     name: 'Main Plant',
-  },
-  department: {
-    id: 'dept-1',
-    name: 'Facilities Maintenance',
   },
   parent: null,
   children: [
@@ -281,7 +270,6 @@ describe('Asset Details, Status History, Hierarchy & Archive UX (AM-4C)', () => 
       'assets.create',
       'assets.update',
       'locations.read',
-      'departments.read',
     ]);
 
     vi.mocked(assetsApi.getAsset).mockResolvedValue(mockParentAsset);
@@ -289,20 +277,6 @@ describe('Asset Details, Status History, Hierarchy & Archive UX (AM-4C)', () => 
     vi.mocked(assetsApi.getAssetHierarchy).mockResolvedValue(mockHierarchy);
     vi.mocked(assetsApi.listCategories).mockResolvedValue(mockCategories);
     vi.mocked(locationsApi.getLocationTree).mockResolvedValue(mockLocationTree);
-    vi.mocked(departmentsApi.listDepartments).mockResolvedValue([
-      {
-        id: 'dept-1',
-        name: 'Facilities Maintenance',
-        department_code: 'DEPT-01',
-        organization_id: 'org-1',
-        status: 'ACTIVE',
-        created_at: '2026-01-01T00:00:00Z',
-        updated_at: '2026-01-01T00:00:00Z',
-        default_location_id: null,
-        address: null,
-        description: null,
-      },
-    ]);
   });
 
   it('renders complete Asset Details with header, metadata badges, and all 6 specification overview cards', async () => {
@@ -542,7 +516,6 @@ describe('Asset Details, Status History, Hierarchy & Archive UX (AM-4C)', () => 
           location: { id: 'loc-1', name: 'Main Plant', location_code: 'PLANT-1' },
           category: { id: 'cat-1', name: 'Compressors & Pneumatics' },
           parent: null,
-          department: null,
           manufacturer: null,
           model: null,
           serial_number: null,
@@ -597,7 +570,6 @@ describe('Asset Details, Status History, Hierarchy & Archive UX (AM-4C)', () => 
       location: null,
       category: null,
       parent: null,
-      department: null,
       manufacturer: null,
       model: null,
       serial_number: null,
@@ -617,7 +589,6 @@ describe('Asset Details, Status History, Hierarchy & Archive UX (AM-4C)', () => 
       location: null,
       category: null,
       parent: null,
-      department: null,
       manufacturer: null,
       model: null,
       serial_number: null,

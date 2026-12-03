@@ -7,14 +7,13 @@ import { ChevronLeft, ChevronRight, Crown, Download, Filter, Lock, Mail, Plus, R
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, NameField, PhoneField, SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
-import { departmentsApi } from '@/lib/api/departments.api';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { userEditSchema, userInviteSchema, type UserEditFormData, type UserInviteFormData } from '@/lib/validation';
 import { useAuthStore } from '@/store/auth.store';
 import { confirmAction } from '@/store/confirm.store';
 import { toast } from '@/store/toast.store';
-import type { Department, InvitationOut, Role, Team, UserDetail, UserListItem } from '@/types/api';
+import type { InvitationOut, Role, Team, UserDetail, UserListItem } from '@/types/api';
 import { UserExportModal } from '../components/UserExportModal';
 
 interface UsersPageInternalProps {
@@ -33,7 +32,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
   const [users, setUsers] = useState<UserListItem[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [invitations, setInvitations] = useState<InvitationOut[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [isLoadingRoles, setIsLoadingRoles] = useState(false);
   const [rolesError, setRolesError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -137,7 +135,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
       full_name: '',
       email: '',
       role_code: 'TECHNICIAN',
-      department_id: '',
       mobile_number: '',
       employee_id: '',
     },
@@ -168,20 +165,10 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
     }
   }, []);
 
-  const loadDepartments = useCallback(async () => {
-    try {
-      const deptsData = await departmentsApi.listDepartments().catch(() => []);
-      setDepartments(deptsData);
-    } catch {
-      // Departments optional, fail silently
-    }
-  }, []);
-
   useEffect(() => {
     void loadUsers();
     void loadInvitations();
-    void loadDepartments();
-  }, [loadUsers, loadInvitations, loadDepartments]);
+  }, [loadUsers, loadInvitations]);
 
   const loadRoles = useCallback(async () => {
     setIsLoadingRoles(true);
@@ -345,7 +332,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         full_name: data.full_name.trim(),
         email: data.email.trim(),
         role_codes: [data.role_code],
-        department_id: data.department_id || null,
         mobile_number: data.mobile_number || null,
         employee_id: data.employee_id || null,
       });
@@ -450,12 +436,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(activeTotal / pageSize));
 
-  const departmentLabel = (departmentId: string | null) => {
-    if (!departmentId) return '-';
-    const dept = departments.find((d) => d.id === departmentId);
-    return dept ? `${dept.name} (${dept.department_code})` : '-';
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -471,7 +451,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
             onClick={() => {
               void loadUsers();
               void loadInvitations();
-              void loadDepartments();
             }}
             leftIcon={<RefreshCw className="h-4 w-4" />}
           >
@@ -758,7 +737,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                     <th className="px-4 py-3 bg-card">Emp ID</th>
                     <th className="px-4 py-3 bg-card">Email</th>
                     <th className="px-4 py-3 bg-card">Phone No</th>
-                    <th className="px-4 py-3 bg-card">Dept</th>
                     <th className="px-4 py-3 bg-card">Status</th>
                     <th className="px-4 py-3 bg-card text-right">Actions</th>
                   </tr>
@@ -766,7 +744,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 <tbody className="divide-y divide-border">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
                         <div className="inline-flex items-center gap-2">
                           <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                           Loading users...
@@ -775,7 +753,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                     </tr>
                   ) : paginatedUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
                         No users found.
                       </td>
                     </tr>
@@ -791,7 +769,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                         </td>
                         <td className="px-4 py-3 font-mono text-muted-foreground">{u.email}</td>
                         <td className="px-4 py-3 font-mono text-muted-foreground">{u.mobile_number || '-'}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{departmentLabel(u.department_id)}</td>
                         <td className="px-4 py-3">
                           <span
                             className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -1362,18 +1339,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                   {...registerInvite('role_code')}
                 />
 
-                <SelectField
-                  id="department_id"
-                  label="Department Allocation"
-                  placeholder="Select department (optional)"
-                  options={departments.map((d) => ({
-                    value: d.id,
-                    label: `${d.name} (${d.department_code})`,
-                  }))}
-                  error={inviteErrors.department_id?.message}
-                  {...registerInvite('department_id')}
-                />
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <PhoneField
                     id="mobile_number"
@@ -1426,7 +1391,6 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         allInvitations={filteredInvitations}
         pageUsers={paginatedUsers}
         pageInvitations={paginatedInvitations}
-        departments={departments}
       />
 
       {/* Dev Token Alert */}
