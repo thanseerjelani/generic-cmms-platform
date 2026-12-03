@@ -89,7 +89,7 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     children: [
       {
         id: 'admin-users-invitations',
-        title: 'Users & Invitations',
+        title: 'Users',
         icon: User,
         group: 'PEOPLE & ACCESS',
         path: '/users',
@@ -174,6 +174,17 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     path: '/assets',
     requiredPermissions: ['assets.read'],
     status: 'active',
+  },
+  // Documents
+  {
+    id: 'resources-documents',
+    title: 'Documents',
+    icon: FileText,
+    group: 'RESOURCES',
+    path: '/documents',
+    requiredPermissions: ['documents.read'],
+    status: 'active',
+    roles: ['ADMIN', 'MANAGER'],
   },
 
   // ── 4. TEAM (SUPERVISOR & OPERATOR) ─────────────────────────────────────────

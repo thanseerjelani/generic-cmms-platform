@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, status, UploadFile
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, ValidationError
 from app.database.session import DbSession
 from app.modules.access_control.dependencies import require_active_user, require_permission
 from app.modules.identity.models import User
@@ -35,6 +35,7 @@ from app.modules.users.schemas import (
     UserUpdateRequest,
 )
 from app.modules.users.service import UserService
+from app.modules.users.services.user_import_service import UserImportService
 
 router = APIRouter(tags=["users"])
 
@@ -132,6 +133,59 @@ async def revoke_invitation(
     res = await service.revoke_invitation(current_user, invitation_id)
     await db.commit()
     return res
+
+
+# ── Bulk User Import ─────────────────────────────────────────────────────────
+
+
+@router.post(
+    "/users/bulk-upload",
+    summary="Bulk upload users",
+    description="Upload CSV or XLSX file to bulk import users.",
+)
+async def bulk_upload_users(
+    db: DbSession,
+    current_user: Annotated[User, Depends(require_permission("users.invite"))],
+    file: UploadFile = File(..., description="CSV or XLSX file to import"),
+) -> dict[str, Any]:
+    """Bulk import users from CSV or XLSX file."""
+    org_id = current_user.organization_id
+    if org_id is None:
+        raise ValidationError("User is not associated with an organization.")
+    
+    import_service = UserImportService(db)
+    content = await file.read()
+    result = await import_service.validate_and_import(
+        organization_id=org_id,
+        user_id=current_user.id,
+        raw_bytes=content,
+        filename=file.filename or "upload.csv",
+    )
+    
+    # Create users using the validated data
+    user_service = UserService(db)
+    for user_data in result["validated_users"]:
+        try:
+            invite_payload = UserInviteRequest(**user_data)
+            await user_service.invite_user(current_user, invite_payload)
+        except Exception as e:
+            result["failed_count"] += 1
+            result["created_count"] -= 1
+            if result["errors"] is None:
+                result["errors"] = []
+            result["errors"].append({
+                "email": user_data["email"],
+                "errors": [str(e)],
+            })
+    
+    await db.commit()
+    
+    return {
+        "message": result["message"],
+        "created_count": result["created_count"],
+        "failed_count": result["failed_count"],
+        "errors": result["errors"],
+    }
 
 
 # ── Authenticated Self-Profile Endpoints ─────────────────────────────────────

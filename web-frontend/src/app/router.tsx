@@ -15,6 +15,7 @@ import { SetupResumePage } from '@/features/auth/pages/SetupResumePage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { DepartmentsPage } from '@/features/departments/pages/DepartmentsPage';
+import { DocumentsPage } from '@/features/documents/pages/DocumentsPage';
 import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
 import { NotFoundPage } from '@/features/foundation/pages/NotFoundPage';
 import { RouteErrorBoundary } from '@/features/foundation/pages/RouteErrorBoundary';
@@ -30,6 +31,7 @@ import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { LocationTypeSettingsPage } from '@/features/settings/pages/LocationTypeSettingsPage';
 import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
+import { UserImportPage } from '@/features/users/pages/UserImportPage';
 import { UsersAndInvitationsPage } from '@/features/users/pages/UsersAndInvitationsPage';
 import { AppShell } from '@/layouts/AppShell';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -151,9 +153,19 @@ const router = createBrowserRouter([
             children: [{ index: true, element: <UsersAndInvitationsPage /> }],
           },
           {
+            path: '/users/import',
+            element: <ProtectedRoute requiredPermission="users.invite" />,
+            children: [{ index: true, element: <UserImportPage /> }],
+          },
+          {
             path: '/users/:userIdentifier',
             element: <ProtectedRoute requiredPermission="users.read" />,
             children: [{ index: true, element: <UserDetailsPage /> }],
+          },
+          {
+            path: '/documents',
+            element: <ProtectedRoute requiredPermission="documents.read" />,
+            children: [{ index: true, element: <DocumentsPage /> }],
           },
           {
             path: '/invitations',
