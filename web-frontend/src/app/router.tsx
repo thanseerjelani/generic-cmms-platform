@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 
 import { AcceptInvitationPage } from '@/features/auth/pages/AcceptInvitationPage';
+import { CalendarOverviewPage } from '@/features/calendar';
 import {
   AssetCreatePage,
   AssetDetailPage,
@@ -78,6 +79,10 @@ const router = createBrowserRouter([
           {
             path: '/',
             element: <DashboardPage />,
+          },
+          {
+            path: '/calendar',
+            element: <CalendarOverviewPage />,
           },
           {
             path: '/profile',

@@ -77,6 +77,14 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     exact: true,
     status: 'active',
   },
+  {
+    id: 'dashboard-calendar',
+    title: 'Calendar',
+    icon: Calendar,
+    group: 'DASHBOARD',
+    path: '/calendar',
+    status: 'active',
+  },
 
   // ── 2. PEOPLE & ACCESS (ADMIN) ──────────────────────────────────────────────
   {
@@ -302,15 +310,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
   },
 
   // M16: PM Schedule Management
-  {
-    id: 'planned-calendar',
-    title: 'Maintenance Calendar',
-    icon: Calendar,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M16',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
   {
     id: 'planned-preventive-maintenance',
     title: 'Preventive Maintenance',

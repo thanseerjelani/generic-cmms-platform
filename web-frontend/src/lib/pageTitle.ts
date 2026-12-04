@@ -19,6 +19,9 @@ export function resolvePageTitle(pathname: string): string {
   if (normalized === '/') {
     return 'Dashboard';
   }
+  if (normalized === '/calendar') {
+    return 'Calendar Overview';
+  }
   if (normalized === '/assets/new') {
     return 'Create Asset';
   }
