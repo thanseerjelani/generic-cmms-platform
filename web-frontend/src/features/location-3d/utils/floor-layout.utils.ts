@@ -10,15 +10,25 @@ import type {
   AssetNode3D,
   FlattenedLocationOption,
   FloorLayoutResult,
+  FloorSubZone3D,
   FloorZone3D,
+  LocationBreadcrumbItem,
 } from '@/features/location-3d/types/location-3d.types';
 
 const COL_SPACING = 4.6;
 const ROW_SPACING = 4.6;
 const BAY_PADDING = 1.9;
-const ZONE_GAP_X = 3.2;
-const ZONE_GAP_Z = 4.2;
-const MAX_ROW_WIDTH = 56;
+const SUB_COL_SPACING = 4.3;
+const SUB_ROW_SPACING = 4.3;
+const SUB_BAY_PADDING = 1.45;
+const SUB_ZONE_GAP_X = 1.8;
+const SUB_ZONE_GAP_Z = 2.0;
+const SUB_MAX_ROW_WIDTH = 34;
+const OUTER_SUB_PAD_X = 2.0;
+const OUTER_SUB_PAD_Z = 2.2;
+const ZONE_GAP_X = 3.4;
+const ZONE_GAP_Z = 4.4;
+const MAX_ROW_WIDTH = 64;
 const MAX_ZONE_COLS = 4;
 const MIN_HALL_WIDTH = 44;
 const MIN_HALL_DEPTH = 36;
@@ -115,6 +125,41 @@ export function findLocationNodeById(
 }
 
 /**
+ * Trace the ancestor chain from root down to `locationId` for interactive breadcrumbs.
+ */
+export function buildLocationBreadcrumbPath(
+  nodes: LocationTreeNode[] | undefined,
+  locationId: string | null | undefined,
+): LocationBreadcrumbItem[] {
+  const rootItem: LocationBreadcrumbItem = {
+    id: null,
+    name: 'All Root Locations',
+    typeCode: null,
+  };
+  if (!nodes || !locationId) return [rootItem];
+
+  function findTrail(
+    list: LocationTreeNode[],
+    acc: LocationBreadcrumbItem[],
+  ): LocationBreadcrumbItem[] | null {
+    for (const node of list) {
+      const next = [
+        ...acc,
+        { id: node.id, name: node.name, typeCode: node.type_code || node.type_name },
+      ];
+      if (node.id === locationId) return next;
+      if (node.children && node.children.length > 0) {
+        const found = findTrail(node.children, next);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  return findTrail(nodes, [rootItem]) ?? [rootItem];
+}
+
+/**
  * Build a lookup from each location ID to the Set of itself + all descendant location IDs.
  */
 function buildDescendantSetMap(nodes: LocationTreeNode[]): Map<string, Set<string>> {
@@ -146,7 +191,172 @@ interface ZoneBucket {
   typeName: string;
   status: LocationTreeNode['status'];
   assets: AssetListItem[];
+  hasChildren: boolean;
+  children?: LocationTreeNode[];
   isDirectFallback?: boolean;
+}
+
+interface SubBucketLayout {
+  bucket: ZoneBucket;
+  color: string;
+  cols: number;
+  rows: number;
+  width: number;
+  depth: number;
+  relX: number;
+  relZ: number;
+}
+
+interface MeasuredZoneLayout {
+  bucket: ZoneBucket;
+  color: string;
+  cols: number;
+  rows: number;
+  width: number;
+  depth: number;
+  subLayouts: SubBucketLayout[];
+}
+
+function measureGrid(
+  count: number,
+  colSpacing: number,
+  rowSpacing: number,
+  padding: number,
+  minSize: number,
+) {
+  const cols =
+    count === 0 ? 1 : Math.min(MAX_ZONE_COLS, Math.max(1, Math.ceil(Math.sqrt(count))));
+  const rows = count === 0 ? 1 : Math.max(1, Math.ceil(count / cols));
+  const width = Math.max(minSize, cols * colSpacing + padding * 2);
+  const depth = Math.max(minSize, rows * rowSpacing + padding * 2);
+  return { cols, rows, width, depth };
+}
+
+function packIntoRows<T extends { width: number; depth: number }>(
+  items: T[],
+  gapX: number,
+  gapZ: number,
+  maxRowWidth: number,
+): {
+  placed: Array<{ item: T; centerX: number; centerZ: number }>;
+  totalWidth: number;
+  totalDepth: number;
+} {
+  const rows: Array<{ items: T[]; width: number; depth: number }> = [];
+  let currentItems: T[] = [];
+  let currentWidth = 0;
+  let currentDepth = 0;
+
+  for (const item of items) {
+    const gap = currentItems.length > 0 ? gapX : 0;
+    if (currentItems.length > 0 && currentWidth + gap + item.width > maxRowWidth) {
+      rows.push({ items: currentItems, width: currentWidth, depth: currentDepth });
+      currentItems = [item];
+      currentWidth = item.width;
+      currentDepth = item.depth;
+    } else {
+      currentItems.push(item);
+      currentWidth += gap + item.width;
+      currentDepth = Math.max(currentDepth, item.depth);
+    }
+  }
+  if (currentItems.length > 0) {
+    rows.push({ items: currentItems, width: currentWidth, depth: currentDepth });
+  }
+
+  const totalDepth =
+    rows.reduce((sum, r) => sum + r.depth, 0) + Math.max(0, rows.length - 1) * gapZ;
+  const totalWidth = rows.reduce((max, r) => Math.max(max, r.width), 0);
+
+  const placed: Array<{ item: T; centerX: number; centerZ: number }> = [];
+  let cursorZ = -totalDepth / 2;
+
+  for (const row of rows) {
+    const rowCenterZ = cursorZ + row.depth / 2;
+    let cursorX = -row.width / 2;
+    for (const item of row.items) {
+      placed.push({
+        item,
+        centerX: cursorX + item.width / 2,
+        centerZ: rowCenterZ,
+      });
+      cursorX += item.width + gapX;
+    }
+    cursorZ += row.depth + gapZ;
+  }
+
+  return { placed, totalWidth, totalDepth };
+}
+
+function createAssetNode3D(
+  asset: AssetListItem,
+  fallbackName: string,
+  fallbackCode: string,
+  zoneLocationId: string,
+  subZoneLocationId: string | null,
+  zoneColor: string,
+  x: number,
+  z: number,
+): AssetNode3D {
+  return {
+    id: asset.id,
+    assetCode: asset.asset_code,
+    name: asset.name,
+    status: asset.status,
+    assetLevel: asset.asset_level,
+    criticalityRating: asset.criticality_rating,
+    categoryName: asset.category?.name ?? null,
+    manufacturer: asset.manufacturer,
+    model: asset.model,
+    serialNumber: asset.serial_number,
+    locationId: asset.location?.id ?? null,
+    locationName: asset.location?.name ?? fallbackName,
+    locationCode: asset.location?.location_code ?? fallbackCode,
+    zoneLocationId,
+    subZoneLocationId,
+    zoneColor,
+    modelKind: resolveAssetModelKind(asset),
+    position: { x, y: 0, z },
+    rawAsset: asset,
+  };
+}
+
+function placeAssetsInGrid(
+  assets: AssetListItem[],
+  centerX: number,
+  centerZ: number,
+  cols: number,
+  rows: number,
+  colSpacing: number,
+  rowSpacing: number,
+  fallbackName: string,
+  fallbackCode: string,
+  zoneLocationId: string,
+  subZoneLocationId: string | null,
+  zoneColor: string,
+  out: AssetNode3D[],
+) {
+  const gridWidth = (cols - 1) * colSpacing;
+  const gridDepth = (rows - 1) * rowSpacing;
+
+  assets.forEach((asset, assetIdx) => {
+    const col = assetIdx % cols;
+    const rowIdx = Math.floor(assetIdx / cols);
+    const ax = centerX - gridWidth / 2 + col * colSpacing;
+    const az = centerZ - gridDepth / 2 + rowIdx * rowSpacing;
+    out.push(
+      createAssetNode3D(
+        asset,
+        fallbackName,
+        fallbackCode,
+        zoneLocationId,
+        subZoneLocationId,
+        zoneColor,
+        ax,
+        az,
+      ),
+    );
+  });
 }
 
 export function buildGenericFloorLayout(
@@ -180,22 +390,26 @@ export function buildGenericFloorLayout(
   // Build 3D zones for the selected Location's child groups (or root locations)
   const buckets: ZoneBucket[] = [];
 
+  const nodeToBucket = (node: LocationTreeNode, pool: AssetListItem[]): ZoneBucket => {
+    const subtree = descendantMap.get(node.id) ?? new Set([node.id]);
+    const zoneAssets = pool.filter((a) => a.location?.id && subtree.has(a.location.id));
+    return {
+      locationId: node.id,
+      locationCode: node.location_code,
+      name: node.name,
+      typeCode: node.type_code,
+      typeName: node.type_name,
+      status: node.status,
+      assets: zoneAssets,
+      hasChildren: Boolean(node.children && node.children.length > 0),
+      children: node.children,
+    };
+  };
+
   if (focusNode) {
     if (focusNode.children && focusNode.children.length > 0) {
       for (const child of focusNode.children) {
-        const childSubtree = descendantMap.get(child.id) ?? new Set([child.id]);
-        const zoneAssets = scopedAssets.filter(
-          (a) => a.location?.id && childSubtree.has(a.location.id),
-        );
-        buckets.push({
-          locationId: child.id,
-          locationCode: child.location_code,
-          name: child.name,
-          typeCode: child.type_code,
-          typeName: child.type_name,
-          status: child.status,
-          assets: zoneAssets,
-        });
+        buckets.push(nodeToBucket(child, scopedAssets));
       }
 
       // Assets placed directly on the parent location itself (not inside a child)
@@ -209,6 +423,7 @@ export function buildGenericFloorLayout(
           typeName: focusNode.type_name,
           status: focusNode.status,
           assets: directAssets,
+          hasChildren: false,
           isDirectFallback: true,
         });
       }
@@ -222,24 +437,13 @@ export function buildGenericFloorLayout(
         typeName: focusNode.type_name,
         status: focusNode.status,
         assets: scopedAssets,
+        hasChildren: false,
       });
     }
   } else {
     // Root view: one zone per top-level Location (Plant / Site)
     for (const root of roots) {
-      const rootSubtree = descendantMap.get(root.id) ?? new Set([root.id]);
-      const zoneAssets = scopedAssets.filter(
-        (a) => a.location?.id && rootSubtree.has(a.location.id),
-      );
-      buckets.push({
-        locationId: root.id,
-        locationCode: root.location_code,
-        name: root.name,
-        typeCode: root.type_code,
-        typeName: root.type_name,
-        status: root.status,
-        assets: zoneAssets,
-      });
+      buckets.push(nodeToBucket(root, scopedAssets));
     }
 
     const unassigned = scopedAssets.filter((a) => !a.location?.id);
@@ -252,125 +456,169 @@ export function buildGenericFloorLayout(
         typeName: 'Unassigned',
         status: 'ACTIVE',
         assets: unassigned,
+        hasChildren: false,
       });
     }
   }
 
-  // Measure each bucket's required 3D footprint
-  const measured = buckets.map((bucket, idx) => {
-    const count = bucket.assets.length;
-    const cols = count === 0 ? 1 : Math.min(MAX_ZONE_COLS, Math.max(1, Math.ceil(Math.sqrt(count))));
-    const rows = count === 0 ? 1 : Math.max(1, Math.ceil(count / cols));
-    const width = Math.max(7.2, cols * COL_SPACING + BAY_PADDING * 2);
-    const depth = Math.max(7.2, rows * ROW_SPACING + BAY_PADDING * 2);
+  // Measure each bucket — recursively packing sub-zones when the node has child locations
+  const measured: MeasuredZoneLayout[] = buckets.map((bucket, idx) => {
+    const zoneColor = zoneColorAt(idx);
+
+    if (bucket.hasChildren && bucket.children && bucket.children.length > 0 && !bucket.isDirectFallback) {
+      const subBuckets: ZoneBucket[] = bucket.children.map((child) =>
+        nodeToBucket(child, bucket.assets),
+      );
+      const directInBucket = bucket.assets.filter((a) => a.location?.id === bucket.locationId);
+      if (directInBucket.length > 0) {
+        subBuckets.push({
+          locationId: `${bucket.locationId}__direct`,
+          locationCode: bucket.locationCode,
+          name: `${bucket.name} (Direct)`,
+          typeCode: bucket.typeCode,
+          typeName: bucket.typeName,
+          status: bucket.status,
+          assets: directInBucket,
+          hasChildren: false,
+          isDirectFallback: true,
+        });
+      }
+
+      const measuredSubs = subBuckets.map((sub, subIdx) => {
+        const grid = measureGrid(
+          sub.assets.length,
+          SUB_COL_SPACING,
+          SUB_ROW_SPACING,
+          SUB_BAY_PADDING,
+          6.4,
+        );
+        return {
+          bucket: sub,
+          color: zoneColorAt(idx + 2 + subIdx),
+          ...grid,
+        };
+      });
+
+      const packedSubs = packIntoRows(
+        measuredSubs,
+        SUB_ZONE_GAP_X,
+        SUB_ZONE_GAP_Z,
+        SUB_MAX_ROW_WIDTH,
+      );
+
+      const subLayouts: SubBucketLayout[] = packedSubs.placed.map(({ item, centerX, centerZ }) => ({
+        ...item,
+        relX: centerX,
+        relZ: centerZ,
+      }));
+
+      return {
+        bucket,
+        color: zoneColor,
+        cols: 1,
+        rows: 1,
+        width: Math.max(9.6, packedSubs.totalWidth + OUTER_SUB_PAD_X * 2),
+        depth: Math.max(9.6, packedSubs.totalDepth + OUTER_SUB_PAD_Z * 2),
+        subLayouts,
+      };
+    }
+
+    const flatGrid = measureGrid(bucket.assets.length, COL_SPACING, ROW_SPACING, BAY_PADDING, 7.2);
     return {
       bucket,
-      color: zoneColorAt(idx),
-      cols,
-      rows,
-      width,
-      depth,
+      color: zoneColor,
+      ...flatGrid,
+      subLayouts: [],
     };
   });
 
-  // Pack measured zones into centered rows
-  const layoutRows: Array<{ items: typeof measured; width: number; depth: number }> = [];
-  let currentItems: typeof measured = [];
-  let currentWidth = 0;
-  let currentDepth = 0;
-
-  for (const item of measured) {
-    const gap = currentItems.length > 0 ? ZONE_GAP_X : 0;
-    if (currentItems.length > 0 && currentWidth + gap + item.width > MAX_ROW_WIDTH) {
-      layoutRows.push({ items: currentItems, width: currentWidth, depth: currentDepth });
-      currentItems = [item];
-      currentWidth = item.width;
-      currentDepth = item.depth;
-    } else {
-      currentItems.push(item);
-      currentWidth += gap + item.width;
-      currentDepth = Math.max(currentDepth, item.depth);
-    }
-  }
-  if (currentItems.length > 0) {
-    layoutRows.push({ items: currentItems, width: currentWidth, depth: currentDepth });
-  }
-
-  const totalRowsDepth =
-    layoutRows.reduce((sum, r) => sum + r.depth, 0) +
-    Math.max(0, layoutRows.length - 1) * ZONE_GAP_Z;
-  const maxRowWidth = layoutRows.reduce((max, r) => Math.max(max, r.width), 0);
+  // Pack outer zones into centered rows across the industrial floor
+  const packedZones = packIntoRows(measured, ZONE_GAP_X, ZONE_GAP_Z, MAX_ROW_WIDTH);
 
   const zones: FloorZone3D[] = [];
   const assetNodes: AssetNode3D[] = [];
 
-  let cursorZ = -totalRowsDepth / 2;
+  for (const { item: entry, centerX: zoneCenterX, centerZ: zoneCenterZ } of packedZones.placed) {
+    const subZones: FloorSubZone3D[] = [];
 
-  for (const row of layoutRows) {
-    const rowCenterZ = cursorZ + row.depth / 2;
-    let cursorX = -row.width / 2;
-
-    for (const entry of row.items) {
-      const zoneCenterX = cursorX + entry.width / 2;
-      const zoneCenterZ = rowCenterZ;
-
-      zones.push({
-        locationId: entry.bucket.locationId,
-        locationCode: entry.bucket.locationCode,
-        name: entry.bucket.name,
-        typeCode: entry.bucket.typeCode,
-        typeName: entry.bucket.typeName,
-        status: entry.bucket.status,
-        color: entry.color,
-        position: { x: zoneCenterX, y: 0.02, z: zoneCenterZ },
-        width: entry.width,
-        depth: entry.depth,
-        assetCount: entry.bucket.assets.length,
-        isDirectFallback: entry.bucket.isDirectFallback,
-      });
-
-      const gridWidth = (entry.cols - 1) * COL_SPACING;
-      const gridDepth = (entry.rows - 1) * ROW_SPACING;
-
-      entry.bucket.assets.forEach((asset, assetIdx) => {
-        const col = assetIdx % entry.cols;
-        const rowIdx = Math.floor(assetIdx / entry.cols);
-        const ax = zoneCenterX - gridWidth / 2 + col * COL_SPACING;
-        const az = zoneCenterZ - gridDepth / 2 + rowIdx * ROW_SPACING;
-
-        assetNodes.push({
-          id: asset.id,
-          assetCode: asset.asset_code,
-          name: asset.name,
-          status: asset.status,
-          assetLevel: asset.asset_level,
-          criticalityRating: asset.criticality_rating,
-          categoryName: asset.category?.name ?? null,
-          manufacturer: asset.manufacturer,
-          model: asset.model,
-          serialNumber: asset.serial_number,
-          locationId: asset.location?.id ?? null,
-          locationName: asset.location?.name ?? entry.bucket.name,
-          locationCode: asset.location?.location_code ?? entry.bucket.locationCode,
-          zoneLocationId: entry.bucket.locationId,
-          zoneColor: entry.color,
-          modelKind: resolveAssetModelKind(asset),
-          position: { x: ax, y: 0, z: az },
-          rawAsset: asset,
+    if (entry.subLayouts.length > 0) {
+      for (const sub of entry.subLayouts) {
+        const subX = zoneCenterX + sub.relX;
+        const subZ = zoneCenterZ + sub.relZ;
+        subZones.push({
+          locationId: sub.bucket.locationId,
+          locationCode: sub.bucket.locationCode,
+          name: sub.bucket.name,
+          typeCode: sub.bucket.typeCode,
+          typeName: sub.bucket.typeName,
+          status: sub.bucket.status,
+          parentZoneId: entry.bucket.locationId,
+          color: sub.color,
+          position: { x: subX, y: 0.035, z: subZ },
+          width: sub.width,
+          depth: sub.depth,
+          assetCount: sub.bucket.assets.length,
+          hasChildren: sub.bucket.hasChildren,
+          isDirectFallback: sub.bucket.isDirectFallback,
         });
-      });
 
-      cursorX += entry.width + ZONE_GAP_X;
+        placeAssetsInGrid(
+          sub.bucket.assets,
+          subX,
+          subZ,
+          sub.cols,
+          sub.rows,
+          SUB_COL_SPACING,
+          SUB_ROW_SPACING,
+          sub.bucket.name,
+          sub.bucket.locationCode,
+          entry.bucket.locationId,
+          sub.bucket.locationId,
+          sub.color,
+          assetNodes,
+        );
+      }
+    } else {
+      placeAssetsInGrid(
+        entry.bucket.assets,
+        zoneCenterX,
+        zoneCenterZ,
+        entry.cols,
+        entry.rows,
+        COL_SPACING,
+        ROW_SPACING,
+        entry.bucket.name,
+        entry.bucket.locationCode,
+        entry.bucket.locationId,
+        null,
+        entry.color,
+        assetNodes,
+      );
     }
 
-    cursorZ += row.depth + ZONE_GAP_Z;
+    zones.push({
+      locationId: entry.bucket.locationId,
+      locationCode: entry.bucket.locationCode,
+      name: entry.bucket.name,
+      typeCode: entry.bucket.typeCode,
+      typeName: entry.bucket.typeName,
+      status: entry.bucket.status,
+      color: entry.color,
+      position: { x: zoneCenterX, y: 0.02, z: zoneCenterZ },
+      width: entry.width,
+      depth: entry.depth,
+      assetCount: entry.bucket.assets.length,
+      hasChildren: entry.bucket.hasChildren,
+      subZones,
+      isDirectFallback: entry.bucket.isDirectFallback,
+    });
   }
 
   return {
     zones,
     assets: assetNodes,
-    hallWidth: Math.max(MIN_HALL_WIDTH, Math.ceil(maxRowWidth + HALL_MARGIN * 2)),
-    hallDepth: Math.max(MIN_HALL_DEPTH, Math.ceil(totalRowsDepth + HALL_MARGIN * 2)),
+    hallWidth: Math.max(MIN_HALL_WIDTH, Math.ceil(packedZones.totalWidth + HALL_MARGIN * 2)),
+    hallDepth: Math.max(MIN_HALL_DEPTH, Math.ceil(packedZones.totalDepth + HALL_MARGIN * 2)),
     statusCounts,
     totalAssetsInScope: scopedAssets.length,
   };

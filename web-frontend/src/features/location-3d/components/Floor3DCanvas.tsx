@@ -19,6 +19,7 @@ import {
 import type {
   AssetNode3D,
   Floor3DStatusFilter,
+  FloorSubZone3D,
   FloorZone3D,
 } from '@/features/location-3d/types/location-3d.types';
 
@@ -41,7 +42,7 @@ interface SceneCameraRigProps {
   layoutKey: string;
   resetSignal: number;
   selectedAsset: AssetNode3D | null;
-  selectedZone: FloorZone3D | null;
+  selectedZone: FloorZone3D | FloorSubZone3D | null;
   hallHalfW: number;
   hallHalfD: number;
 }
@@ -254,6 +255,7 @@ export interface Floor3DCanvasProps {
   activeZoneId: string | null;
   onSelectAsset: (assetId: string) => void;
   onSelectZone?: (locationId: string) => void;
+  onDrillDownZone?: (locationId: string) => void;
   layoutKey: string;
   resetSignal: number;
   isDark?: boolean;
@@ -269,6 +271,7 @@ export const Floor3DCanvas: React.FC<Floor3DCanvasProps> = ({
   activeZoneId,
   onSelectAsset,
   onSelectZone,
+  onDrillDownZone,
   layoutKey,
   resetSignal,
   isDark = false,
@@ -280,10 +283,15 @@ export const Floor3DCanvas: React.FC<Floor3DCanvasProps> = ({
     [assets, selectedAssetId],
   );
 
-  const selectedZone = useMemo(
-    () => zones.find((z) => z.locationId === activeZoneId) ?? null,
-    [zones, activeZoneId],
-  );
+  const selectedZone = useMemo<FloorZone3D | FloorSubZone3D | null>(() => {
+    if (!activeZoneId) return null;
+    for (const z of zones) {
+      if (z.locationId === activeZoneId) return z;
+      const sub = z.subZones.find((s) => s.locationId === activeZoneId);
+      if (sub) return sub;
+    }
+    return null;
+  }, [zones, activeZoneId]);
 
   const initialPreset = useMemo(
     () => getOverviewCameraPose(assets, zones, 1.77),
@@ -328,9 +336,11 @@ export const Floor3DCanvas: React.FC<Floor3DCanvasProps> = ({
           <LocationZoneMesh
             key={zone.locationId}
             zone={zone}
-            isSelected={activeZoneId === zone.locationId}
+            activeZoneId={activeZoneId}
+            totalZones={zones.length}
             showLabel={!selectedAssetId}
             onSelectZone={onSelectZone}
+            onDrillDownZone={onDrillDownZone}
           />
         ))}
 

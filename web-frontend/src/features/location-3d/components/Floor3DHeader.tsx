@@ -10,6 +10,7 @@ import {
   Ban,
   Box,
   CheckCircle2,
+  ChevronRight,
   MapPin,
   PauseCircle,
   RefreshCw,
@@ -21,11 +22,13 @@ import type { AssetStatus } from '@/features/assets/types/asset.types';
 import type {
   FlattenedLocationOption,
   Floor3DStatusFilter,
+  LocationBreadcrumbItem,
 } from '@/features/location-3d/types/location-3d.types';
 
 export interface Floor3DHeaderProps {
   locationOptions: FlattenedLocationOption[];
   focusLocationId: string | null;
+  breadcrumbs?: LocationBreadcrumbItem[];
   onChangeFocusLocation: (locationId: string | null) => void;
   statusFilter: Floor3DStatusFilter;
   onChangeStatusFilter: (filter: Floor3DStatusFilter) => void;
@@ -77,6 +80,7 @@ const STATUS_PILLS: ReadonlyArray<{
 export const Floor3DHeader: React.FC<Floor3DHeaderProps> = ({
   locationOptions,
   focusLocationId,
+  breadcrumbs = [],
   onChangeFocusLocation,
   statusFilter,
   onChangeStatusFilter,
@@ -155,6 +159,44 @@ export const Floor3DHeader: React.FC<Floor3DHeaderProps> = ({
           </Button>
         </div>
       </div>
+
+      {/* Optional Hierarchy Breadcrumbs when drilled into a Location */}
+      {breadcrumbs.length > 1 && (
+        <nav
+          aria-label="3D location hierarchy breadcrumb"
+          className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+          data-testid="floor-3d-breadcrumbs"
+        >
+          {breadcrumbs.map((crumb, idx) => {
+            const isLast = idx === breadcrumbs.length - 1;
+            return (
+              <React.Fragment key={crumb.id ?? 'root'}>
+                {idx > 0 && (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+                )}
+                <button
+                  type="button"
+                  disabled={isLast}
+                  onClick={() => onChangeFocusLocation(crumb.id)}
+                  data-testid={`breadcrumb-loc-${crumb.id ?? 'root'}`}
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+                    isLast
+                      ? 'bg-primary/10 font-semibold text-primary cursor-default'
+                      : 'hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  <span>{crumb.name}</span>
+                  {crumb.typeCode && (
+                    <span className="font-mono text-[10px] uppercase opacity-75">
+                      ({crumb.typeCode})
+                    </span>
+                  )}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Row 2: Asset Status Filter Pills */}
       <div

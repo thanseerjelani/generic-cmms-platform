@@ -15,7 +15,10 @@ import { Floor3DHeader } from '@/features/location-3d/components/Floor3DHeader';
 import { Floor3DZoneLegend } from '@/features/location-3d/components/Floor3DZoneLegend';
 import { AssetQuickInspectModal } from '@/features/location-3d/components/dialogs/AssetQuickInspectModal';
 import { useLocationFloor3DData } from '@/features/location-3d/hooks/useLocationFloor3DData';
-import { buildGenericFloorLayout } from '@/features/location-3d/utils/floor-layout.utils';
+import {
+  buildGenericFloorLayout,
+  buildLocationBreadcrumbPath,
+} from '@/features/location-3d/utils/floor-layout.utils';
 import type { AssetStatus } from '@/features/assets/types/asset.types';
 import type { Floor3DStatusFilter } from '@/features/location-3d/types/location-3d.types';
 import { useUIStore } from '@/store/ui.store';
@@ -60,7 +63,12 @@ export const LocationFloor3DPage: React.FC = () => {
     [treeData, assets, focusLocationId],
   );
 
-  // When a specific zone is zoomed/selected, show status counts for that zone's assets
+  const breadcrumbs = useMemo(
+    () => buildLocationBreadcrumbPath(treeData, focusLocationId),
+    [treeData, focusLocationId],
+  );
+
+  // When a specific zone or nested sub-zone is zoomed/selected, show status counts for its assets
   const scopedHeaderStats = useMemo(() => {
     if (!activeZoneId) {
       return {
@@ -69,7 +77,9 @@ export const LocationFloor3DPage: React.FC = () => {
       };
     }
 
-    const zoneAssets = layout.assets.filter((a) => a.zoneLocationId === activeZoneId);
+    const zoneAssets = layout.assets.filter(
+      (a) => a.zoneLocationId === activeZoneId || a.subZoneLocationId === activeZoneId,
+    );
     const counts: Record<AssetStatus, number> = {
       ACTIVE: 0,
       UNDER_MAINTENANCE: 0,
@@ -137,6 +147,7 @@ export const LocationFloor3DPage: React.FC = () => {
       <Floor3DHeader
         locationOptions={locationOptions}
         focusLocationId={focusLocationId}
+        breadcrumbs={breadcrumbs}
         onChangeFocusLocation={handleChangeFocusLocation}
         statusFilter={statusFilter}
         onChangeStatusFilter={(next) => {
@@ -212,6 +223,7 @@ export const LocationFloor3DPage: React.FC = () => {
                 setSelectedAssetId(null);
                 setActiveZoneId((prev) => (prev === locId ? null : locId));
               }}
+              onDrillDownZone={handleChangeFocusLocation}
               layoutKey={layoutKey}
               resetSignal={resetSignal}
               isDark={isDark}
@@ -225,6 +237,12 @@ export const LocationFloor3DPage: React.FC = () => {
                 setActiveZoneId(id);
                 setSelectedAssetId(null);
               }}
+              onDrillDownZone={handleChangeFocusLocation}
+              onStepUp={
+                breadcrumbs.length > 1
+                  ? () => handleChangeFocusLocation(breadcrumbs[breadcrumbs.length - 2].id)
+                  : undefined
+              }
             />
 
             <div className="pointer-events-none absolute bottom-3 right-3 z-10 hidden sm:flex items-center gap-2 rounded-md border border-border bg-card/90 px-3 py-1.5 text-[11px] text-muted-foreground shadow-card backdrop-blur-sm">
@@ -234,7 +252,9 @@ export const LocationFloor3DPage: React.FC = () => {
               <span>•</span>
               <span>Scroll: Zoom</span>
               <span>•</span>
-              <span>Click Zone: Zoom Group</span>
+              <span>Click Zone: Zoom</span>
+              <span>•</span>
+              <span>Double-click: Open Inside</span>
               <span>•</span>
               <span>Click Asset: Inspect</span>
               <span>•</span>

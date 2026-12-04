@@ -3,7 +3,11 @@
  */
 
 import * as THREE from 'three';
-import type { AssetNode3D, FloorZone3D } from '@/features/location-3d/types/location-3d.types';
+import type {
+  AssetNode3D,
+  FloorSubZone3D,
+  FloorZone3D,
+} from '@/features/location-3d/types/location-3d.types';
 
 const ASSET_HALF = 2.4;
 const ZONE_PAD = 1.2;
@@ -112,7 +116,7 @@ export function getAssetFocusPose(
  * directly onto that zone and the machines inside it while keeping the hall context intact.
  */
 export function getZoneFocusPose(
-  zone: FloorZone3D,
+  zone: FloorZone3D | FloorSubZone3D,
   aspect = 1.77,
 ) {
   const target = new THREE.Vector3(zone.position.x, 1.0, zone.position.z);

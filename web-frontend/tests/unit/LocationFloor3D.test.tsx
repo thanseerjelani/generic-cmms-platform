@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import {
   buildGenericFloorLayout,
+  buildLocationBreadcrumbPath,
   flattenLocationTree,
   resolveAssetModelKind,
 } from '@/features/location-3d/utils/floor-layout.utils';
@@ -172,18 +173,34 @@ describe('3D Location Floor Layout & Page', () => {
     });
   });
 
-  it('builds dynamic zones from focused parent location and rolls up nested assets', () => {
+  it('builds dynamic zones with nested subZones from focused parent location and rolls up nested assets', () => {
     const layout = buildGenericFloorLayout(SAMPLE_TREE, SAMPLE_ASSETS, 'loc-plant-1');
     expect(layout.zones).toHaveLength(2);
     expect(layout.zones.map((z) => z.name)).toEqual(['Area', 'Area 2']);
     expect(layout.zones[0].assetCount).toBe(2); // rolled up from CNC Bay inside Area
+    expect(layout.zones[0].hasChildren).toBe(true);
+    expect(layout.zones[0].subZones).toHaveLength(1);
+    expect(layout.zones[0].subZones[0].name).toBe('CNC Bay');
+    expect(layout.zones[0].subZones[0].assetCount).toBe(2);
     expect(layout.zones[1].assetCount).toBe(2);
+    expect(layout.zones[1].subZones).toHaveLength(0);
     expect(layout.statusCounts).toEqual({
       ACTIVE: 1,
       UNDER_MAINTENANCE: 1,
       INACTIVE: 1,
       DECOMMISSIONED: 1,
     });
+  });
+
+  it('builds location breadcrumb trails across arbitrary hierarchy depth', () => {
+    const crumbs = buildLocationBreadcrumbPath(SAMPLE_TREE, 'loc-room-1');
+    expect(crumbs.map((c) => c.name)).toEqual([
+      'All Root Locations',
+      'Aerospace',
+      'Area',
+      'CNC Bay',
+    ]);
+    expect(crumbs.map((c) => c.id)).toEqual([null, 'loc-plant-1', 'loc-area-1', 'loc-room-1']);
   });
 
   it('classifies asset procedural 3D model kinds and computes zone camera focus pose', () => {
@@ -253,6 +270,7 @@ describe('3D Location Floor Layout & Page', () => {
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={['/locations/loc-plant-1/3d']}>
           <Routes>
+            <Route path="/locations/3d" element={<LocationFloor3DPage />} />
             <Route path="/locations/:locationId/3d" element={<LocationFloor3DPage />} />
           </Routes>
         </MemoryRouter>
@@ -265,6 +283,12 @@ describe('3D Location Floor Layout & Page', () => {
 
     expect(screen.getByTestId('canvas-zones-count')).toHaveTextContent('2');
     expect(screen.getByTestId('canvas-assets-count')).toHaveTextContent('4');
+    expect(screen.getByTestId('floor-3d-breadcrumbs')).toBeInTheDocument();
+
+    // Nested sub-zone (CNC Bay inside Area) is clickable to zoom directly onto that sub-zone
+    fireEvent.click(screen.getByTestId('zone-filter-loc-room-1'));
+    expect(screen.getByTestId('canvas-active-zone')).toHaveTextContent('loc-room-1');
+    expect(screen.getByTestId('status-filter-ALL')).toHaveTextContent('2');
 
     // Click Area 2 zone -> zooms camera to Area 2 (activeZoneId updates, both zones stay rendered, header pills scope to 2)
     fireEvent.click(screen.getByTestId('zone-filter-loc-area-2'));
@@ -276,6 +300,19 @@ describe('3D Location Floor Layout & Page', () => {
     fireEvent.click(screen.getByTestId('zone-filter-all'));
     expect(screen.getByTestId('canvas-active-zone')).toHaveTextContent('all');
     expect(screen.getByTestId('status-filter-ALL')).toHaveTextContent('4');
+
+    // Step inside Area -> drills down to show CNC Bay as main zone
+    fireEvent.click(screen.getByTestId('zone-drill-loc-area-1'));
+    await waitFor(() => {
+      expect(screen.getByTestId('canvas-zones-count')).toHaveTextContent('1');
+    });
+    expect(screen.getByTestId('breadcrumb-loc-loc-area-1')).toBeInTheDocument();
+
+    // Step back up to Aerospace via breadcrumb
+    fireEvent.click(screen.getByTestId('breadcrumb-loc-loc-plant-1'));
+    await waitFor(() => {
+      expect(screen.getByTestId('canvas-zones-count')).toHaveTextContent('2');
+    });
 
     // Filter to UNDER_MAINTENANCE
     fireEvent.click(screen.getByTestId('status-filter-UNDER_MAINTENANCE'));
