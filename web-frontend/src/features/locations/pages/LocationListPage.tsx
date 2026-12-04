@@ -9,7 +9,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Plus, RefreshCw, Upload } from 'lucide-react';
+import { Eye, MapPin, Plus, RefreshCw, Upload } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/store/auth.store';
@@ -141,6 +141,23 @@ export function LocationListPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() =>
+              navigate(
+                selectedParentId
+                  ? `/locations/${selectedParentId}/3d`
+                  : '/locations/3d',
+              )
+            }
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
+            title="Open 3D Location Floor View"
+            data-testid="locations-3d-view-btn"
+          >
+            3D Floor
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleRefreshAll}
             isLoading={isLocationsFetching && !isLocationsLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -197,6 +214,7 @@ export function LocationListPage() {
             isError={isTreeError}
             selectedLocationId={selectedParentId}
             onSelectLocation={handleSelectTreeNode}
+            onView3D={(id) => navigate(`/locations/${id}/3d`)}
             onRefresh={refetchTree}
             className="h-full"
           />

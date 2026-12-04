@@ -19,6 +19,7 @@ coverage/
 .vite/
 .expo/
 .expo-shared/
+expo-env.d.ts
 .next/
 
 # Secrets and local environment
