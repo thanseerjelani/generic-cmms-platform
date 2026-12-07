@@ -2,11 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronLeft, ChevronRight, Crown, Download, Filter, Lock, Mail, Plus, RefreshCw, RotateCw, Search, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, Users, UserX, X, XCircle, Check } from 'lucide-react';
+import { Crown, Download, Filter, Lock, Mail, Plus, RefreshCw, RotateCw, Search, ShieldCheck, SlidersHorizontal, Trash2, Upload, UserCheck, UserPlus, Users, UserX, X, XCircle, Check } from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, NameField, PhoneField, SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import {
+  SortableTableHeader,
+  TablePagination,
+  sortTableItems,
+  type SortDirection,
+} from '@/components/ui/TablePagination';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { userEditSchema, userInviteSchema, type UserEditFormData, type UserInviteFormData } from '@/lib/validation';
@@ -83,6 +89,10 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
   // Pagination
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [userSortField, setUserSortField] = useState<string | null>(null);
+  const [userSortDir, setUserSortDir] = useState<SortDirection>('asc');
+  const [inviteSortField, setInviteSortField] = useState<string | null>(null);
+  const [inviteSortDir, setInviteSortDir] = useState<SortDirection>('asc');
 
   // Selected User Modal
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
@@ -94,6 +104,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
   // Invite Modal
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const [createdInvitation, setCreatedInvitation] = useState<InvitationOut | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -272,7 +283,9 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
       await loadUsers();
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to update profile.');
+      const msg = errorObj.response?.data?.message || 'Failed to update profile.';
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -326,6 +339,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
   const onInviteSubmit = async (data: UserInviteFormData) => {
     setIsSubmittingInvite(true);
     setError(null);
+    setInviteError(null);
 
     try {
       const result = await usersApi.createInvitation({
@@ -337,12 +351,15 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
       });
 
       setInviteModalOpen(false);
+      setInviteError(null);
       resetInvite();
       setCreatedInvitation(result);
       await loadInvitations();
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setError(errorObj.response?.data?.message || 'Failed to dispatch invitation.');
+      const msg = errorObj.response?.data?.message || 'Failed to dispatch invitation.';
+      setInviteError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmittingInvite(false);
     }
@@ -423,11 +440,54 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
     return true;
   });
 
-  const paginatedUsers = filteredUsers.slice(
+  const getInvitationRoles = (inv: InvitationOut): string[] => {
+    if (inv.roles && inv.roles.length > 0) return inv.roles;
+    const matched = users.find((u) => u.id === inv.user_id);
+    return matched?.roles ?? [];
+  };
+
+  const sortedUsers = sortTableItems(filteredUsers, userSortField, userSortDir, {
+    full_name: (u) => u.full_name,
+    employee_id: (u) => u.employee_id || u.user_code,
+    email: (u) => u.email,
+    mobile_number: (u) => u.mobile_number ?? '',
+    roles: (u) => u.roles.join(', '),
+    status: (u) => u.status,
+  });
+
+  const sortedInvitations = sortTableItems(filteredInvitations, inviteSortField, inviteSortDir, {
+    full_name: (inv) => inv.full_name || inv.email,
+    email: (inv) => inv.email,
+    roles: (inv) => getInvitationRoles(inv).join(', '),
+    status: (inv) => inv.status,
+    expires_at: (inv) => inv.expires_at,
+  });
+
+  const handleUserSort = (field: string) => {
+    if (userSortField === field) {
+      setUserSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setUserSortField(field);
+      setUserSortDir('asc');
+    }
+    setCurrentPage(1);
+  };
+
+  const handleInviteSort = (field: string) => {
+    if (inviteSortField === field) {
+      setInviteSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setInviteSortField(field);
+      setInviteSortDir('asc');
+    }
+    setCurrentPage(1);
+  };
+
+  const paginatedUsers = sortedUsers.slice(
     (currentPage - 1) * pageSize,
     currentPage * pageSize
   );
-  const paginatedInvitations = filteredInvitations.slice(
+  const paginatedInvitations = sortedInvitations.slice(
     (currentPage - 1) * pageSize,
     currentPage * pageSize
   );
@@ -438,55 +498,8 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <p className="text-xs text-muted-foreground">
-          Manage authenticated employees, maintenance staff, and granted role authorities.
-        </p>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void loadUsers();
-              void loadInvitations();
-            }}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
-          >
-            Refresh
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Upload className="h-4 w-4" />}
-            onClick={() => onBulkUpload?.()}
-          >
-            Bulk Upload
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Download className="h-4 w-4" />}
-            onClick={() => setExportModalOpen(true)}
-          >
-            Export
-          </Button>
-          {hasPermission('users.invite') && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setInviteModalOpen(true)}
-              leftIcon={<Plus className="h-4 w-4" />}
-            >
-              Invite User
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="flex items-center justify-end mb-2">
+      {/* KPI Cards & Top Actions */}
+      <div className="flex flex-wrap items-center justify-end gap-2 mb-2">
         <div ref={kpiSelectorRef} className="relative">
           <Button
             variant="outline"
@@ -547,6 +560,47 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
             </div>
           )}
         </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void loadUsers();
+            void loadInvitations();
+          }}
+          leftIcon={<RefreshCw className="h-4 w-4" />}
+        >
+          Refresh
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          leftIcon={<Upload className="h-4 w-4" />}
+          onClick={() => onBulkUpload?.()}
+        >
+          Bulk Upload
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          leftIcon={<Download className="h-4 w-4" />}
+          onClick={() => setExportModalOpen(true)}
+        >
+          Export
+        </Button>
+        {hasPermission('users.invite') && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setInviteError(null);
+              setInviteModalOpen(true);
+            }}
+            leftIcon={<Plus className="h-4 w-4" />}
+          >
+            Invite User
+          </Button>
+        )}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {visibleKpis.totalUsers && (
@@ -733,18 +787,61 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 <thead className="border-b border-border bg-card font-mono text-[11px] font-semibold text-muted-foreground uppercase sticky top-0 z-10">
                   <tr>
                     <th className="px-4 py-3 bg-card">Sl No</th>
-                    <th className="px-4 py-3 bg-card">Emp Name</th>
-                    <th className="px-4 py-3 bg-card">Emp ID</th>
-                    <th className="px-4 py-3 bg-card">Email</th>
-                    <th className="px-4 py-3 bg-card">Phone No</th>
-                    <th className="px-4 py-3 bg-card">Status</th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Emp Name"
+                        active={userSortField === 'full_name'}
+                        direction={userSortDir}
+                        onSort={() => handleUserSort('full_name')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Emp ID"
+                        active={userSortField === 'employee_id'}
+                        direction={userSortDir}
+                        onSort={() => handleUserSort('employee_id')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Email"
+                        active={userSortField === 'email'}
+                        direction={userSortDir}
+                        onSort={() => handleUserSort('email')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Phone No"
+                        active={userSortField === 'mobile_number'}
+                        direction={userSortDir}
+                        onSort={() => handleUserSort('mobile_number')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Role"
+                        active={userSortField === 'roles'}
+                        direction={userSortDir}
+                        onSort={() => handleUserSort('roles')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Status"
+                        active={userSortField === 'status'}
+                        direction={userSortDir}
+                        onSort={() => handleUserSort('status')}
+                      />
+                    </th>
                     <th className="px-4 py-3 bg-card text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
                         <div className="inline-flex items-center gap-2">
                           <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                           Loading users...
@@ -753,7 +850,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                     </tr>
                   ) : paginatedUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
                         No users found.
                       </td>
                     </tr>
@@ -769,6 +866,22 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                         </td>
                         <td className="px-4 py-3 font-mono text-muted-foreground">{u.email}</td>
                         <td className="px-4 py-3 font-mono text-muted-foreground">{u.mobile_number || '-'}</td>
+                        <td className="px-4 py-3">
+                          {u.roles && u.roles.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {u.roles.map((r) => (
+                                <span
+                                  key={r}
+                                  className="inline-flex rounded bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary"
+                                >
+                                  {r}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3">
                           <span
                             className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -808,22 +921,60 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 <thead className="border-b border-border bg-card font-mono text-[11px] font-semibold text-muted-foreground uppercase sticky top-0 z-10">
                   <tr>
                     <th className="px-4 py-3 bg-card">Sl No</th>
-                    <th className="px-4 py-3 bg-card">Name</th>
-                    <th className="px-4 py-3 bg-card">Email</th>
-                    <th className="px-4 py-3 bg-card">Invitation Status</th>
-                    <th className="px-4 py-3 bg-card">Expires At</th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Name"
+                        active={inviteSortField === 'full_name'}
+                        direction={inviteSortDir}
+                        onSort={() => handleInviteSort('full_name')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Email"
+                        active={inviteSortField === 'email'}
+                        direction={inviteSortDir}
+                        onSort={() => handleInviteSort('email')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Role"
+                        active={inviteSortField === 'roles'}
+                        direction={inviteSortDir}
+                        onSort={() => handleInviteSort('roles')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Invitation Status"
+                        active={inviteSortField === 'status'}
+                        direction={inviteSortDir}
+                        onSort={() => handleInviteSort('status')}
+                      />
+                    </th>
+                    <th className="px-4 py-3 bg-card">
+                      <SortableTableHeader
+                        label="Expires At"
+                        active={inviteSortField === 'expires_at'}
+                        direction={inviteSortDir}
+                        onSort={() => handleInviteSort('expires_at')}
+                      />
+                    </th>
                     <th className="px-4 py-3 bg-card text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginatedInvitations.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
                         No invitations found.
                       </td>
                     </tr>
                   ) : (
-                    paginatedInvitations.map((inv, index) => (
+                    paginatedInvitations.map((inv, index) => {
+                      const invRoles = getInvitationRoles(inv);
+                      return (
                       <tr key={inv.id} className="hover:bg-muted/30 transition-colors">
                         <td className="px-4 py-3 font-mono text-muted-foreground">
                           {(currentPage - 1) * pageSize + index + 1}
@@ -832,6 +983,22 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                           {inv.full_name || inv.email}
                         </td>
                         <td className="px-4 py-3 font-mono text-muted-foreground">{inv.email}</td>
+                        <td className="px-4 py-3">
+                          {invRoles.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {invRoles.map((r) => (
+                                <span
+                                  key={r}
+                                  className="inline-flex rounded bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary"
+                                >
+                                  {r}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3">
                           <span
                             className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -871,7 +1038,8 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                           )}
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -881,50 +1049,17 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
 
         {/* Pagination */}
         {activeTotal > 0 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Rows per page:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value={10}>10</option>
-                <option value={15}>15</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                Page {currentPage} of {totalPages}
-              </span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage <= 1}
-                  aria-label="Previous page"
-                  className="px-2 py-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage >= totalPages}
-                  aria-label="Next page"
-                  className="px-2 py-1 text-sm font-bold leading-none text-foreground disabled:cursor-not-allowed disabled:opacity-40 hover:text-primary"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
+          <TablePagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={activeTotal}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setCurrentPage(1);
+            }}
+          />
         )}
       </div>
 
@@ -1271,6 +1406,11 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
             </div>
 
             <div className="overflow-y-auto flex-1 px-5 py-4">
+              {inviteError && (
+                <Alert type="error" title="Invitation Error" className="mb-4">
+                  {inviteError}
+                </Alert>
+              )}
               <form
                 id="invite-user-form"
                 onSubmit={handleSubmitInvite(onInviteSubmit)}

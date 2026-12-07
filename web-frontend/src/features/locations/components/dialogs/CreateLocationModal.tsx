@@ -28,6 +28,7 @@ export interface CreateLocationModalProps {
     location_code: string;
     type_code: string;
   } | null;
+  initialLocationTypeId?: string | null;
   onCreated?: (location: LocationDetail) => void;
 }
 
@@ -35,6 +36,7 @@ export function CreateLocationModal({
   isOpen,
   onClose,
   initialParentLocation = null,
+  initialLocationTypeId = null,
   onCreated,
 }: CreateLocationModalProps) {
   const { hasPermission } = useAuthStore();
@@ -160,12 +162,14 @@ export function CreateLocationModal({
         </div>
       ) : (
         <LocationForm
+          key={`${initialParentLocation?.id ?? 'root'}-${initialLocationTypeId ?? 'none'}`}
           locationTypes={locationTypes}
           isLoadingTypes={isLoadingTypes}
           isSubmitting={isSubmitting}
           canChangeCode={canChangeCode}
           codeMode={codeMode}
           initialParentLocation={initialParentLocation}
+          initialLocationTypeId={initialLocationTypeId}
           onSubmit={handleSubmit}
           onCancel={handleClose}
           serverError={serverError}

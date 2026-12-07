@@ -25,7 +25,7 @@ import { AssetGridView } from '@/features/assets/components/AssetGridView';
 import { AssetLevelView } from '@/features/assets/components/AssetLevelView';
 import { AssetListView } from '@/features/assets/components/AssetListView';
 import { AssetLocationView } from '@/features/assets/components/AssetLocationView';
-import { AssetMasterHeader } from '@/features/assets/components/AssetMasterHeader';
+import { AssetMasterToolbar } from '@/features/assets/components/AssetMasterToolbar';
 import { AssetPaginationBar } from '@/features/assets/components/AssetPaginationBar';
 import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
 import { AssetSelectionBar } from '@/features/assets/components/AssetSelectionBar';
@@ -72,7 +72,7 @@ export function AssetListPage() {
   } | null>(null);
 
   const queryClient = useQueryClient();
-  const filters = useAssetFilters({ initialPageSize: 50 });
+  const filters = useAssetFilters({ initialPageSize: 10 });
 
   // Server-state queries (TanStack Query + AbortSignal)
   const assetsQuery = useAssetsQuery({ params: filters.listParams });
@@ -218,33 +218,7 @@ export function AssetListPage() {
 
   return (
     <div className="space-y-5" data-testid="asset-master-page">
-      {/* 1. Page Header & Top Action Toolbar */}
-      <AssetMasterHeader
-        isRefreshing={isRefreshing}
-        onRefresh={handleRefreshAll}
-        locationTree={locationTreeQuery.data}
-        isTreeLoading={locationTreeQuery.isLoading}
-        isTreeError={locationTreeQuery.isError}
-        canReadLocations={canReadLocations}
-        locationSelection={filters.locationSelection}
-        includeDescendantLocations={filters.includeDescendantLocations}
-        onSelectLocation={filters.setLocationSelection}
-        onToggleDescendantLocations={filters.setIncludeDescendantLocations}
-        onClearLocation={filters.clearLocationSelection}
-        selectedCount={selectedIds.size}
-        onClearSelection={handleClearSelection}
-        canExportAssets={canReadAssets}
-        canCreateAsset={canCreateAsset}
-        onAddAssetClick={() => navigate('/assets/new')}
-        onExportClick={() => {
-          if (canReadAssets) setExportModalOpen(true);
-        }}
-        onBulkUploadClick={() => {
-          if (canCreateAsset) navigate('/assets/import');
-        }}
-      />
-
-      {/* 2. Backend-Aggregated Summary Cards */}
+      {/* 1. Backend-Aggregated Summary Cards & Action Toolbar */}
       <AssetSummaryCards
         summary={summaryQuery.data}
         isLoading={summaryQuery.isLoading}
@@ -259,6 +233,32 @@ export function AssetListPage() {
         archiveTab={filters.archiveTab}
         onCardClick={filters.applySummaryCardShortcut}
         onCriticalityClick={handleCriticalityShortcut}
+        headerActions={
+          <AssetMasterToolbar
+            isRefreshing={isRefreshing}
+            onRefresh={handleRefreshAll}
+            locationTree={locationTreeQuery.data}
+            isTreeLoading={locationTreeQuery.isLoading}
+            isTreeError={locationTreeQuery.isError}
+            canReadLocations={canReadLocations}
+            locationSelection={filters.locationSelection}
+            includeDescendantLocations={filters.includeDescendantLocations}
+            onSelectLocation={filters.setLocationSelection}
+            onToggleDescendantLocations={filters.setIncludeDescendantLocations}
+            onClearLocation={filters.clearLocationSelection}
+            selectedCount={selectedIds.size}
+            onClearSelection={handleClearSelection}
+            canExportAssets={canReadAssets}
+            canCreateAsset={canCreateAsset}
+            onAddAssetClick={() => navigate('/assets/new')}
+            onExportClick={() => {
+              if (canReadAssets) setExportModalOpen(true);
+            }}
+            onBulkUploadClick={() => {
+              if (canCreateAsset) navigate('/assets/import');
+            }}
+          />
+        }
       />
 
       {/* 3. Search & V1 Filter Panel */}
@@ -472,6 +472,17 @@ export function AssetListPage() {
               onInspectAsset={(asset) => navigate(`/assets/${asset.id}`)}
               canUpdateAsset={canUpdateAsset}
               onEditAsset={(asset) => navigate(`/assets/${asset.id}/edit`)}
+              paginationFooter={
+                <AssetPaginationBar
+                  embedded
+                  page={filters.page}
+                  pageSize={filters.pageSize}
+                  total={total}
+                  totalPages={totalPages}
+                  onPageChange={filters.setPage}
+                  onPageSizeChange={filters.setPageSize}
+                />
+              }
             />
           )}
 
@@ -520,15 +531,17 @@ export function AssetListPage() {
         </>
       ) : null}
 
-      {/* 6. Backend Pagination Bar */}
-      <AssetPaginationBar
-        page={filters.page}
-        pageSize={filters.pageSize}
-        total={total}
-        totalPages={totalPages}
-        onPageChange={filters.setPage}
-        onPageSizeChange={filters.setPageSize}
-      />
+      {/* 6. Backend Pagination Bar (shown standalone when not embedded in List View) */}
+      {(filters.viewMode !== 'list' || assetsQuery.isError || items.length === 0) && (
+        <AssetPaginationBar
+          page={filters.page}
+          pageSize={filters.pageSize}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={filters.setPage}
+          onPageSizeChange={filters.setPageSize}
+        />
+      )}
 
       {/* Confirmation Dialog for Archiving Selected Assets */}
       <ConfirmDialog

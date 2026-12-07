@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Crown, Edit2, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
@@ -7,6 +7,12 @@ import { z } from 'zod';
 import { Alert } from '@/components/feedback/Alert';
 import { TextField, TextareaField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import {
+  SortableTableHeader,
+  TablePagination,
+  sortTableItems,
+  type SortDirection,
+} from '@/components/ui/TablePagination';
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
@@ -31,7 +37,33 @@ export function TeamsPage() {
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [allUsers, setAllUsers] = useState<UserListItem[]>([]);
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>('asc');
   const [isLoading, setIsLoading] = useState(true);
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+    setCurrentPage(1);
+  };
+
+  const sortedTeams = useMemo(
+    () =>
+      sortTableItems(teams, sortField, sortDir, {
+        team_code: (t) => t.team_code,
+        name: (t) => t.name,
+        team_lead_name: (t) => t.team_lead_name ?? '',
+        member_count: (t) => t.member_count,
+        status: (t) => t.status,
+      }),
+    [teams, sortField, sortDir],
+  );
   const [error, setError] = useState<string | null>(null);
 
   // Team Create / Edit Modal
@@ -233,40 +265,83 @@ export function TeamsPage() {
 
       {/* Teams Grid / Table */}
       <div className="rounded-md border border-border bg-card overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
-            <tr>
-              <th className="px-4 py-3">Team Code</th>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Team Lead</th>
-              <th className="px-4 py-3">Members</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {isLoading ? (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                  <div className="inline-flex items-center gap-2">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                    Loading maintenance teams...
-                  </div>
-                </td>
-              </tr>
-            ) : teams.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                  No maintenance teams defined. Click &quot;Create Team&quot; to form an operational crew.
-                </td>
-              </tr>
-            ) : (
-              teams.map((team) => {
-                return (
-                  <tr key={team.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3 font-mono font-semibold text-foreground">
-                      {team.team_code}
+        <div className="overflow-x-auto">
+          <div className="max-h-[500px] overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 z-10 border-b border-border bg-card font-mono text-[11px] font-semibold text-muted-foreground uppercase">
+                <tr>
+                  <th className="px-4 py-3 bg-card">Sl No</th>
+                  <th className="px-4 py-3 bg-card">
+                    <SortableTableHeader
+                      label="Team Code"
+                      active={sortField === 'team_code'}
+                      direction={sortDir}
+                      onSort={() => handleSort('team_code')}
+                    />
+                  </th>
+                  <th className="px-4 py-3 bg-card">
+                    <SortableTableHeader
+                      label="Name"
+                      active={sortField === 'name'}
+                      direction={sortDir}
+                      onSort={() => handleSort('name')}
+                    />
+                  </th>
+                  <th className="px-4 py-3 bg-card">
+                    <SortableTableHeader
+                      label="Team Lead"
+                      active={sortField === 'team_lead_name'}
+                      direction={sortDir}
+                      onSort={() => handleSort('team_lead_name')}
+                    />
+                  </th>
+                  <th className="px-4 py-3 bg-card">
+                    <SortableTableHeader
+                      label="Members"
+                      active={sortField === 'member_count'}
+                      direction={sortDir}
+                      onSort={() => handleSort('member_count')}
+                    />
+                  </th>
+                  <th className="px-4 py-3 bg-card">
+                    <SortableTableHeader
+                      label="Status"
+                      active={sortField === 'status'}
+                      direction={sortDir}
+                      onSort={() => handleSort('status')}
+                    />
+                  </th>
+                  <th className="px-4 py-3 bg-card text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                      <div className="inline-flex items-center gap-2">
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                        Loading maintenance teams...
+                      </div>
                     </td>
+                  </tr>
+                ) : teams.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                      No maintenance teams defined. Click &quot;Create Team&quot; to form an operational crew.
+                    </td>
+                  </tr>
+                ) : (
+                  sortedTeams
+                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                    .map((team, index) => {
+                      return (
+                        <tr key={team.id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-4 py-3 font-mono text-muted-foreground">
+                            {(currentPage - 1) * pageSize + index + 1}
+                          </td>
+                          <td className="px-4 py-3 font-mono font-semibold text-foreground">
+                            {team.team_code}
+                          </td>
                     <td className="px-4 py-3 font-medium text-foreground">
                       <div>{team.name}</div>
                       {team.description && (
@@ -326,7 +401,24 @@ export function TeamsPage() {
               })
             )}
           </tbody>
-        </table>
+            </table>
+          </div>
+        </div>
+
+        {teams.length > 0 && (
+          <TablePagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={teams.length}
+            totalPages={Math.max(1, Math.ceil(teams.length / pageSize))}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setCurrentPage(1);
+            }}
+            selectAriaLabel="Teams per page"
+          />
+        )}
       </div>
 
       {/* ── Create / Edit Team Modal ────────────────────────────────────────── */}

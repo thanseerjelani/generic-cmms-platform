@@ -7,17 +7,21 @@
  * - Skeleton loading state, empty states, and error handling
  */
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ChevronLeft,
-  ChevronRight,
   FolderTree,
   MapPin,
   RefreshCw,
   SearchX,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import {
+  SortableTableHeader,
+  TablePagination,
+  sortTableItems,
+  type SortDirection,
+} from '@/components/ui/TablePagination';
 import type {
   LocationListResponse,
   LocationStatus,
@@ -34,6 +38,7 @@ export interface LocationTableProps {
   page: number;
   pageSize: number;
   onPageChange: (newPage: number) => void;
+  onPageSizeChange?: (newSize: number) => void;
   onSelectLocation?: (locationId: string) => void;
   onMoveLocation?: (location: LocationSummary) => void;
   canMove?: boolean;
@@ -59,6 +64,7 @@ export const LocationTable: React.FC<LocationTableProps> = ({
   page,
   pageSize,
   onPageChange,
+  onPageSizeChange,
   onSelectLocation,
   onMoveLocation,
   canMove = false,
@@ -71,8 +77,30 @@ export const LocationTable: React.FC<LocationTableProps> = ({
   const total = data?.total ?? 0;
   const totalPages = data?.total_pages ?? Math.max(1, Math.ceil(total / pageSize));
 
-  const startRecord = total > 0 ? (page - 1) * pageSize + 1 : 0;
-  const endRecord = total > 0 ? Math.min(page * pageSize, total) : 0;
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>('asc');
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const sortedItems = useMemo(
+    () =>
+      sortTableItems(items, sortField, sortDir, {
+        location_code: (l) => l.location_code,
+        name: (l) => l.name,
+        type_name: (l) => l.type_name ?? l.type_code,
+        status: (l) => l.status,
+        timezone: (l) => l.timezone,
+        children_count: (l) => Boolean(l.has_children),
+      }),
+    [items, sortField, sortDir],
+  );
 
   return (
     <div
@@ -104,16 +132,60 @@ export const LocationTable: React.FC<LocationTableProps> = ({
 
       {/* Main Table Area */}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-border bg-muted/20 font-mono text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="max-h-[500px] overflow-y-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-border bg-card font-mono text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             <tr>
-              <th className="px-3.5 py-2.5">Location Code</th>
-              <th className="px-3.5 py-2.5">Location Name</th>
-              <th className="px-3.5 py-2.5">Type</th>
-              <th className="px-3.5 py-2.5">Status</th>
-              <th className="px-3.5 py-2.5">Timezone</th>
-              <th className="px-3.5 py-2.5 text-center">Sub-Locations</th>
-              <th className="px-3.5 py-2.5 text-right">Actions</th>
+              <th className="px-3.5 py-2.5 bg-card">
+                <SortableTableHeader
+                  label="Location Code"
+                  active={sortField === 'location_code'}
+                  direction={sortDir}
+                  onSort={() => handleSort('location_code')}
+                />
+              </th>
+              <th className="px-3.5 py-2.5 bg-card">
+                <SortableTableHeader
+                  label="Location Name"
+                  active={sortField === 'name'}
+                  direction={sortDir}
+                  onSort={() => handleSort('name')}
+                />
+              </th>
+              <th className="px-3.5 py-2.5 bg-card">
+                <SortableTableHeader
+                  label="Type"
+                  active={sortField === 'type_name'}
+                  direction={sortDir}
+                  onSort={() => handleSort('type_name')}
+                />
+              </th>
+              <th className="px-3.5 py-2.5 bg-card">
+                <SortableTableHeader
+                  label="Status"
+                  active={sortField === 'status'}
+                  direction={sortDir}
+                  onSort={() => handleSort('status')}
+                />
+              </th>
+              <th className="px-3.5 py-2.5 bg-card">
+                <SortableTableHeader
+                  label="Timezone"
+                  active={sortField === 'timezone'}
+                  direction={sortDir}
+                  onSort={() => handleSort('timezone')}
+                />
+              </th>
+              <th className="px-3.5 py-2.5 bg-card text-center">
+                <SortableTableHeader
+                  label="Sub-Locations"
+                  active={sortField === 'children_count'}
+                  direction={sortDir}
+                  onSort={() => handleSort('children_count')}
+                  align="center"
+                />
+              </th>
+              <th className="px-3.5 py-2.5 bg-card text-right">Actions</th>
             </tr>
           </thead>
 
@@ -199,7 +271,7 @@ export const LocationTable: React.FC<LocationTableProps> = ({
               </tr>
             ) : (
               // Normal Data Rows
-              items.map((location: LocationSummary) => {
+              sortedItems.map((location: LocationSummary) => {
                 const isSelected = selectedLocationId === location.id;
                 const statusClass =
                   statusBadgeClasses[location.status] ??
@@ -306,45 +378,21 @@ export const LocationTable: React.FC<LocationTableProps> = ({
               })
             )}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
 
       {/* Pagination Footer */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-t border-border bg-muted/20 px-3 py-2 text-xs">
-        <div className="text-muted-foreground font-mono">
-          {`Showing ${startRecord} to ${endRecord} of ${total} records`}
-        </div>
-
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <span className="text-muted-foreground">
-            Page <span className="font-mono font-semibold text-foreground">{page}</span> of{' '}
-            <span className="font-mono font-semibold text-foreground">{totalPages}</span>
-          </span>
-
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(page - 1)}
-              disabled={page <= 1 || isLoading}
-              aria-label="Previous page"
-              className="h-7 w-7 p-0"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(page + 1)}
-              disabled={page >= totalPages || isLoading}
-              aria-label="Next page"
-              className="h-7 w-7 p-0"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
+      <TablePagination
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+        disabled={isLoading}
+        selectAriaLabel="Locations per page"
+      />
     </div>
   );
 };

@@ -323,6 +323,7 @@ export interface InvitationOut {
   invited_by_user_id: string;
   email: string;
   full_name?: string | null;
+  roles?: string[];
   status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
   expires_at: string;
   accepted_at: string | null;

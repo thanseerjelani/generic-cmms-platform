@@ -2,16 +2,19 @@
  * Tabular Material catalogue view and Category-grouped alternate view + server pagination bar.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ChevronLeft,
-  ChevronRight,
   Flame,
   FolderOpen,
   ShieldAlert,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import {
+  SortableTableHeader,
+  TablePagination,
+  sortTableItems,
+  type SortDirection,
+} from '@/components/ui/TablePagination';
 import { StockStatusBadge } from '@/features/inventory/components/StockStatusBadge';
 import {
   INVENTORY_TYPE_LABELS,
@@ -29,28 +32,122 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
   items,
   onOpenMaterial,
 }) => {
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>('asc');
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+  };
+
+  const sortedItems = useMemo(
+    () =>
+      sortTableItems(items, sortField, sortDir, {
+        material_code: (m) => m.material_code,
+        material_name: (m) => m.material_name,
+        material_type: (m) => MATERIAL_TYPE_LABELS[m.material_type],
+        inventory_type: (m) => INVENTORY_TYPE_LABELS[m.inventory_type],
+        category: (m) => m.category.name,
+        on_hand_quantity: (m) => Number(m.on_hand_quantity),
+        unit: (m) => m.unit_of_measure.code,
+        stock_status: (m) => m.stock_status,
+        is_active: (m) => m.is_active,
+      }),
+    [items, sortField, sortDir],
+  );
+
   return (
     <div
-      className="overflow-x-auto rounded-lg border border-border bg-card shadow-card"
+      className="overflow-hidden rounded-lg border border-border bg-card shadow-card"
       data-testid="inventory-list-table"
     >
-      <table className="w-full min-w-[960px] border-collapse text-left text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <th className="px-4 py-3">Material Code</th>
-            <th className="px-4 py-3">Material Name</th>
-            <th className="px-4 py-3">Material Type</th>
-            <th className="px-4 py-3">Inventory Type</th>
-            <th className="px-4 py-3">Category</th>
-            <th className="px-4 py-3 text-right">On-Hand</th>
-            <th className="px-4 py-3">Unit</th>
-            <th className="px-4 py-3">Stock Status</th>
-            <th className="px-4 py-3">Indicators</th>
-            <th className="px-4 py-3">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {items.map((mat) => (
+      <div className="overflow-x-auto">
+        <div className="max-h-[500px] overflow-y-auto">
+          <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+            <thead className="sticky top-0 z-10 bg-card">
+              <tr className="border-b border-border bg-card text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Material Code"
+                    active={sortField === 'material_code'}
+                    direction={sortDir}
+                    onSort={() => handleSort('material_code')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Material Name"
+                    active={sortField === 'material_name'}
+                    direction={sortDir}
+                    onSort={() => handleSort('material_name')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Material Type"
+                    active={sortField === 'material_type'}
+                    direction={sortDir}
+                    onSort={() => handleSort('material_type')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Inventory Type"
+                    active={sortField === 'inventory_type'}
+                    direction={sortDir}
+                    onSort={() => handleSort('inventory_type')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Category"
+                    active={sortField === 'category'}
+                    direction={sortDir}
+                    onSort={() => handleSort('category')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card text-right">
+                  <SortableTableHeader
+                    label="On-Hand"
+                    active={sortField === 'on_hand_quantity'}
+                    direction={sortDir}
+                    onSort={() => handleSort('on_hand_quantity')}
+                    align="right"
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Unit"
+                    active={sortField === 'unit'}
+                    direction={sortDir}
+                    onSort={() => handleSort('unit')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Stock Status"
+                    active={sortField === 'stock_status'}
+                    direction={sortDir}
+                    onSort={() => handleSort('stock_status')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">Indicators</th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Status"
+                    active={sortField === 'is_active'}
+                    direction={sortDir}
+                    onSort={() => handleSort('is_active')}
+                  />
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {sortedItems.map((mat) => (
             <tr
               key={mat.id}
               onClick={() => onOpenMaterial(mat.id)}
@@ -124,7 +221,9 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
             </tr>
           ))}
         </tbody>
-      </table>
+          </table>
+        </div>
+      </div>
     </div>
   );
 };
@@ -241,65 +340,20 @@ export const InventoryPaginationBar: React.FC<InventoryPaginationBarProps> = ({
   onPageChange,
   onPageSizeChange,
 }) => {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const end = Math.min(total, page * pageSize);
-
   return (
-    <div
-      className="flex flex-col items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground sm:flex-row"
-      data-testid="inventory-pagination-bar"
-    >
-      <div className="font-mono tabular-nums">
-        Showing {start}–{end} of {total.toLocaleString()} materials
-      </div>
-
-      <div className="flex items-center gap-3">
-        <label className="flex items-center gap-1.5">
-          <span>Rows:</span>
-          <select
-            value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            aria-label="Rows per page"
-            data-testid="inventory-page-size-select"
-            className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground"
-          >
-            {[10, 25, 50, 100].map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => onPageChange(page - 1)}
-            aria-label="Previous page"
-            data-testid="inventory-prev-page-btn"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <span className="px-2 font-mono tabular-nums text-foreground" data-testid="inventory-page-indicator">
-            Page {page} / {totalPages}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages}
-            onClick={() => onPageChange(page + 1)}
-            aria-label="Next page"
-            data-testid="inventory-next-page-btn"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
-    </div>
+    <TablePagination
+      page={page}
+      pageSize={pageSize}
+      total={total}
+      onPageChange={onPageChange}
+      onPageSizeChange={onPageSizeChange}
+      selectAriaLabel="Rows per page"
+      containerClassName="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3"
+      containerTestId="inventory-pagination-bar"
+      selectTestId="inventory-page-size-select"
+      pageLabelTestId="inventory-page-indicator"
+      prevTestId="inventory-prev-page-btn"
+      nextTestId="inventory-next-page-btn"
+    />
   );
 };

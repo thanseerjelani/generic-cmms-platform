@@ -26,7 +26,7 @@ export interface UseAssetFiltersOptions {
 }
 
 export function useAssetFilters(options: UseAssetFiltersOptions = {}) {
-  const { initialPageSize = 50, debounceMs = 350 } = options;
+  const { initialPageSize = 10, debounceMs = 350 } = options;
 
   // Search state
   const [searchInput, setSearchInputState] = useState('');

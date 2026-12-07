@@ -309,10 +309,15 @@ class UserImportService:
         """Validate and import users in a single transaction."""
         rows, _fmt = self.parse_upload_file(raw_bytes, filename)
 
-        # Check for existing emails
-        existing_emails_stmt = select(User.email).where(User.organization_id == organization_id)
-        existing_emails_res = await self.session.execute(existing_emails_stmt)
-        existing_emails = {row[0] for row in existing_emails_res.all()}
+        # Check for existing emails, employee_ids, and mobile_numbers
+        existing_stmt = select(User.email, User.employee_id, User.mobile_number).where(
+            User.organization_id == organization_id
+        )
+        existing_res = await self.session.execute(existing_stmt)
+        existing_rows = existing_res.all()
+        existing_emails = {row[0].lower() for row in existing_rows if row[0]}
+        existing_emp_ids = {row[1].strip().lower() for row in existing_rows if row[1]}
+        existing_mobiles = {row[2].strip() for row in existing_rows if row[2]}
 
         validated_users: list[dict[str, Any]] = []
         errors: list[dict[str, Any]] = []
@@ -341,7 +346,7 @@ class UserImportService:
                 try:
                     display_email, _ = EmailNormalizer.normalize(str(email).strip())
                     email = display_email
-                    if email in existing_emails:
+                    if email.lower() in existing_emails:
                         row_errors.append(f"Email '{email}' already exists")
                 except ValidationError:
                     row_errors.append("Invalid email format")
@@ -350,12 +355,16 @@ class UserImportService:
             employee_id = r.get("employee_id")
             if employee_id:
                 employee_id = str(employee_id).strip()
+                if employee_id.lower() in existing_emp_ids:
+                    row_errors.append(f"Employee ID '{employee_id}' already exists")
 
             # Validate mobile_number
             mobile_number = r.get("mobile_number")
             if mobile_number:
                 try:
                     mobile_number = validate_e164_phone(str(mobile_number).strip())
+                    if mobile_number in existing_mobiles:
+                        row_errors.append(f"Mobile number '{mobile_number}' already exists")
                 except ValidationError:
                     row_errors.append("Invalid mobile number format")
 
@@ -381,7 +390,11 @@ class UserImportService:
                     "mobile_number": mobile_number,
                     "role_codes": [role_code],
                 })
-                existing_emails.add(email)
+                existing_emails.add(email.lower())
+                if employee_id:
+                    existing_emp_ids.add(employee_id.lower())
+                if mobile_number:
+                    existing_mobiles.add(mobile_number)
                 created_count += 1
 
         return {

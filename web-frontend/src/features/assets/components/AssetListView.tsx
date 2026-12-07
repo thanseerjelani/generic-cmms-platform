@@ -31,6 +31,7 @@ export interface AssetListViewProps {
   onInspectAsset: (asset: AssetListItem) => void;
   canUpdateAsset?: boolean;
   onEditAsset?: (asset: AssetListItem) => void;
+  paginationFooter?: React.ReactNode;
 }
 
 export const AssetListView: React.FC<AssetListViewProps> = ({
@@ -43,6 +44,7 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
   onInspectAsset,
   canUpdateAsset = false,
   onEditAsset,
+  paginationFooter,
 }) => {
   const renderSortIcon = (field: AssetSortField) => {
     if (sortBy !== field) {
@@ -72,9 +74,10 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
       data-testid="asset-list-view"
     >
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-border bg-muted/40 text-muted-foreground">
+        <div className="max-h-[500px] overflow-y-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-card">
+              <tr className="border-b border-border bg-card text-muted-foreground">
               <th className="w-10 px-3 py-2.5">
                 <span className="sr-only">Select</span>
               </th>
@@ -250,7 +253,9 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
             })}
           </tbody>
         </table>
+        </div>
       </div>
+      {paginationFooter}
     </div>
   );
 };

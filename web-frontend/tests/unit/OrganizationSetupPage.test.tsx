@@ -3,8 +3,15 @@ import { BrowserRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OrganizationSetupPage } from '@/features/auth/pages/OrganizationSetupPage';
+import { authApi } from '@/lib/api/auth.api';
 import { setupApi } from '@/lib/api/setup.api';
 import { useAuthStore } from '@/store/auth.store';
+
+vi.mock('@/lib/api/auth.api', () => ({
+  authApi: {
+    getCurrentUser: vi.fn(),
+  },
+}));
 
 vi.mock('@/lib/api/setup.api', () => ({
   setupApi: {
@@ -124,6 +131,52 @@ describe('OrganizationSetupPage', () => {
 
     await waitFor(() => {
       expect(setupApi.finalizeOrganization).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('configures Working Days inside Additional Details and submits selected working_days', async () => {
+    vi.mocked(setupApi.finalizeOrganization).mockResolvedValueOnce({
+      organization_id: 'org-123',
+      organization_code: 'ORG01',
+      name: 'Acme Heavy Industries',
+      access_token: 'fresh-access-token',
+      token_type: 'bearer',
+      expires_in: 900,
+    });
+    vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
+      id: 'usr-1',
+      user_code: 'USR-001',
+      organization_id: 'org-123',
+      email: 'admin@acme.com',
+      full_name: 'Admin User',
+      status: 'ACTIVE',
+      roles: ['ADMIN'],
+      effective_permissions: ['organization.profile.read'],
+    });
+
+    renderSetup();
+
+    fireEvent.change(screen.getByLabelText(/organization name/i), {
+      target: { value: 'Acme Heavy Industries' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /next step/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('org-working-days-card')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('org-working-day-sat'));
+    expect(screen.getByTestId('org-working-day-sat')).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: /create organization/i }));
+
+    await waitFor(() => {
+      expect(setupApi.finalizeOrganization).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Acme Heavy Industries',
+          working_days: [1, 2, 3, 4, 5, 6],
+        }),
+      );
     });
   });
 });
