@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { ChevronDown, ChevronRight, Folder, FolderOpen, MapPin } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye, Folder, FolderOpen, MapPin } from 'lucide-react';
 import type { LocationStatus, LocationTreeNode as LocationTreeNodeType } from '@/features/locations/types/location.types';
 
 export interface LocationTreeNodeProps {
@@ -15,6 +15,7 @@ export interface LocationTreeNodeProps {
   isFocused: boolean;
   onToggleExpand: (nodeId: string, e: React.MouseEvent) => void;
   onSelect: (nodeId: string) => void;
+  onView3D?: (nodeId: string) => void;
   onKeyDown: (e: React.KeyboardEvent, nodeId: string) => void;
   expandedIds: Set<string>;
   selectedId: string | null;
@@ -35,6 +36,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
   isFocused,
   onToggleExpand,
   onSelect,
+  onView3D,
   onKeyDown,
   expandedIds,
   selectedId,
@@ -176,6 +178,24 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
         >
           {node.status}
         </span>
+
+        {/* 3D Floor View Quick Button */}
+        {onView3D && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onView3D(node.id);
+            }}
+            aria-label={`Open 3D view for ${node.name}`}
+            title={`Open 3D view for ${node.name}`}
+            data-testid={`tree-view-3d-${node.id}`}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-primary/15 hover:text-primary transition-colors"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* Recursive Children Container */}
@@ -191,6 +211,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
               isFocused={focusedId === child.id}
               onToggleExpand={onToggleExpand}
               onSelect={onSelect}
+              onView3D={onView3D}
               onKeyDown={onKeyDown}
               expandedIds={expandedIds}
               selectedId={selectedId}
