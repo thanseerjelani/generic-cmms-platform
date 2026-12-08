@@ -38,20 +38,6 @@ export const DOCUMENT_TYPE_OPTIONS = [
   'PNG',
 ] as const;
 
-export const DOCUMENT_TYPE_FILTER_OPTIONS: { value: string; label: string }[] = [
-  { value: 'PDF', label: 'PDF (.pdf)' },
-  { value: 'WORD', label: 'Word (.docx)' },
-  { value: 'XLSX', label: 'Excel (.xlsx)' },
-  { value: 'XLS', label: 'Excel (.xls)' },
-  { value: 'CSV', label: 'CSV (.csv)' },
-  { value: 'JSON', label: 'JSON (.json)' },
-  { value: 'TXT', label: 'Text (.txt)' },
-  { value: 'EPUB', label: 'EPUB (.epub)' },
-  { value: 'JPEG', label: 'JPEG (.jpeg)' },
-  { value: 'JPG', label: 'JPG (.jpg)' },
-  { value: 'PNG', label: 'PNG (.png)' },
-];
-
 export const SUPPORTED_FILE_TYPES_SUMMARY =
   'PDF, CSV, DOCX, JSON, TXT, EPUB, Photos (JPEG, JPG, PNG), Excel (XLSX, XLS)';
 

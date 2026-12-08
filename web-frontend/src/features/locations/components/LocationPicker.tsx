@@ -9,13 +9,10 @@
 
 import React, { useMemo, useState, useCallback } from 'react';
 import {
-  Building2,
   ChevronDown,
   ChevronRight,
-  DoorOpen,
-  Factory,
-  Layers3,
-  Map as MapIcon,
+  Folder,
+  FolderOpen,
   MapPin,
   Search,
   X,
@@ -50,43 +47,6 @@ export interface LocationPickerProps {
   /** If true, permits selecting locations of any status (ACTIVE, INACTIVE, ARCHIVED). Defaults to false. */
   allowAnyStatus?: boolean;
   title?: string;
-}
-
-function getPickerTypeBadgeClass(typeCode?: string, typeName?: string): string {
-  const key = (typeCode || typeName || '').toUpperCase();
-  if (key.includes('PLANT') || key.includes('SITE')) {
-    return 'bg-primary/10 text-primary';
-  }
-  if (key.includes('AREA') || key.includes('ZONE')) {
-    return 'bg-info/10 text-info';
-  }
-  if (key.includes('BUILDING') || key.includes('FLOOR')) {
-    return 'bg-warning/10 text-warning';
-  }
-  return 'bg-muted text-muted-foreground';
-}
-
-function renderPickerTypeIcon(typeCode?: string, typeName?: string): React.ReactNode {
-  const key = (typeCode || typeName || '').toUpperCase();
-  if (key.includes('PLANT') || key.includes('SITE')) {
-    return <Factory className="h-4 w-4 text-primary" aria-hidden="true" />;
-  }
-  if (key.includes('AREA')) {
-    return <MapIcon className="h-4 w-4 text-info" aria-hidden="true" />;
-  }
-  if (key.includes('BUILDING')) {
-    return <Building2 className="h-4 w-4 text-warning" aria-hidden="true" />;
-  }
-  if (key.includes('FLOOR')) {
-    return <Layers3 className="h-4 w-4 text-warning" aria-hidden="true" />;
-  }
-  if (key.includes('ZONE')) {
-    return <MapPin className="h-4 w-4 text-info" aria-hidden="true" />;
-  }
-  if (key.includes('ROOM')) {
-    return <DoorOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />;
-  }
-  return <MapPin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />;
 }
 
 export const LocationPicker: React.FC<LocationPickerProps> = ({
@@ -305,8 +265,16 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
           )}
 
           {/* Node Icon */}
-          <span className="shrink-0">
-            {renderPickerTypeIcon(node.type_code, node.type_name)}
+          <span className="shrink-0 text-muted-foreground">
+            {hasLoadedChildren ? (
+              isExpanded ? (
+                <FolderOpen className="h-4 w-4 text-primary/80" />
+              ) : (
+                <Folder className="h-4 w-4 text-primary/70" />
+              )
+            ) : (
+              <MapPin className="h-3.5 w-3.5 text-muted-foreground/70" />
+            )}
           </span>
 
           {/* Location Name & Code */}
@@ -316,12 +284,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
           </span>
 
           {/* Type Badge */}
-          <span
-            className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide shrink-0 ${getPickerTypeBadgeClass(
-              node.type_code,
-              node.type_name,
-            )}`}
-          >
+          <span className="rounded px-1.5 py-0.2 text-[10px] bg-muted text-muted-foreground font-mono shrink-0">
             {node.type_name}
           </span>
 

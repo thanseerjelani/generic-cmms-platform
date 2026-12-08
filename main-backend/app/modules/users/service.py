@@ -87,24 +87,11 @@ class UserService:
             )
             roles_to_assign.append(role)
 
-        # 2. Check email, employee_id, and mobile_number uniqueness
+        # 2. Check email uniqueness
         display_email, normalized_email = EmailNormalizer.normalize(req.email)
         existing_user = await self.user_repo.get_user_by_normalized_email(normalized_email)
         if existing_user is not None:
             raise ConflictError(f"User with email '{display_email}' already exists.")
-
-        clean_emp_id = req.employee_id.strip() if req.employee_id and req.employee_id.strip() else None
-        if clean_emp_id is not None:
-            existing_emp = await self.user_repo.get_user_by_employee_id(org_id, clean_emp_id)
-            if existing_emp is not None:
-                raise ConflictError(f"Employee ID '{clean_emp_id}' already exists.")
-
-        if req.mobile_number:
-            existing_mobile = await self.user_repo.get_user_by_mobile_number(
-                org_id, req.mobile_number
-            )
-            if existing_mobile is not None:
-                raise ConflictError(f"Mobile number '{req.mobile_number}' already exists.")
 
         # 3. Create user in INVITED status
         new_user = await self.user_repo.create_invited_user(
@@ -113,7 +100,7 @@ class UserService:
             email=display_email,
             normalized_email=normalized_email,
             mobile_number=req.mobile_number,
-            employee_id=clean_emp_id,
+            employee_id=req.employee_id,
         )
 
         # 5. Assign roles
@@ -209,7 +196,6 @@ class UserService:
             invited_by_user_id=invitation.invited_by_user_id,
             email=new_user.email,
             full_name=new_user.full_name,
-            roles=[r.code for r in roles_to_assign],
             status=invitation.status,
             expires_at=invitation.expires_at,
             created_at=invitation.created_at,
@@ -392,7 +378,6 @@ class UserService:
         }:
             dev_token = raw_token
 
-        user_roles = await self.ac_repo.get_user_roles(user.id)
         return InvitationOut(
             id=new_invitation.id,
             organization_id=new_invitation.organization_id,
@@ -400,7 +385,6 @@ class UserService:
             invited_by_user_id=new_invitation.invited_by_user_id,
             email=user.email,
             full_name=user.full_name,
-            roles=[r.code for r in user_roles],
             status=new_invitation.status,
             expires_at=new_invitation.expires_at,
             created_at=new_invitation.created_at,
@@ -436,7 +420,6 @@ class UserService:
         results = []
         for inv in invs:
             user = await self.user_repo.get_user_by_id(inv.user_id)
-            user_roles = await self.ac_repo.get_user_roles(inv.user_id)
             results.append(
                 InvitationOut(
                     id=inv.id,
@@ -445,7 +428,6 @@ class UserService:
                     invited_by_user_id=inv.invited_by_user_id,
                     email=user.email if user else "",
                     full_name=user.full_name if user else "",
-                    roles=[r.code for r in user_roles],
                     status=inv.status,
                     expires_at=inv.expires_at,
                     accepted_at=inv.accepted_at,
@@ -645,16 +627,6 @@ class UserService:
             if existing_emp is not None:
                 raise ConflictError(
                     f"Employee ID '{req.employee_id}' is already assigned "
-                    "to another user in this organization."
-                )
-
-        if req.mobile_number is not None and actor.organization_id is not None:
-            existing_mobile = await self.user_repo.get_user_by_mobile_number(
-                actor.organization_id, req.mobile_number, exclude_user_id=user.id
-            )
-            if existing_mobile is not None:
-                raise ConflictError(
-                    f"Mobile number '{req.mobile_number}' is already assigned "
                     "to another user in this organization."
                 )
 

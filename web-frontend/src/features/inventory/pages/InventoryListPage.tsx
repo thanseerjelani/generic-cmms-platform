@@ -63,7 +63,7 @@ export function InventoryListPage() {
   const [filters, setFilters] = useState<InventoryFilterState>(EMPTY_INVENTORY_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
   const [viewMode, setViewMode] = useState<InventoryViewMode>('list');
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [visibleCards, setVisibleCards] = useState<InventorySummaryCardId[]>(() =>

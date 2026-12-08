@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Tooltip } from 'antd';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 
 import { InstitutionalAttribution, MaintOpsLogo } from '@/components/branding';
 import { GlobalHeader } from '@/components/navigation/GlobalHeader';
@@ -111,15 +110,15 @@ export function AppShell() {
                   </div>
                 </div>
               </div>
-              <Tooltip title="Settings" placement="top" mouseEnterDelay={0.15}>
-                <Link
-                  to="/settings"
-                  aria-label="Settings"
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800/80 hover:text-white transition-colors shrink-0"
-                >
-                  <Settings className="h-4 w-4" />
-                </Link>
-              </Tooltip>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sign out"
+                title="Sign out"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-destructive/20 hover:text-destructive transition-colors shrink-0"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
@@ -129,15 +128,15 @@ export function AppShell() {
                 </div>
                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success border-2 border-sidebar-bg" />
               </div>
-              <Tooltip title="Settings" placement="right" mouseEnterDelay={0.15}>
-                <Link
-                  to="/settings"
-                  aria-label="Settings"
-                  className="flex w-full items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-slate-800/80 hover:text-white transition-colors"
-                >
-                  <Settings className="h-4 w-4" />
-                </Link>
-              </Tooltip>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sign out"
+                title="Sign out"
+                className="flex w-full items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-destructive/20 hover:text-destructive transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
           )}
         </div>
