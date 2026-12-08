@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Plus,
   Search,
   Trash2,
   Upload,
@@ -301,6 +302,23 @@ export function UserImportWizard({
     setEditableRows((prev) => prev.filter((row) => row.id !== rowId));
   };
 
+  const handleAddRow = () => {
+    const newRow: BulkUploadRow = {
+      id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      full_name: '',
+      email: '',
+      employee_id: '',
+      role_code: '',
+      mobile_number: '',
+      selected: true,
+    };
+    const nextLength = editableRows.length + 1;
+    setEditableRows((prev) => [...prev, newRow]);
+    setStatusFilter('ALL');
+    setSearchQuery('');
+    setPreviewPage(Math.max(1, Math.ceil(nextLength / PREVIEW_PAGE_SIZE)));
+  };
+
   const handleBackToUpload = () => {
     setUploadStep('upload');
     setEditableRows([]);
@@ -543,46 +561,6 @@ export function UserImportWizard({
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Summary metric cards */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Total Rows
-                </span>
-                <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
-                  {editableRows.length.toLocaleString()}
-                </div>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Valid Rows
-                </span>
-                <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-success">
-                  {validRowCount.toLocaleString()}
-                </div>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Error Rows
-                </span>
-                <div
-                  className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
-                    errorRowCount > 0 ? 'text-destructive' : 'text-muted-foreground'
-                  }`}
-                >
-                  {errorRowCount.toLocaleString()}
-                </div>
-              </div>
-              <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Selected
-                </span>
-                <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-primary">
-                  {selectedRowsCount.toLocaleString()}
-                </div>
-              </div>
-            </div>
-
             {errorRowCount > 0 && (
               <Alert type="warning" title="Rows Requiring Attention">
                 {errorRowCount.toLocaleString()} row(s) have missing or invalid values. Fix them
@@ -620,22 +598,34 @@ export function UserImportWizard({
                 ))}
               </div>
 
-              <div className="relative w-full sm:w-64">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  placeholder="Search rows..."
-                  aria-label="Search preview rows"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setPreviewPage(1);
-                  }}
-                  className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                <div className="relative w-full sm:w-64">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Search rows..."
+                    aria-label="Search preview rows"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setPreviewPage(1);
+                    }}
+                    className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={handleAddRow}
+                  data-testid="bulk-add-row-btn"
+                >
+                  Add Row
+                </Button>
               </div>
             </div>
 
@@ -643,9 +633,9 @@ export function UserImportWizard({
             <div className="overflow-hidden rounded-lg border border-border">
               <div className="max-h-[55vh] overflow-y-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 z-10 border-b border-border bg-muted/60 font-mono text-[11px] font-semibold uppercase text-muted-foreground">
+                  <thead className="sticky top-0 z-10 border-b border-border bg-card font-mono text-[11px] font-semibold uppercase text-muted-foreground">
                     <tr>
-                      <th className="w-10 px-3 py-3">
+                      <th className="w-10 bg-card px-3 py-3">
                         <input
                           type="checkbox"
                           checked={allRowsSelected}
@@ -653,13 +643,13 @@ export function UserImportWizard({
                           className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                         />
                       </th>
-                      <th className="px-3 py-3">Full Name</th>
-                      <th className="px-3 py-3">Email</th>
-                      <th className="px-3 py-3">Employee ID</th>
-                      <th className="px-3 py-3">Role</th>
-                      <th className="px-3 py-3">Mobile Number</th>
-                      <th className="px-3 py-3">Status</th>
-                      <th className="w-10 px-3 py-3 text-right">
+                      <th className="bg-card px-3 py-3">Full Name</th>
+                      <th className="bg-card px-3 py-3">Email</th>
+                      <th className="bg-card px-3 py-3">Employee ID</th>
+                      <th className="bg-card px-3 py-3">Role</th>
+                      <th className="bg-card px-3 py-3">Mobile Number</th>
+                      <th className="bg-card px-3 py-3">Status</th>
+                      <th className="w-10 bg-card px-3 py-3 text-right">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>

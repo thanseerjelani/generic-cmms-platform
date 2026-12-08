@@ -4,7 +4,7 @@
  * dedicated backend endpoints (PATCH, status transition, parent hierarchy, physical relocation).
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Archive, ShieldAlert } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
@@ -31,8 +31,6 @@ export function AssetEditPage() {
   const hierarchyQuery = useAssetHierarchyQuery(assetId, Boolean(detailQuery.data));
   const saveMutation = useSaveAssetEditMutation();
 
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
   const disallowedParentIds = useMemo(() => {
     const ids = new Set<string>();
     if (assetId) ids.add(assetId);
@@ -44,7 +42,6 @@ export function AssetEditPage() {
 
   const handleSaveSubmit = async (values: AssetFormValues) => {
     if (!detailQuery.data || !assetId) return;
-    setSubmitError(null);
 
     const operations = buildEditAssetOperations(values, detailQuery.data);
     try {
@@ -55,7 +52,7 @@ export function AssetEditPage() {
         toast.info('No changes detected.');
       }
     } catch (err) {
-      setSubmitError(extractApiErrorMessage(err));
+      toast.error(extractApiErrorMessage(err));
     }
   };
 
@@ -143,7 +140,7 @@ export function AssetEditPage() {
           initialAsset={detailQuery.data}
           disallowedParentIds={disallowedParentIds}
           isSubmitting={saveMutation.isPending}
-          submitError={submitError}
+          submitError={null}
           onSubmitForm={handleSaveSubmit}
           onCancel={() => navigate('/assets')}
         />

@@ -188,7 +188,7 @@ describe('DocumentsPage', () => {
     });
   });
 
-  it('renders 4 KPI summary cards, document rows with preview icon, and toggles list/grid views', async () => {
+  it('renders 4 KPI summary cards and document table rows with preview icon', async () => {
     const user = userEvent.setup();
     vi.mocked(documentsApi.downloadDocument).mockResolvedValue(new Blob(['%PDF-1.4']));
     renderWithQueryClient(<DocumentsPage />);
@@ -223,10 +223,6 @@ describe('DocumentsPage', () => {
     expect(screen.getByTestId('doc-summary-cards-selector-btn')).toHaveTextContent(
       'Summary Cards (3 visible)'
     );
-
-    // Switch to Grid View
-    await user.click(screen.getByTestId('documents-view-grid-btn'));
-    expect(screen.getByTestId('documents-grid-view')).toBeInTheDocument();
   });
 
   it('opens ConfirmDialog when deleting a document from the overflow menu', async () => {

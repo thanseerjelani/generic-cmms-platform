@@ -36,6 +36,7 @@ export interface DocumentSummaryCardsProps {
   onToggleCard: (cardId: DocumentSummaryCardId) => void;
   activeScope: DocumentScope | undefined;
   onScopeSelect: (scope: DocumentScope | undefined) => void;
+  headerActions?: React.ReactNode;
 }
 
 export const DocumentSummaryCards: React.FC<DocumentSummaryCardsProps> = ({
@@ -48,6 +49,7 @@ export const DocumentSummaryCards: React.FC<DocumentSummaryCardsProps> = ({
   onToggleCard,
   activeScope,
   onScopeSelect,
+  headerActions,
 }) => {
   const [selectorOpen, setSelectorOpen] = useState(false);
   const selectorRef = useRef<HTMLDivElement>(null);
@@ -135,7 +137,7 @@ export const DocumentSummaryCards: React.FC<DocumentSummaryCardsProps> = ({
 
   return (
     <section aria-label="Document Summary Metrics" className="space-y-3">
-      <div className="flex items-center justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div ref={selectorRef} className="relative">
           <Button
             variant="outline"
@@ -194,6 +196,7 @@ export const DocumentSummaryCards: React.FC<DocumentSummaryCardsProps> = ({
             </div>
           )}
         </div>
+        {headerActions}
       </div>
 
       {isError && (

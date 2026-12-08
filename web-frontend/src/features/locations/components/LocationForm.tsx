@@ -41,6 +41,7 @@ export interface LocationFormProps {
     location_code: string;
     type_code: string;
   } | null;
+  initialLocationTypeId?: string | null;
   onSubmit: (data: LocationCreateRequest) => Promise<void>;
   onCancel: () => void;
   serverError?: string | null;
@@ -53,6 +54,7 @@ export const LocationForm: React.FC<LocationFormProps> = ({
   canChangeCode = false,
   codeMode = 'AUTO',
   initialParentLocation = null,
+  initialLocationTypeId = null,
   onSubmit,
   onCancel,
   serverError,
@@ -76,7 +78,7 @@ export const LocationForm: React.FC<LocationFormProps> = ({
     resolver: zodResolver(locationCreateSchema),
     defaultValues: {
       name: '',
-      location_type_id: '',
+      location_type_id: initialLocationTypeId || '',
       parent_location_id: initialParentLocation?.id || '',
       location_code: '',
       description: '',

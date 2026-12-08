@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { teamsApi } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
+import { toast } from '@/store/toast.store';
 import type { EmailChangeFormData, UserEditFormData } from '@/lib/validation';
 import type {
   EmailChangeVerification,
@@ -90,10 +91,12 @@ export function useUserDetailsActions({
         setFeedback({ type: 'success', message: 'User profile updated successfully.' });
         return true;
       } catch (err: unknown) {
+        const msg = extractErrorMessage(err, 'Failed to update user profile.');
         setFeedback({
           type: 'error',
-          message: extractErrorMessage(err, 'Failed to update user profile.'),
+          message: msg,
         });
+        toast.error(msg);
         return false;
       } finally {
         setIsSubmittingAction(false);
@@ -116,10 +119,12 @@ export function useUserDetailsActions({
         });
         return true;
       } catch (err: unknown) {
+        const msg = extractErrorMessage(err, 'Failed to initiate email change.');
         setFeedback({
           type: 'error',
-          message: extractErrorMessage(err, 'Failed to initiate email change.'),
+          message: msg,
         });
+        toast.error(msg);
         return false;
       } finally {
         setIsSubmittingEmail(false);

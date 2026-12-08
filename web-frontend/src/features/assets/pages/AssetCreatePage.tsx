@@ -101,7 +101,7 @@ export function AssetCreatePage() {
       created = await createMutation.mutateAsync(payload);
       setCreatedAsset(created);
     } catch (err) {
-      setSubmitError(extractApiErrorMessage(err));
+      toast.error(extractApiErrorMessage(err));
       return;
     }
 

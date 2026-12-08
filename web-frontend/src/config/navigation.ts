@@ -13,8 +13,9 @@ import {
   Layers,
   MapPin,
   Package,
-  Settings,
+  QrCode,
   ShieldCheck,
+  Sliders,
   User,
   Users,
   Wrench,
@@ -66,10 +67,10 @@ export interface NavigationConfig {
  * and omitted when showPlannedModules is false.
  */
 export const NAVIGATION_REGISTRY: NavigationItem[] = [
-  // ── 1. GLOBAL / DASHBOARD (ALL ROLES) ───────────────────────────────────────
+  // ── 1. DASHBOARD (ALL ROLES) ────────────────────────────────────────────────
   {
     id: 'dashboard-overview',
-    title: 'Overview',
+    title: 'Dashboard',
     icon: Layers,
     group: 'DASHBOARD',
     path: '/',
@@ -77,20 +78,49 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'active',
   },
 
-  // ── 2. PEOPLE & ACCESS (ADMIN) ──────────────────────────────────────────────
+  // ── 2. ASSETS ───────────────────────────────────────────────────────────────
   {
-    id: 'admin-team',
-    title: 'Team',
-    icon: Users,
-    group: 'PEOPLE & ACCESS',
+    id: 'assets-root',
+    title: 'Assets',
+    icon: Wrench,
+    group: 'ASSETS',
     status: 'active',
-    roles: ['ADMIN'],
+    children: [
+      {
+        id: 'resources-asset-master',
+        title: 'Assets Master',
+        icon: Wrench,
+        group: 'ASSETS',
+        path: '/assets',
+        exact: true,
+        requiredPermissions: ['assets.read'],
+        status: 'active',
+      },
+      {
+        id: 'resources-asset-qr',
+        title: 'Assets QR',
+        icon: QrCode,
+        group: 'ASSETS',
+        path: '/assets/qr',
+        requiredPermissions: ['assets.read'],
+        status: 'active',
+      },
+    ],
+  },
+
+  // ── 3. TEAMS ────────────────────────────────────────────────────────────────
+  {
+    id: 'teams-root',
+    title: 'Teams',
+    icon: Users,
+    group: 'TEAMS',
+    status: 'active',
     children: [
       {
         id: 'admin-users-invitations',
         title: 'Users',
         icon: User,
-        group: 'PEOPLE & ACCESS',
+        group: 'TEAMS',
         path: '/users',
         requiredPermissions: ['users.read', 'users.invite'],
         permissionMatch: 'any',
@@ -98,132 +128,67 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
         roles: ['ADMIN'],
       },
       {
-        id: 'admin-teams-members',
+        id: 'teams-members',
         title: 'Teams & Members',
         icon: Users,
-        group: 'PEOPLE & ACCESS',
+        group: 'TEAMS',
         path: '/teams',
         requiredPermissions: ['teams.read'],
         status: 'active',
-        roles: ['ADMIN'],
       },
     ],
   },
 
-  // ── 3. RESOURCES (MANAGER) ──────────────────────────────────────────────────
-  {
-    id: 'manager-team',
-    title: 'Team',
-    icon: Users,
-    group: 'RESOURCES',
-    status: 'active',
-    roles: ['MANAGER'],
-    children: [
-      {
-        id: 'manager-teams-members',
-        title: 'Teams & Members',
-        icon: Users,
-        group: 'RESOURCES',
-        path: '/teams',
-        requiredPermissions: ['teams.read'],
-        status: 'active',
-        roles: ['MANAGER'],
-      },
-    ],
-  },
-  // M9: Locations & Sites
-  {
-    id: 'resources-locations-sites',
-    title: 'Locations & Sites',
-    icon: MapPin,
-    group: 'RESOURCES',
-    path: '/locations',
-    requiredPermissions: ['locations.read'],
-    status: 'active',
-    roles: ['ADMIN', 'MANAGER'],
-  },
-  // M10: Assets / Asset Master
-  {
-    id: 'resources-asset-master',
-    title: 'Assets / Asset Master',
-    icon: Wrench,
-    group: 'RESOURCES',
-    path: '/assets',
-    requiredPermissions: ['assets.read'],
-    status: 'active',
-  },
-  // Documents
+  // ── 4. DOCUMENT (MAIN MENU) ─────────────────────────────────────────────────
   {
     id: 'resources-documents',
-    title: 'Documents',
+    title: 'Document',
     icon: FileText,
-    group: 'RESOURCES',
+    group: 'DOCUMENT',
     path: '/documents',
     requiredPermissions: ['documents.read'],
     status: 'active',
     roles: ['ADMIN', 'MANAGER'],
   },
-  // M15: Inventory (Active — permission-driven for ADMIN, MANAGER, and custom roles)
-  {
-    id: 'resources-parts-inventory',
-    title: 'Inventory',
-    icon: Package,
-    group: 'RESOURCES',
-    path: '/inventory',
-    requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
-    permissionMatch: 'any',
-    status: 'active',
-  },
 
-  // ── 4. TEAM (SUPERVISOR & OPERATOR) ─────────────────────────────────────────
+  // ── 5. CONFIGURATION ────────────────────────────────────────────────────────
   {
-    id: 'supervisor-teams-members',
-    title: 'Teams & Members',
-    icon: Users,
-    group: 'TEAM',
-    path: '/teams',
-    requiredPermissions: ['teams.read'],
+    id: 'configuration-root',
+    title: 'Configuration',
+    icon: Sliders,
+    group: 'CONFIGURATION',
     status: 'active',
-    roles: ['SUPERVISOR'],
-  },
-  {
-    id: 'operator-team-directory',
-    title: 'Team Directory',
-    icon: Users,
-    group: 'TEAM',
-    path: '/teams',
-    requiredPermissions: ['teams.read'],
-    status: 'active',
-    roles: ['TECHNICIAN'],
-  },
-
-  // ── 5. SETTINGS ────────────────────────────────────────────────────────────
-  {
-    id: 'settings-roles-permissions',
-    title: 'Roles & Permissions',
-    icon: ShieldCheck,
-    group: 'SETTINGS',
-    path: '/settings/roles',
-    requiredPermissions: ['rbac.roles.manage'],
-    status: 'active',
-  },
-  {
-    id: 'settings-location-types',
-    title: 'Location Types & Hierarchy',
-    icon: Layers,
-    group: 'SETTINGS',
-    path: '/settings/location-types',
-    requiredPermissions: ['location_types.manage'],
-    status: 'active',
-  },
-  {
-    id: 'settings',
-    title: 'Settings',
-    icon: Settings,
-    group: 'SETTINGS',
-    path: '/settings',
-    exact: true,
-    status: 'active',
+    children: [
+      {
+        id: 'settings-roles-permissions',
+        title: 'Roles & Permissions',
+        icon: ShieldCheck,
+        group: 'CONFIGURATION',
+        path: '/settings/roles',
+        requiredPermissions: ['rbac.roles.manage'],
+        status: 'active',
+      },
+      {
+        id: 'resources-locations-sites',
+        title: 'Location',
+        icon: MapPin,
+        group: 'CONFIGURATION',
+        path: '/locations',
+        requiredPermissions: ['locations.read'],
+        status: 'active',
+        roles: ['ADMIN', 'MANAGER'],
+      },
+      {
+        id: 'resources-parts-inventory',
+        title: 'Inventory',
+        icon: Package,
+        group: 'CONFIGURATION',
+        path: '/inventory',
+        requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
+        permissionMatch: 'any',
+        status: 'active',
+      },
+    ],
   },
 
   // ── 6. PLANNED ROADMAP MODULES (V1.3 MILESTONE ALIGNMENT) ───────────────────
@@ -415,10 +380,10 @@ export function getVisibleNavigation(
   // Canonical Taxonomy Group Order
   const groupOrder: string[] = [
     'DASHBOARD',
-    'PEOPLE & ACCESS',
-    'RESOURCES',
-    'TEAM',
-    'SETTINGS',
+    'ASSETS',
+    'TEAMS',
+    'DOCUMENT',
+    'CONFIGURATION',
     'COMING SOON',
   ];
 
