@@ -13,7 +13,10 @@ import {
   ChevronRight,
   DoorOpen,
   Edit3,
+  Eye,
   Factory,
+  Folder,
+  FolderOpen,
   FolderPlus,
   Layers3,
   Map,
@@ -26,6 +29,7 @@ import {
 } from 'lucide-react';
 import type {
   LocationLifecycleAction,
+  LocationStatus,
   LocationTreeNode as LocationTreeNodeType,
   LocationType,
 } from '@/features/locations/types/location.types';
@@ -38,6 +42,7 @@ export interface LocationTreeNodeProps {
   isFocused: boolean;
   onToggleExpand: (nodeId: string, e: React.MouseEvent) => void;
   onSelect: (nodeId: string) => void;
+  onView3D?: (nodeId: string) => void;
   onKeyDown: (e: React.KeyboardEvent, nodeId: string) => void;
   expandedIds: Set<string>;
   selectedId: string | null;
@@ -97,6 +102,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
   isFocused,
   onToggleExpand,
   onSelect,
+  onView3D,
   onKeyDown,
   expandedIds,
   selectedId,
@@ -287,7 +293,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
             )}
           </span>
 
-          {/* Compact Child Count Pill (e.g. 01, 02, or —) */}
+                    {/* Compact Child Count Pill (e.g. 01, 02, or —) */}
           {isDepthBoundaryNode ? (
             <span
               className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0"
@@ -309,6 +315,32 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
             >
               —
             </span>
+          )}
+
+          {/* Status indicator dot or pill */}
+          <span
+            className={`shrink-0 rounded border px-1.5 py-0.2 font-mono text-[9px] uppercase ${statusClass}`}
+            title={`Status: ${node.status}`}
+          >
+            {node.status}
+          </span>
+
+          {/* 3D Floor View Quick Button */}
+          {onView3D && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.stopPropagation();
+                onView3D(node.id);
+              }}
+              aria-label={`Open 3D view for ${node.name}`}
+              title={`Open 3D view for ${node.name}`}
+              data-testid={`tree-view-3d-${node.id}`}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-primary/15 hover:text-primary transition-colors"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           )}
 
           {/* Kebab Menu Trigger */}
@@ -343,8 +375,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
             </button>
           )}
         </div>
-      </div>
-
+        
       {menuPos &&
         createPortal(
           <div
@@ -471,6 +502,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
               isFocused={focusedId === child.id}
               onToggleExpand={onToggleExpand}
               onSelect={onSelect}
+              onView3D={onView3D}
               onKeyDown={onKeyDown}
               expandedIds={expandedIds}
               selectedId={selectedId}

@@ -31,6 +31,9 @@ export function resolvePageTitle(pathname: string): string {
   if (/^\/assets\/[^/]+$/.test(normalized)) {
     return 'Asset Details';
   }
+  if (normalized === '/locations/3d' || /^\/locations\/[^/]+\/3d$/.test(normalized)) {
+    return '3D Location Floor';
+  }
 
   const flattenNav = (items: typeof NAVIGATION_REGISTRY) => {
     const flat: typeof NAVIGATION_REGISTRY = [];
