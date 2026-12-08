@@ -17,8 +17,8 @@
 @layer base {
   :root {
     /* ── Industrial Volt — Light theme ────────────────────────────────────── */
-    --background: 0 0% 100%;
-    /* #FFFFFF White canvas */
+    --background: 220 18% 96%;
+    /* #F2F4F8 Cool canvas */
     --foreground: 222 28% 12%;
     /* #16202E Deep navy text */
 

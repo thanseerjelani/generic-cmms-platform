@@ -30,7 +30,6 @@ export function InvitationsPage() {
   // Invite modal
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [inviteError, setInviteError] = useState<string | null>(null);
 
   // Dev Token Display
   const [createdInvitation, setCreatedInvitation] = useState<InvitationOut | null>(null);
@@ -91,7 +90,6 @@ export function InvitationsPage() {
   const onInviteSubmit = async (data: UserInviteFormData) => {
     setIsSubmitting(true);
     setError(null);
-    setInviteError(null);
 
     try {
       const result = await usersApi.createInvitation({
@@ -103,15 +101,12 @@ export function InvitationsPage() {
       });
 
       setInviteModalOpen(false);
-      setInviteError(null);
       reset();
       setCreatedInvitation(result);
       await loadData();
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      const msg = errorObj.response?.data?.message || 'Failed to dispatch invitation.';
-      setInviteError(msg);
-      toast.error(msg);
+      setError(errorObj.response?.data?.message || 'Failed to dispatch invitation.');
     } finally {
       setIsSubmitting(false);
     }
@@ -343,11 +338,6 @@ export function InvitationsPage() {
 
             {/* Scrollable body */}
             <div className="overflow-y-auto flex-1 px-5 py-4">
-              {inviteError && (
-                <Alert type="error" title="Invitation Error" className="mb-4">
-                  {inviteError}
-                </Alert>
-              )}
               <form
                 id="invite-employee-form"
                 onSubmit={handleSubmit(onInviteSubmit)}

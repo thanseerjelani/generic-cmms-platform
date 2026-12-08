@@ -14,7 +14,6 @@ export const orgSetupSchema = z.object({
   address: z.string().optional(),
   default_work_order_priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
   require_work_order_approval: z.boolean().default(true),
-  working_days: z.array(z.number().int().min(1).max(7)).default([1, 2, 3, 4, 5]),
 });
 
 export type OrgSetupFormData = z.infer<typeof orgSetupSchema>;

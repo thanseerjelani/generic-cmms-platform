@@ -242,7 +242,7 @@ class IdentityRepository:
             mandatory_site_for_assets=mandatory_site_for_assets,
             only_allow_leaf_locations=only_allow_leaf_locations,
             allow_unassigned_members_to_contribute_to_work_order=allow_unassigned_members_to_contribute_to_work_order,
-            working_days=working_days if working_days is not None else [1, 2, 3, 4, 5],
+            working_days=working_days or [1, 2, 3, 4, 5],
             default_work_order_priority=default_work_order_priority,
             require_work_order_approval=require_work_order_approval,
             settings_json=settings_json or {},

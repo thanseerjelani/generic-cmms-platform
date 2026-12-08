@@ -119,13 +119,12 @@ describe('Stage B: Admin Roles & Permissions UI Suite', () => {
 
   // ── 1. Navigation & Access Control ──────────────────────────────────────────
   describe('1. Navigation & Access Control', () => {
-    it('user with rbac.roles.manage sees the navigation item under Configuration', () => {
+    it('user with rbac.roles.manage sees the navigation item', () => {
       const hasPerm = (p: string) => p === 'rbac.roles.manage';
       const groups = getVisibleNavigation(['ADMIN'], hasPerm);
-      const configGroup = groups.find((g) => g.group === 'CONFIGURATION');
-      const configParent = configGroup?.items.find((i) => i.title === 'Configuration');
+      const settingsGroup = groups.find((g) => g.group === 'SETTINGS');
 
-      const roleNavItem = configParent?.children?.find((i) => i.path === '/settings/roles');
+      const roleNavItem = settingsGroup?.items.find((i) => i.path === '/settings/roles');
       expect(roleNavItem).toBeDefined();
       expect(roleNavItem?.title).toBe('Roles & Permissions');
     });
@@ -133,21 +132,28 @@ describe('Stage B: Admin Roles & Permissions UI Suite', () => {
     it('user without rbac.roles.manage does NOT see the navigation item', () => {
       const hasPerm = (p: string) => p === 'users.read' || p === 'work_orders.read';
       const groups = getVisibleNavigation(['MANAGER'], hasPerm);
-      const configGroup = groups.find((g) => g.group === 'CONFIGURATION');
-      const configParent = configGroup?.items.find((i) => i.title === 'Configuration');
+      const settingsGroup = groups.find((g) => g.group === 'SETTINGS');
 
-      const roleNavItem = configParent?.children?.find((i) => i.path === '/settings/roles');
+      const roleNavItem = settingsGroup?.items.find((i) => i.path === '/settings/roles');
       expect(roleNavItem).toBeUndefined();
     });
 
     it('ADMIN user without rbac.roles.manage does NOT see the navigation item (no role shortcut)', () => {
       const hasPerm = (p: string) => p === 'users.read'; // Lacks rbac.roles.manage
       const groups = getVisibleNavigation(['ADMIN'], hasPerm);
-      const configGroup = groups.find((g) => g.group === 'CONFIGURATION');
-      const configParent = configGroup?.items.find((i) => i.title === 'Configuration');
+      const settingsGroup = groups.find((g) => g.group === 'SETTINGS');
 
-      const roleNavItem = configParent?.children?.find((i) => i.path === '/settings/roles');
+      const roleNavItem = settingsGroup?.items.find((i) => i.path === '/settings/roles');
       expect(roleNavItem).toBeUndefined();
+    });
+
+    it('settings navigation item has exact: true so it does not match /settings/roles', () => {
+      const hasPerm = (p: string) => p === 'rbac.roles.manage';
+      const groups = getVisibleNavigation(['ADMIN'], hasPerm);
+      const settingsGroup = groups.find((g) => g.group === 'SETTINGS');
+
+      const settingsItem = settingsGroup?.items.find((i) => i.path === '/settings');
+      expect(settingsItem?.exact).toBe(true);
     });
 
     it('direct route access is blocked by ProtectedRoute when permission is missing', () => {

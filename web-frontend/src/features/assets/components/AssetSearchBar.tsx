@@ -15,7 +15,6 @@ export interface AssetSearchBarProps {
   filtersOpen: boolean;
   onToggleFilters: () => void;
   activeFilterCount: number;
-  className?: string;
 }
 
 export const AssetSearchBar: React.FC<AssetSearchBarProps> = ({
@@ -27,7 +26,6 @@ export const AssetSearchBar: React.FC<AssetSearchBarProps> = ({
   filtersOpen,
   onToggleFilters,
   activeFilterCount,
-  className = '',
 }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +35,7 @@ export const AssetSearchBar: React.FC<AssetSearchBarProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`flex flex-col items-stretch gap-2 sm:flex-row sm:items-center ${className}`}
+      className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"
     >
       <div className="relative flex-1">
         <Search
@@ -48,7 +46,7 @@ export const AssetSearchBar: React.FC<AssetSearchBarProps> = ({
           type="text"
           value={searchInput}
           onChange={(e) => onSearchInputChange(e.target.value)}
-          placeholder="Search assets..."
+          placeholder="Search assets by name, code, description, manufacturer, model, or serial..."
           aria-label="Search assets"
           data-testid="asset-search-input"
           className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

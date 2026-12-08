@@ -48,7 +48,7 @@ export function useLocationFilters(
 ): UseLocationFiltersReturn {
   const {
     initialParentId = null,
-    initialPageSize = 10,
+    initialPageSize = 50,
     debounceMs = 350,
   } = options;
 

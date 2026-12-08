@@ -947,14 +947,13 @@ describe('MaintOps M9 Phase 5F — Bulk Import & Location Type Matrix Suite', ()
       expect(screen.getByRole('heading', { name: /Access Restricted/i })).toBeInTheDocument();
     });
 
-    it('includes Location in navigation config under CONFIGURATION group', () => {
-      const configRoot = NAVIGATION_REGISTRY.find((n: { id: string }) => n.id === 'configuration-root');
-      const item = configRoot?.children?.find((n: { id: string }) => n.id === 'resources-locations-sites');
+    it('includes Location Types & Hierarchy in navigation config under SETTINGS group', () => {
+      const item = NAVIGATION_REGISTRY.find((n: { id: string }) => n.id === 'settings-location-types');
       expect(item).toBeDefined();
-      expect(item?.title).toBe('Location');
-      expect(item?.group).toBe('CONFIGURATION');
-      expect(item?.path).toBe('/locations');
-      expect(item?.requiredPermissions).toContain('locations.read');
+      expect(item?.title).toBe('Location Types & Hierarchy');
+      expect(item?.group).toBe('SETTINGS');
+      expect(item?.path).toBe('/settings/location-types');
+      expect(item?.requiredPermissions).toContain('location_types.manage');
       expect(item?.status).toBe('active');
     });
 

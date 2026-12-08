@@ -251,41 +251,38 @@ describe('M9 Phase 5A — Location Foundation & API Layer', () => {
   });
 
   describe('Navigation Activation & Placement', () => {
-    it('activates Location under CONFIGURATION for MANAGER with locations.read', () => {
+    it('activates Locations & Sites under RESOURCES for MANAGER with locations.read', () => {
       const perms = ['locations.read', 'teams.read'];
       const groups = getVisibleNavigation(['MANAGER'], (p) => perms.includes(p));
 
-      const configGroup = groups.find((g) => g.group === 'CONFIGURATION');
-      expect(configGroup).toBeDefined();
+      const resGroup = groups.find((g) => g.group === 'RESOURCES');
+      expect(resGroup).toBeDefined();
 
-      const configParent = configGroup?.items.find((i) => i.title === 'Configuration');
-      const locItem = configParent?.children?.find((i) => i.title === 'Location');
+      const locItem = resGroup?.items.find((i) => i.title === 'Locations & Sites');
       expect(locItem).toBeDefined();
       expect(locItem?.status).toBe('active');
       expect(locItem?.path).toBe('/locations');
       expect(locItem?.requiredPermissions).toEqual(['locations.read']);
     });
 
-    it('activates Location under CONFIGURATION for ADMIN with locations.read', () => {
+    it('activates Locations & Sites under RESOURCES for ADMIN with locations.read', () => {
       const perms = ['locations.read', 'users.read'];
       const groups = getVisibleNavigation(['ADMIN'], (p) => perms.includes(p));
 
-      const configGroup = groups.find((g) => g.group === 'CONFIGURATION');
-      expect(configGroup).toBeDefined();
+      const resGroup = groups.find((g) => g.group === 'RESOURCES');
+      expect(resGroup).toBeDefined();
 
-      const configParent = configGroup?.items.find((i) => i.title === 'Configuration');
-      const locItem = configParent?.children?.find((i) => i.title === 'Location');
+      const locItem = resGroup?.items.find((i) => i.title === 'Locations & Sites');
       expect(locItem).toBeDefined();
       expect(locItem?.status).toBe('active');
     });
 
-    it('hides Location when user lacks locations.read', () => {
+    it('hides Locations & Sites when user lacks locations.read', () => {
       const perms = ['teams.read'];
       const groups = getVisibleNavigation(['MANAGER'], (p) => perms.includes(p));
 
-      const configGroup = groups.find((g) => g.group === 'CONFIGURATION');
-      const configParent = configGroup?.items.find((i) => i.title === 'Configuration');
-      const locItem = configParent?.children?.find((i) => i.title === 'Location');
+      const resGroup = groups.find((g) => g.group === 'RESOURCES');
+      const locItem = resGroup?.items.find((i) => i.title === 'Locations & Sites');
       expect(locItem).toBeUndefined();
     });
 

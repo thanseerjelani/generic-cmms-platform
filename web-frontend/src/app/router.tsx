@@ -7,7 +7,6 @@ import {
   AssetEditPage,
   AssetImportPage,
   AssetListPage,
-  AssetQrPage,
 } from '@/features/assets';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { OrganizationSetupPage } from '@/features/auth/pages/OrganizationSetupPage';
@@ -101,11 +100,6 @@ const router = createBrowserRouter([
             path: '/assets',
             element: <ProtectedRoute requiredPermission="assets.read" />,
             children: [{ index: true, element: <AssetListPage /> }],
-          },
-          {
-            path: '/assets/qr',
-            element: <ProtectedRoute requiredPermission="assets.read" />,
-            children: [{ index: true, element: <AssetQrPage /> }],
           },
           {
             path: '/assets/new',

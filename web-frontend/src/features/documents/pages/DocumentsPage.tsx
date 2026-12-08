@@ -10,6 +10,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Plus,
   RefreshCw,
@@ -18,20 +20,18 @@ import {
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { TablePagination } from '@/components/ui/TablePagination';
-import { DocumentCategoryView } from '@/features/documents/components/DocumentCategoryView';
 import { DocumentGridView } from '@/features/documents/components/DocumentGridView';
 import { DocumentListView } from '@/features/documents/components/DocumentListView';
 import { DocumentSummaryCards } from '@/features/documents/components/DocumentSummaryCards';
 import { DocumentToolbar } from '@/features/documents/components/DocumentToolbar';
-import {
-  DocumentViewSelector,
-  type DocumentViewMode,
-} from '@/features/documents/components/DocumentViewSelector';
 import { DocumentDetailModal } from '@/features/documents/components/dialogs/DocumentDetailModal';
 import { EditDocumentModal } from '@/features/documents/components/dialogs/EditDocumentModal';
 import { UploadDocumentModal } from '@/features/documents/components/dialogs/UploadDocumentModal';
 import { useDeleteDocumentMutation } from '@/features/documents/hooks/useDocumentMutations';
+import {
+  useDocumentAssetOptionsQuery,
+  useDocumentUserOptionsQuery,
+} from '@/features/documents/hooks/useDocumentPickerOptions';
 import {
   useDocumentsQuery,
   useDocumentSummaryQuery,
@@ -40,6 +40,7 @@ import type {
   DocumentItem,
   DocumentScope,
   DocumentSummaryCardId,
+  DocumentViewMode,
 } from '@/features/documents/types/document.types';
 import {
   DEFAULT_VISIBLE_SUMMARY_CARDS,
@@ -58,14 +59,17 @@ export function DocumentsPage() {
   // Local UI state
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [documentType, setDocumentType] = useState('');
+  const [assetId, setAssetId] = useState('');
+  const [assignedUserId, setAssignedUserId] = useState('');
   const [scope, setScope] = useState<DocumentScope | undefined>(undefined);
+  const [viewMode, setViewMode] = useState<DocumentViewMode>('list');
   const [visibleSummaryCards, setVisibleSummaryCards] = useState<DocumentSummaryCardId[]>(() => [
     ...DEFAULT_VISIBLE_SUMMARY_CARDS,
   ]);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [viewMode, setViewMode] = useState<DocumentViewMode>('table');
+  const [pageSize, setPageSize] = useState(20);
 
   // Dialog & action state
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -87,22 +91,33 @@ export function DocumentsPage() {
     () => ({
       search: debouncedSearch || undefined,
       document_type: documentType || undefined,
+      asset_id: assetId || undefined,
+      assigned_user_id: assignedUserId || undefined,
       scope,
       page,
       page_size: pageSize,
     }),
-    [debouncedSearch, documentType, scope, page, pageSize]
+    [debouncedSearch, documentType, assetId, assignedUserId, scope, page, pageSize]
   );
 
   const documentsQuery = useDocumentsQuery(queryParams);
   const summaryQuery = useDocumentSummaryQuery();
+  const assetsPickerQuery = useDocumentAssetOptionsQuery(filtersOpen);
+  const usersPickerQuery = useDocumentUserOptionsQuery(filtersOpen);
   const deleteMutation = useDeleteDocumentMutation();
 
   const documents = documentsQuery.data?.items ?? [];
   const total = documentsQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  const hasActiveFilters = Boolean(documentType || scope);
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (documentType) count += 1;
+    if (assetId) count += 1;
+    if (assignedUserId) count += 1;
+    if (scope) count += 1;
+    return count;
+  }, [documentType, assetId, assignedUserId, scope]);
 
   const handleToggleSummaryCard = useCallback((cardId: DocumentSummaryCardId) => {
     setVisibleSummaryCards((prev) => {
@@ -121,6 +136,8 @@ export function DocumentsPage() {
 
   const handleClearFilters = useCallback(() => {
     setDocumentType('');
+    setAssetId('');
+    setAssignedUserId('');
     setScope(undefined);
     setPage(1);
   }, []);
@@ -160,7 +177,38 @@ export function DocumentsPage() {
 
   return (
     <div className="space-y-5">
-      {/* 5-Card KPI Summary Strip + Card Visibility Selector & Actions */}
+      {/* Page Header & Primary Actions */}
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-muted-foreground">
+          Manage organization documents, technical manuals, and linked asset records.
+        </p>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Refresh
+          </Button>
+          {canCreate && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setUploadModalOpen(true)}
+              leftIcon={<Plus className="h-4 w-4" />}
+              data-testid="open-upload-document-btn"
+            >
+              Upload Document
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* 5-Card KPI Summary Strip + Card Visibility Selector */}
       <DocumentSummaryCards
         summary={summaryQuery.data}
         isLoading={summaryQuery.isLoading}
@@ -171,42 +219,37 @@ export function DocumentsPage() {
         onToggleCard={handleToggleSummaryCard}
         activeScope={scope}
         onScopeSelect={handleScopeSelect}
-        headerActions={
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            >
-              Refresh
-            </Button>
-            {canCreate && (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setUploadModalOpen(true)}
-                leftIcon={<Plus className="h-4 w-4" />}
-                data-testid="open-upload-document-btn"
-              >
-                Upload Document
-              </Button>
-            )}
-          </div>
-        }
       />
 
-      {/* Search & Filters */}
+      {/* Search, Filters & View Mode Switcher */}
       <DocumentToolbar
         search={searchInput}
         onSearchChange={setSearchInput}
+        filtersOpen={filtersOpen}
+        onToggleFilters={() => setFiltersOpen((prev) => !prev)}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
         documentType={documentType}
         onDocumentTypeChange={(val) => {
           setDocumentType(val);
           setPage(1);
         }}
+        assetId={assetId}
+        onAssetIdChange={(val) => {
+          setAssetId(val);
+          setPage(1);
+        }}
+        assignedUserId={assignedUserId}
+        onAssignedUserIdChange={(val) => {
+          setAssignedUserId(val);
+          setPage(1);
+        }}
+        scope={scope}
+        onScopeChange={handleScopeSelect}
+        onClearFilters={handleClearFilters}
+        activeFilterCount={activeFilterCount}
+        assets={assetsPickerQuery.data ?? []}
+        users={usersPickerQuery.data ?? []}
       />
 
       {/* List Query Error */}
@@ -215,29 +258,6 @@ export function DocumentsPage() {
           {extractApiErrorMessage(documentsQuery.error, 'An error occurred while loading documents.')}
         </Alert>
       )}
-
-      {/* Documents Count & View Mode Selector */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-base font-bold text-foreground">
-            Documents{' '}
-            <span
-              className="font-mono text-sm font-semibold tabular-nums text-muted-foreground"
-              data-testid="documents-count-header"
-            >
-              ({documents.length} of {total.toLocaleString()})
-            </span>
-          </h2>
-          {documentsQuery.isFetching && !documentsQuery.isLoading && (
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-primary">
-              <RefreshCw className="h-3 w-3 animate-spin" />
-              Updating
-            </span>
-          )}
-        </div>
-
-        <DocumentViewSelector value={viewMode} onChange={setViewMode} />
-      </div>
 
       {/* Content Area */}
       {documentsQuery.isLoading && documents.length === 0 ? (
@@ -268,12 +288,12 @@ export function DocumentsPage() {
           </div>
           <h3 className="text-sm font-semibold text-foreground">No documents found</h3>
           <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            {debouncedSearch || hasActiveFilters
+            {debouncedSearch || activeFilterCount > 0
               ? 'Try adjusting your search query or clearing active filters.'
               : 'Upload your first document or select multiple files to get started.'}
           </p>
           <div className="mt-4 flex items-center gap-2">
-            {(debouncedSearch || hasActiveFilters) && (
+            {(debouncedSearch || activeFilterCount > 0) && (
               <Button
                 type="button"
                 variant="outline"
@@ -299,94 +319,83 @@ export function DocumentsPage() {
             )}
           </div>
         </div>
-      ) : viewMode === 'table' ? (
-        <DocumentListView
-          documents={documents}
-          page={page}
-          pageSize={pageSize}
-          canUpdate={canUpdate}
-          canDelete={canDelete}
-          downloadingId={downloadingId}
-          onDownload={handleDownload}
-          onView={setViewingDocument}
-          onEdit={setEditingDocument}
-          onDelete={setDeletingDocument}
-          paginationFooter={
-            total > 0 ? (
-              <TablePagination
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                totalPages={totalPages}
-                onPageChange={setPage}
-                onPageSizeChange={(nextSize) => {
-                  setPageSize(nextSize);
-                  setPage(1);
-                }}
-                selectAriaLabel="Documents per page"
-              />
-            ) : undefined
-          }
-        />
-      ) : viewMode === 'grid' ? (
-        <div className="space-y-4">
-          <DocumentGridView
-            documents={documents}
-            canUpdate={canUpdate}
-            canDelete={canDelete}
-            downloadingId={downloadingId}
-            onDownload={handleDownload}
-            onView={setViewingDocument}
-            onEdit={setEditingDocument}
-            onDelete={setDeletingDocument}
-          />
-          {total > 0 && (
-            <div className="rounded-md border border-border bg-card overflow-hidden">
-              <TablePagination
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                totalPages={totalPages}
-                onPageChange={setPage}
-                onPageSizeChange={(nextSize) => {
-                  setPageSize(nextSize);
-                  setPage(1);
-                }}
-                selectAriaLabel="Documents per page"
-              />
-            </div>
-          )}
-        </div>
       ) : (
-        <div className="space-y-4">
-          <DocumentCategoryView
-            documents={documents}
-            totalMatching={total}
-            canUpdate={canUpdate}
-            canDelete={canDelete}
-            downloadingId={downloadingId}
-            onDownload={handleDownload}
-            onView={setViewingDocument}
-            onEdit={setEditingDocument}
-            onDelete={setDeletingDocument}
-          />
-          {total > 0 && (
-            <div className="rounded-md border border-border bg-card overflow-hidden">
-              <TablePagination
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                totalPages={totalPages}
-                onPageChange={setPage}
-                onPageSizeChange={(nextSize) => {
-                  setPageSize(nextSize);
-                  setPage(1);
-                }}
-                selectAriaLabel="Documents per page"
-              />
+        <>
+          {viewMode === 'list' ? (
+            <DocumentListView
+              documents={documents}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              downloadingId={downloadingId}
+              onDownload={handleDownload}
+              onView={setViewingDocument}
+              onEdit={setEditingDocument}
+              onDelete={setDeletingDocument}
+            />
+          ) : (
+            <DocumentGridView
+              documents={documents}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
+              downloadingId={downloadingId}
+              onDownload={handleDownload}
+              onView={setViewingDocument}
+              onEdit={setEditingDocument}
+              onDelete={setDeletingDocument}
+            />
+          )}
+
+          {/* Pagination */}
+          {total > pageSize && (
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>Rows per page:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  aria-label="Documents per page"
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+                <span className="font-mono tabular-nums">
+                  ({total.toLocaleString()} total)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  Page {page} of {totalPages}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    aria-label="Previous page"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    aria-label="Next page"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
-        </div>
+        </>
       )}
 
       {/* Dialogs */}

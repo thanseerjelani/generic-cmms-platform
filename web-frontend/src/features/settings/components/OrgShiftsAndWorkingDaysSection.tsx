@@ -3,31 +3,92 @@
  * configuration rendered inside Settings -> Organization Profile.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Clock, Edit2, Plus, Power, Trash2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Calendar, Check, Clock, Edit2, Plus, Power, Trash2, X } from 'lucide-react';
 
 import { Alert } from '@/components/feedback/Alert';
-import { ORG_WEEKDAYS } from '@/components/forms/WorkingDaysSelector';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
+import { organizationApi } from '@/lib/api/organization.api';
 import { shiftsApi } from '@/lib/api/shifts.api';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
 import type { OrganizationSettings, Shift } from '@/types/api';
 
-const WEEKDAYS = ORG_WEEKDAYS;
+const WEEKDAYS: { id: number; short: string; full: string }[] = [
+  { id: 1, short: 'Mon', full: 'Monday' },
+  { id: 2, short: 'Tue', full: 'Tuesday' },
+  { id: 3, short: 'Wed', full: 'Wednesday' },
+  { id: 4, short: 'Thu', full: 'Thursday' },
+  { id: 5, short: 'Fri', full: 'Friday' },
+  { id: 6, short: 'Sat', full: 'Saturday' },
+  { id: 7, short: 'Sun', full: 'Sunday' },
+];
 
 export interface OrgShiftsAndWorkingDaysSectionProps {
   settings: OrganizationSettings | null;
+  onSettingsUpdated: (updated: OrganizationSettings) => void;
 }
 
 export const OrgShiftsAndWorkingDaysSection: React.FC<OrgShiftsAndWorkingDaysSectionProps> = ({
   settings,
+  onSettingsUpdated,
 }) => {
   const { hasPermission } = useAuthStore();
+  const canManageSettings = hasPermission('organization.settings.manage');
   const canReadShifts = hasPermission('shifts.read');
   const canManageShifts = hasPermission('shifts.manage');
+
+  // ── Organization Working Days state ────────────────────────────────────────
+  const [selectedWorkingDays, setSelectedWorkingDays] = useState<number[]>(
+    () => settings?.working_days ?? [1, 2, 3, 4, 5]
+  );
+  const [isSavingWorkingDays, setIsSavingWorkingDays] = useState(false);
+
+  useEffect(() => {
+    if (settings?.working_days) {
+      setSelectedWorkingDays([...settings.working_days].sort((a, b) => a - b));
+    }
+  }, [settings?.working_days]);
+
+  const workingDaysDirty = useMemo(() => {
+    const saved = [...(settings?.working_days ?? [1, 2, 3, 4, 5])].sort((a, b) => a - b);
+    const current = [...selectedWorkingDays].sort((a, b) => a - b);
+    return JSON.stringify(saved) !== JSON.stringify(current);
+  }, [settings?.working_days, selectedWorkingDays]);
+
+  const toggleOrgWorkingDay = (dayId: number) => {
+    if (!canManageSettings) return;
+    setSelectedWorkingDays((prev) =>
+      prev.includes(dayId)
+        ? prev.filter((d) => d !== dayId)
+        : [...prev, dayId].sort((a, b) => a - b)
+    );
+  };
+
+  const handleSaveWorkingDays = async () => {
+    setIsSavingWorkingDays(true);
+    try {
+      const updated = await organizationApi.updateSettings({
+        working_days: selectedWorkingDays,
+      });
+      onSettingsUpdated(updated);
+      toast.success('Organization working days updated.');
+    } catch {
+      toast.error('Failed to update organization working days.');
+    } finally {
+      setIsSavingWorkingDays(false);
+    }
+  };
+
+  const workingWeekSummary = useMemo(() => {
+    if (selectedWorkingDays.length === 0) {
+      return 'No working days selected — reminders stay on their exact day.';
+    }
+    const names = WEEKDAYS.filter((d) => selectedWorkingDays.includes(d.id)).map((d) => d.full);
+    return `Working week: ${names.join(', ')}.`;
+  }, [selectedWorkingDays]);
 
   // ── Global Shifts state ────────────────────────────────────────────────────
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -76,8 +137,7 @@ export const OrgShiftsAndWorkingDaysSection: React.FC<OrgShiftsAndWorkingDaysSec
     setStartTime('08:00');
     setEndTime('17:00');
     setCrossesMidnight(false);
-    const defaultDays = settings?.working_days ?? [1, 2, 3, 4, 5];
-    setShiftDays(defaultDays.length > 0 ? [...defaultDays] : [1, 2, 3, 4, 5]);
+    setShiftDays(selectedWorkingDays.length > 0 ? [...selectedWorkingDays] : [1, 2, 3, 4, 5]);
     setShiftStatus('ACTIVE');
     setShiftFormError(null);
     setShiftModalOpen(true);
@@ -178,6 +238,77 @@ export const OrgShiftsAndWorkingDaysSection: React.FC<OrgShiftsAndWorkingDaysSec
 
   return (
     <div className="space-y-6">
+      {/* ── Organization Working Days Card ──────────────────────────────────── */}
+      <div
+        className="w-full rounded-lg border border-border bg-card p-6 space-y-4"
+        data-testid="org-working-days-card"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Calendar className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Working Days</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              The days this organization works. A reminder that falls on a day outside these moves
+              forward to the next working day. Leave all unticked to keep reminders exactly where
+              they fall.
+            </p>
+          </div>
+
+          {canManageSettings && workingDaysDirty && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              isLoading={isSavingWorkingDays}
+              onClick={handleSaveWorkingDays}
+              data-testid="save-working-days-btn"
+              className="shrink-0"
+            >
+              Save Working Days
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          {WEEKDAYS.map((day) => {
+            const checked = selectedWorkingDays.includes(day.id);
+            return (
+              <button
+                key={day.id}
+                type="button"
+                role="checkbox"
+                aria-checked={checked}
+                disabled={!canManageSettings || isSavingWorkingDays}
+                onClick={() => toggleOrgWorkingDay(day.id)}
+                data-testid={`org-working-day-${day.short.toLowerCase()}`}
+                className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${
+                  checked
+                    ? 'border-primary/40 bg-primary/10 text-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:bg-muted/40'
+                }`}
+              >
+                <span
+                  className={`flex h-4 w-4 items-center justify-center rounded border ${
+                    checked
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-muted-foreground/50 bg-background'
+                  }`}
+                >
+                  {checked && <Check className="h-3 w-3" strokeWidth={3} />}
+                </span>
+                <span>{day.short}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-xs text-muted-foreground" data-testid="org-working-week-summary">
+          {workingWeekSummary}
+        </p>
+      </div>
+
       {/* ── Global Shifts Card ──────────────────────────────────────────────── */}
       {canReadShifts && (
         <div

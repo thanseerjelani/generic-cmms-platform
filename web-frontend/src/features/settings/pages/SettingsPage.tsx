@@ -13,7 +13,6 @@ import {
   TextField,
   TextareaField,
 } from '@/components/forms';
-import { WorkingDaysSelector } from '@/components/forms/WorkingDaysSelector';
 import { Button } from '@/components/ui/Button';
 import { PagePillTabs } from '@/components/ui/PillNav';
 import { OrgShiftsAndWorkingDaysSection } from '@/features/settings/components/OrgShiftsAndWorkingDaysSection';
@@ -65,7 +64,6 @@ export function SettingsPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditingOrgProfile, setIsEditingOrgProfile] = useState(false);
-  const [workingDaysDraft, setWorkingDaysDraft] = useState<number[]>([1, 2, 3, 4, 5]);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   );
@@ -120,9 +118,6 @@ export function SettingsPage() {
 
         if (settData.status === 'fulfilled' && settData.value) {
           setSettings(settData.value);
-          setWorkingDaysDraft(
-            [...(settData.value.working_days ?? [1, 2, 3, 4, 5])].sort((a, b) => a - b),
-          );
           policyForm.reset({
             default_work_order_priority:
               (settData.value.default_work_order_priority as
@@ -156,7 +151,6 @@ export function SettingsPage() {
       address: profile.address || '',
       timezone: profile.timezone,
     });
-    setWorkingDaysDraft([...(settings?.working_days ?? [1, 2, 3, 4, 5])].sort((a, b) => a - b));
     setIsEditingOrgProfile(true);
   };
 
@@ -168,7 +162,6 @@ export function SettingsPage() {
         timezone: profile.timezone,
       });
     }
-    setWorkingDaysDraft([...(settings?.working_days ?? [1, 2, 3, 4, 5])].sort((a, b) => a - b));
     setIsEditingOrgProfile(false);
   };
 
@@ -181,18 +174,6 @@ export function SettingsPage() {
         timezone: data.timezone,
       });
       setProfile(updated);
-
-      if (canManageSettings) {
-        const savedDays = [...(settings?.working_days ?? [1, 2, 3, 4, 5])].sort((a, b) => a - b);
-        const draftDays = [...workingDaysDraft].sort((a, b) => a - b);
-        if (JSON.stringify(savedDays) !== JSON.stringify(draftDays)) {
-          const updatedSettings = await organizationApi.updateSettings({
-            working_days: draftDays,
-          });
-          setSettings(updatedSettings);
-        }
-      }
-
       setIsEditingOrgProfile(false);
       setFeedback({ type: 'success', message: 'Organization profile updated successfully.' });
     } catch (err: unknown) {
@@ -450,20 +431,12 @@ export function SettingsPage() {
               </div>
             </div>
           )}
-
-          <WorkingDaysSelector
-            variant="inline"
-            value={
-              isEditingOrgProfile
-                ? workingDaysDraft
-                : (settings?.working_days ?? [1, 2, 3, 4, 5])
-            }
-            onChange={setWorkingDaysDraft}
-            disabled={!isEditingOrgProfile || !canManageSettings || profileForm.formState.isSubmitting}
-          />
           </div>
 
-          <OrgShiftsAndWorkingDaysSection settings={settings} />
+          <OrgShiftsAndWorkingDaysSection
+            settings={settings}
+            onSettingsUpdated={setSettings}
+          />
         </div>
       )}
 

@@ -1,21 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OrgShiftsAndWorkingDaysSection } from '@/features/settings/components/OrgShiftsAndWorkingDaysSection';
-import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { organizationApi } from '@/lib/api/organization.api';
 import { shiftsApi } from '@/lib/api/shifts.api';
 import { useAuthStore } from '@/store/auth.store';
-import type { OrganizationProfile, OrganizationSettings, Shift } from '@/types/api';
+import type { OrganizationSettings, Shift } from '@/types/api';
 
 vi.mock('@/lib/api/organization.api', () => ({
   organizationApi: {
-    getProfile: vi.fn(),
-    updateProfile: vi.fn(),
-    getSettings: vi.fn(),
     updateSettings: vi.fn(),
-    listPermissions: vi.fn(),
   },
 }));
 
@@ -27,23 +21,6 @@ vi.mock('@/lib/api/shifts.api', () => ({
     deleteShift: vi.fn(),
   },
 }));
-
-const baseProfile: OrganizationProfile = {
-  id: 'org-1',
-  organization_code: 'ORG01',
-  name: 'Acme Plant',
-  industry: 'Manufacturing',
-  country_code: 'IN',
-  timezone: 'Asia/Kolkata',
-  currency_code: 'INR',
-  organization_type: 'PRIVATE',
-  estimated_team_size_range: '11-50',
-  organization_age_years: null,
-  website: 'https://acme.example.com',
-  address: 'Plot 12, Industrial Estate',
-  status: 'ACTIVE',
-  created_at: '2026-01-01T00:00:00Z',
-};
 
 const baseSettings: OrganizationSettings = {
   organization_id: 'org-1',
@@ -73,7 +50,7 @@ const sampleShifts: Shift[] = [
   },
 ];
 
-describe('SettingsPage Organization Profile Working Days & Global Shifts', () => {
+describe('OrgShiftsAndWorkingDaysSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useAuthStore.getState().setSession(
@@ -86,63 +63,62 @@ describe('SettingsPage Organization Profile Working Days & Global Shifts', () =>
         status: 'ACTIVE',
         roles: ['ADMIN'],
         effective_permissions: [
-          'organization.profile.read',
-          'organization.profile.manage',
           'organization.settings.manage',
           'shifts.read',
           'shifts.manage',
         ],
       },
       'token-123',
-      [
-        'organization.profile.read',
-        'organization.profile.manage',
-        'organization.settings.manage',
-        'shifts.read',
-        'shifts.manage',
-      ]
+      ['organization.settings.manage', 'shifts.read', 'shifts.manage']
     );
-    vi.mocked(organizationApi.getProfile).mockResolvedValue(baseProfile);
-    vi.mocked(organizationApi.getSettings).mockResolvedValue(baseSettings);
     vi.mocked(shiftsApi.listShifts).mockResolvedValue(sampleShifts);
   });
 
-  it('keeps working days read-only until Edit is clicked and saves changes with Organization Profile', async () => {
+  it('renders working days summary and saves updated working days', async () => {
+    const onSettingsUpdated = vi.fn();
     const updatedSettings: OrganizationSettings = {
       ...baseSettings,
       working_days: [1, 2, 3, 4, 5, 6],
     };
-    vi.mocked(organizationApi.updateProfile).mockResolvedValue(baseProfile);
     vi.mocked(organizationApi.updateSettings).mockResolvedValue(updatedSettings);
 
     render(
-      <MemoryRouter initialEntries={['/settings?tab=profile']}>
-        <SettingsPage />
-      </MemoryRouter>
+      <OrgShiftsAndWorkingDaysSection
+        settings={baseSettings}
+        onSettingsUpdated={onSettingsUpdated}
+      />
     );
 
-    await waitFor(() => {
-      expect(screen.getByTestId('org-working-days-card')).toBeInTheDocument();
-    });
+    expect(screen.getByTestId('org-working-week-summary')).toHaveTextContent(
+      'Working week: Monday, Tuesday, Wednesday, Thursday, Friday.'
+    );
 
-    const satCheckbox = screen.getByTestId('org-working-day-sat');
-    expect(satCheckbox).toBeDisabled();
-    expect(satCheckbox).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByTestId('org-working-day-sat'));
+    expect(screen.getByTestId('org-working-week-summary')).toHaveTextContent(
+      'Working week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday.'
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
-
-    expect(satCheckbox).not.toBeDisabled();
-    fireEvent.click(satCheckbox);
-    expect(satCheckbox).toHaveAttribute('aria-checked', 'true');
-
-    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    fireEvent.click(screen.getByTestId('save-working-days-btn'));
 
     await waitFor(() => {
-      expect(organizationApi.updateProfile).toHaveBeenCalled();
       expect(organizationApi.updateSettings).toHaveBeenCalledWith({
         working_days: [1, 2, 3, 4, 5, 6],
       });
+      expect(onSettingsUpdated).toHaveBeenCalledWith(updatedSettings);
     });
+  });
+
+  it('shows unticked reminder note when all working days are cleared', () => {
+    render(
+      <OrgShiftsAndWorkingDaysSection
+        settings={{ ...baseSettings, working_days: [] }}
+        onSettingsUpdated={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('org-working-week-summary')).toHaveTextContent(
+      'No working days selected — reminders stay on their exact day.'
+    );
   });
 
   it('lists global shifts and creates a new global shift', async () => {
@@ -156,7 +132,12 @@ describe('SettingsPage Organization Profile Working Days & Global Shifts', () =>
       crosses_midnight: true,
     });
 
-    render(<OrgShiftsAndWorkingDaysSection settings={baseSettings} />);
+    render(
+      <OrgShiftsAndWorkingDaysSection
+        settings={baseSettings}
+        onSettingsUpdated={vi.fn()}
+      />
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Day Shift')).toBeInTheDocument();
