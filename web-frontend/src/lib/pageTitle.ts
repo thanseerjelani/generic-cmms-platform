@@ -31,6 +31,9 @@ export function resolvePageTitle(pathname: string): string {
   if (/^\/assets\/[^/]+$/.test(normalized)) {
     return 'Asset Details';
   }
+  if (normalized === '/locations/isometric' || /^\/locations\/[^/]+\/isometric$/.test(normalized)) {
+    return 'Isometric Floor View';
+  }
 
   const flattenNav = (items: typeof NAVIGATION_REGISTRY) => {
     const flat: typeof NAVIGATION_REGISTRY = [];

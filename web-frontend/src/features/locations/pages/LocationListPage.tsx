@@ -9,7 +9,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Plus, RefreshCw, Upload } from 'lucide-react';
+import { Layers, MapPin, Plus, RefreshCw, Upload } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/store/auth.store';
@@ -141,6 +141,23 @@ export function LocationListPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() =>
+              navigate(
+                selectedParentId
+                  ? `/locations/${selectedParentId}/isometric`
+                  : '/locations/isometric',
+              )
+            }
+            leftIcon={<Layers className="h-3.5 w-3.5" />}
+            title="Open Isometric Shopfloor View"
+            data-testid="locations-isometric-btn"
+          >
+            Isometric View
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleRefreshAll}
             isLoading={isLocationsFetching && !isLocationsLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -197,6 +214,7 @@ export function LocationListPage() {
             isError={isTreeError}
             selectedLocationId={selectedParentId}
             onSelectLocation={handleSelectTreeNode}
+            onViewIsometric={(id) => navigate(`/locations/${id}/isometric`)}
             onRefresh={refetchTree}
             className="h-full"
           />

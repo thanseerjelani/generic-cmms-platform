@@ -16,6 +16,7 @@ import {
   Edit3,
   FolderTree,
   GitBranch,
+  Layers,
   MapPin,
   Move,
   Play,
@@ -190,6 +191,17 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(`/locations/${location.id}/isometric`)}
+            leftIcon={<Layers className="h-3.5 w-3.5" />}
+            data-testid="header-isometric-view-btn"
+            title="Open Isometric Shopfloor View for this location"
+          >
+            Isometric View
+          </Button>
+
           {/* Subtree actions */}
           {location.status === 'ACTIVE' && canDeactivateSubtree && onOpenSubtreeDeactivate && (
             <Button

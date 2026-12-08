@@ -16,6 +16,7 @@ export interface LocationTreeProps {
   isError?: boolean;
   selectedLocationId: string | null;
   onSelectLocation: (locationId: string | null) => void;
+  onViewIsometric?: (locationId: string) => void;
   onRefresh?: () => void;
   className?: string;
 }
@@ -85,6 +86,7 @@ export const LocationTree: React.FC<LocationTreeProps> = ({
   isError,
   selectedLocationId,
   onSelectLocation,
+  onViewIsometric,
   onRefresh,
   className = '',
 }) => {
@@ -380,6 +382,7 @@ export const LocationTree: React.FC<LocationTreeProps> = ({
                 isFocused={focusedId === root.id}
                 onToggleExpand={handleToggleExpand}
                 onSelect={handleSelect}
+                onViewIsometric={onViewIsometric}
                 onKeyDown={handleKeyDown}
                 expandedIds={expandedIds}
                 selectedId={selectedLocationId}

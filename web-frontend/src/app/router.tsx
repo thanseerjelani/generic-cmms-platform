@@ -28,6 +28,7 @@ import {
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
 import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
 import { LocationImportPage } from '@/features/locations/pages/LocationImportPage';
+import { LocationIsometricPage } from '@/features/location-isometric';
 import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
 import { CreateRolePage } from '@/features/roles/pages/CreateRolePage';
@@ -95,6 +96,16 @@ const router = createBrowserRouter([
             path: '/locations',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationListPage /> }],
+          },
+          {
+            path: '/locations/isometric',
+            element: <ProtectedRoute requiredPermission="locations.read" />,
+            children: [{ index: true, element: <LocationIsometricPage /> }],
+          },
+          {
+            path: '/locations/:locationId/isometric',
+            element: <ProtectedRoute requiredPermission="locations.read" />,
+            children: [{ index: true, element: <LocationIsometricPage /> }],
           },
           {
             path: '/assets',

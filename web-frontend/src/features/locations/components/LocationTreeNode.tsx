@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { ChevronDown, ChevronRight, Folder, FolderOpen, MapPin } from 'lucide-react';
+import { ChevronDown, ChevronRight, Folder, FolderOpen, Layers, MapPin } from 'lucide-react';
 import type { LocationStatus, LocationTreeNode as LocationTreeNodeType } from '@/features/locations/types/location.types';
 
 export interface LocationTreeNodeProps {
@@ -15,6 +15,7 @@ export interface LocationTreeNodeProps {
   isFocused: boolean;
   onToggleExpand: (nodeId: string, e: React.MouseEvent) => void;
   onSelect: (nodeId: string) => void;
+  onViewIsometric?: (nodeId: string) => void;
   onKeyDown: (e: React.KeyboardEvent, nodeId: string) => void;
   expandedIds: Set<string>;
   selectedId: string | null;
@@ -35,6 +36,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
   isFocused,
   onToggleExpand,
   onSelect,
+  onViewIsometric,
   onKeyDown,
   expandedIds,
   selectedId,
@@ -169,6 +171,24 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
           </span>
         )}
 
+        {/* Quick Isometric View icon */}
+        {onViewIsometric && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onViewIsometric(node.id);
+            }}
+            data-testid={`tree-view-isometric-${node.id}`}
+            title={`View ${node.name} in Isometric Floor`}
+            aria-label={`View ${node.name} in Isometric Floor`}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-70 transition-colors hover:bg-primary/15 hover:text-primary hover:opacity-100 group-hover:opacity-100"
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+
         {/* Status indicator dot or pill */}
         <span
           className={`shrink-0 rounded border px-1.5 py-0.2 font-mono text-[9px] uppercase ${statusClass}`}
@@ -191,6 +211,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
               isFocused={focusedId === child.id}
               onToggleExpand={onToggleExpand}
               onSelect={onSelect}
+              onViewIsometric={onViewIsometric}
               onKeyDown={onKeyDown}
               expandedIds={expandedIds}
               selectedId={selectedId}
