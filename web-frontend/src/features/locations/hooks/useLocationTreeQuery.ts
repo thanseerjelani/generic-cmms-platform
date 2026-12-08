@@ -17,10 +17,11 @@ export interface UseLocationTreeQueryOptions {
 
 export function useLocationTreeQuery(options: UseLocationTreeQueryOptions = {}) {
   const { params, enabled = true } = options;
+  const resolvedParams: LocationTreeParams = { max_depth: 10, ...params };
 
   return useQuery<LocationTreeNode[]>({
-    queryKey: locationKeys.tree(params),
-    queryFn: ({ signal }) => locationsApi.getLocationTree(params, signal),
+    queryKey: locationKeys.tree(resolvedParams),
+    queryFn: ({ signal }) => locationsApi.getLocationTree(resolvedParams, signal),
     enabled,
   });
 }

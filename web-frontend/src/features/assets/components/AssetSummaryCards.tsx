@@ -46,6 +46,7 @@ export interface AssetSummaryCardsProps {
   archiveTab: AssetArchiveTab;
   onCardClick: (cardId: SummaryCardId) => void;
   onCriticalityClick: (rating: CriticalityRating) => void;
+  headerActions?: React.ReactNode;
 }
 
 export const AssetSummaryCards: React.FC<AssetSummaryCardsProps> = ({
@@ -62,6 +63,7 @@ export const AssetSummaryCards: React.FC<AssetSummaryCardsProps> = ({
   archiveTab,
   onCardClick,
   onCriticalityClick,
+  headerActions,
 }) => {
   const [selectorOpen, setSelectorOpen] = useState(false);
   const selectorRef = useRef<HTMLDivElement>(null);
@@ -156,7 +158,7 @@ export const AssetSummaryCards: React.FC<AssetSummaryCardsProps> = ({
 
   return (
     <section aria-label="Asset Summary Metrics" className="space-y-3">
-      <div className="flex items-center justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div ref={selectorRef} className="relative">
           <Button
             variant="outline"
@@ -215,6 +217,7 @@ export const AssetSummaryCards: React.FC<AssetSummaryCardsProps> = ({
             </div>
           )}
         </div>
+        {headerActions}
       </div>
 
       {isError && (

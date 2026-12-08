@@ -7,6 +7,7 @@ import { ArrowRight, Building2, ChevronDown, Sparkles } from 'lucide-react';
 import { MaintOpsLogo } from '@/components/branding';
 import { Alert } from '@/components/feedback/Alert';
 import { FloatingLabelsProvider, SelectField, TextField, TextareaField } from '@/components/forms';
+import { WorkingDaysSelector } from '@/components/forms/WorkingDaysSelector';
 import { Button } from '@/components/ui/Button';
 import { SETUP_FLOW_STEPS, SetupStepper } from '@/components/ui/SetupStepper';
 import ShapeGrid from '@/components/ui/ShapeGrid';
@@ -34,6 +35,8 @@ export function OrganizationSetupPage() {
     register,
     handleSubmit,
     trigger,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<OrgSetupFormData>({
     resolver: zodResolver(orgSetupSchema),
@@ -50,8 +53,11 @@ export function OrganizationSetupPage() {
       address: '',
       default_work_order_priority: 'MEDIUM',
       require_work_order_approval: true,
+      working_days: [1, 2, 3, 4, 5],
     },
   });
+
+  const workingDays = watch('working_days');
 
   const goToAdditionalDetails = async () => {
     const valid = await trigger(['name', 'industry', 'country_code']);
@@ -93,7 +99,7 @@ export function OrganizationSetupPage() {
         mandatory_site_for_assets: true,
         only_allow_leaf_locations: true,
         allow_unassigned_members_to_contribute_to_work_order: false,
-        working_days: [1, 2, 3, 4, 5],
+        working_days: data.working_days,
       });
 
       useAuthStore.getState().setAccessToken(response.access_token);
@@ -359,6 +365,12 @@ export function OrganizationSetupPage() {
                         {...register('estimated_team_size_range')}
                       />
                     </div>
+
+                    <WorkingDaysSelector
+                      variant="inline"
+                      value={workingDays}
+                      onChange={(days) => setValue('working_days', days, { shouldDirty: true })}
+                    />
                   </div>
                 )}
               </div>

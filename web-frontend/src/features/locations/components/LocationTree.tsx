@@ -8,7 +8,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronsDown, ChevronsUp, RefreshCw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LocationTreeNode } from './LocationTreeNode';
-import type { LocationTreeNode as LocationTreeNodeType } from '@/features/locations/types/location.types';
+import type {
+  LocationLifecycleAction,
+  LocationTreeNode as LocationTreeNodeType,
+  LocationType,
+} from '@/features/locations/types/location.types';
 
 export interface LocationTreeProps {
   treeData: LocationTreeNodeType[] | undefined;
@@ -19,6 +23,14 @@ export interface LocationTreeProps {
   onView3D?: (locationId: string) => void;
   onRefresh?: () => void;
   className?: string;
+  locationTypes?: LocationType[];
+  canCreate?: boolean;
+  canUpdate?: boolean;
+  canMove?: boolean;
+  onAddChildLocation?: (parentNode: LocationTreeNodeType, childType: LocationType) => void;
+  onEditLocation?: (node: LocationTreeNodeType) => void;
+  onMoveLocation?: (node: LocationTreeNodeType) => void;
+  onLifecycleAction?: (node: LocationTreeNodeType, action: LocationLifecycleAction) => void;
 }
 
 interface VisibleNodeInfo {
@@ -89,6 +101,14 @@ export const LocationTree: React.FC<LocationTreeProps> = ({
   onView3D,
   onRefresh,
   className = '',
+  locationTypes,
+  canCreate,
+  canUpdate,
+  canMove,
+  onAddChildLocation,
+  onEditLocation,
+  onMoveLocation,
+  onLifecycleAction,
 }) => {
   const treeContainerRef = useRef<HTMLUListElement>(null);
 
@@ -387,6 +407,14 @@ export const LocationTree: React.FC<LocationTreeProps> = ({
                 expandedIds={expandedIds}
                 selectedId={selectedLocationId}
                 focusedId={focusedId}
+                locationTypes={locationTypes}
+                canCreate={canCreate}
+                canUpdate={canUpdate}
+                canMove={canMove}
+                onAddChildLocation={onAddChildLocation}
+                onEditLocation={onEditLocation}
+                onMoveLocation={onMoveLocation}
+                onLifecycleAction={onLifecycleAction}
               />
             ))}
           </ul>

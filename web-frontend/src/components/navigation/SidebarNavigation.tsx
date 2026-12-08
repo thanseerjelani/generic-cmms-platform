@@ -188,7 +188,7 @@ export function SidebarNavigation({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto py-3 space-y-2">
+    <div className="flex-1 overflow-y-auto py-3 space-y-1">
       {groups.map(({ group, items }) => {
         const isComingSoon = group === 'COMING SOON';
 
@@ -259,14 +259,7 @@ export function SidebarNavigation({
         }
 
         return (
-          <div key={group} className="px-2 space-y-1">
-            {sidebarOpen && group !== 'DASHBOARD' && (
-              <div className="px-3 pb-1 pt-3.5 text-xs font-mono font-bold tracking-[0.14em] text-slate-300 uppercase">
-                {group}
-              </div>
-            )}
-            {!sidebarOpen && group !== 'DASHBOARD' && <div className="h-3" />}
-
+          <div key={group} className="px-2 space-y-0.5">
             {items.map((item) => renderItem(item))}
           </div>
         );

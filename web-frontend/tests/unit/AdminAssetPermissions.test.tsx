@@ -223,11 +223,12 @@ describe('ADMIN Asset Management Frontend Permission Parity', () => {
     vi.mocked(locationsApi.getLocationTree).mockResolvedValue([]);
   });
 
-  it('shows Assets / Asset Master in sidebar navigation for ADMIN with assets.read and hides it without assets.read', () => {
+  it('shows Assets Master in sidebar navigation for ADMIN with assets.read and hides it without assets.read', () => {
     const fullAdminPerms = [...ADMIN_BASE_PERMISSIONS, ...COMPLETE_ASSET_PERMISSIONS];
     const groups = getVisibleNavigation(['ADMIN'], (p) => fullAdminPerms.includes(p));
-    const resGroup = groups.find((g) => g.group === 'RESOURCES');
-    const assetNav = resGroup?.items.find((i) => i.title === 'Assets / Asset Master');
+    const assetsGroup = groups.find((g) => g.group === 'ASSETS');
+    const assetsParent = assetsGroup?.items.find((i) => i.title === 'Assets');
+    const assetNav = assetsParent?.children?.find((i) => i.title === 'Assets Master');
 
     expect(assetNav).toBeDefined();
     expect(assetNav?.status).toBe('active');
@@ -237,10 +238,8 @@ describe('ADMIN Asset Management Frontend Permission Parity', () => {
     const restrictedGroups = getVisibleNavigation(['ADMIN'], (p) =>
       ADMIN_BASE_PERMISSIONS.includes(p),
     );
-    const restrictedRes = restrictedGroups.find((g) => g.group === 'RESOURCES');
-    expect(
-      restrictedRes?.items.find((i) => i.title === 'Assets / Asset Master'),
-    ).toBeUndefined();
+    const restrictedAssets = restrictedGroups.find((g) => g.group === 'ASSETS');
+    expect(restrictedAssets).toBeUndefined();
   });
 
   it('grants ADMIN access to all Asset routes when granted complete Asset permissions and denies without them', () => {

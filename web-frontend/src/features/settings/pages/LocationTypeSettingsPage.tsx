@@ -4,18 +4,35 @@
  * Protected by permission: location_types.manage.
  */
 
+import { ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { SubPageContainer } from '@/components/layout/SubPageContainer';
+import { Button } from '@/components/ui/Button';
 import { useLocationTypesQuery } from '@/features/locations/hooks/useLocationTypesQuery';
 import { LocationTypeMatrixEditor } from '@/features/settings/components/LocationTypeMatrixEditor';
 
 export function LocationTypeSettingsPage() {
+  const navigate = useNavigate();
   const { data: locationTypes = [], isLoading } = useLocationTypesQuery({
     params: { include_inactive: true },
   });
 
   return (
     <SubPageContainer>
-      <div className="space-y-8 w-full py-2">
+      <div className="space-y-6 w-full py-2">
+        <div className="flex items-center justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            onClick={() => navigate('/locations')}
+            data-testid="back-to-locations-btn"
+          >
+            Back to Locations
+          </Button>
+        </div>
+
         {/* ── 1. Location Type Catalogue Summary ─────────────────────────────── */}
         <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">

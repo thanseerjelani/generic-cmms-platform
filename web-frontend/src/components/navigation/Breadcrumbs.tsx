@@ -5,6 +5,8 @@ import { formatRoleName } from '@/lib/utils';
 import { useUIStore } from '@/store/ui.store';
 
 const ROUTE_LABELS: Record<string, string> = {
+  assets: 'Assets Master',
+  qr: 'Assets QR',
   teams: 'Teams & Members',
   users: 'Users Directory',
   invitations: 'Users & Invitations',

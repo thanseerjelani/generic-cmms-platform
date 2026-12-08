@@ -340,6 +340,22 @@ class UserRepository:
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
 
+    async def get_user_by_mobile_number(
+        self,
+        organization_id: UUID,
+        mobile_number: str,
+        exclude_user_id: UUID | None = None,
+    ) -> User | None:
+        """Fetch user by mobile_number within an organization."""
+        stmt = select(User).where(
+            User.organization_id == organization_id,
+            User.mobile_number == mobile_number.strip(),
+        )
+        if exclude_user_id is not None:
+            stmt = stmt.where(User.id != exclude_user_id)
+        res = await self.session.execute(stmt)
+        return res.scalar_one_or_none()
+
     async def create_email_change_verification(
         self,
         user_id: UUID,
