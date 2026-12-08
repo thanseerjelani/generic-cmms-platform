@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, Boxes, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -261,49 +261,10 @@ export function AssetListPage() {
         }
       />
 
-      {/* 3. Search & V1 Filter Panel */}
-      <div className="rounded-lg border border-border bg-card p-3.5 shadow-card sm:p-4">
-        <AssetSearchBar
-          searchInput={filters.searchInput}
-          onSearchInputChange={filters.setSearchInput}
-          onSearchSubmit={filters.submitSearchImmediately}
-          onClearSearch={filters.clearSearch}
-          isSearching={assetsQuery.isFetching}
-          filtersOpen={filtersOpen}
-          onToggleFilters={() => setFiltersOpen((prev) => !prev)}
-          activeFilterCount={filters.activeOrdinaryFilterCount}
-        />
-
-        <AssetFilters
-          isOpen={filtersOpen}
-          categories={categoriesQuery.data ?? []}
-          isCategoriesLoading={categoriesQuery.isLoading}
-          categoryFilter={filters.categoryFilter}
-          onCategoryChange={filters.setCategoryFilter}
-          assetLevel={filters.assetLevel}
-          onAssetLevelChange={filters.setAssetLevel}
-          status={filters.status}
-          onStatusChange={filters.setStatus}
-          criticality={filters.criticality}
-          onCriticalityChange={filters.setCriticality}
-          manufacturerInput={filters.manufacturerInput}
-          onManufacturerChange={filters.setManufacturerInput}
-          parentAssetIdInput={filters.parentAssetIdInput}
-          onParentAssetIdChange={filters.setParentAssetIdInput}
-          hasInvalidParentAssetId={filters.hasInvalidParentAssetId}
-          activeOrdinaryFilterCount={filters.activeOrdinaryFilterCount}
-          onClearOrdinaryFilters={filters.clearOrdinaryFilters}
-          locationSelection={filters.locationSelection}
-          selectedLocationName={selectedLocationName}
-          includeDescendantLocations={filters.includeDescendantLocations}
-          onClearLocation={filters.clearLocationSelection}
-        />
-      </div>
-
-      {/* 4. Assets Toolbar: Count, View Mode Selector, Archive Tabs & Selection */}
+      {/* 3. Assets Toolbar: Count, Search, View Mode Selector, Archive Toggle & Expandable Filters */}
       <div className="space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex items-center gap-2 shrink-0">
             <h2 className="font-display text-base font-bold text-foreground">
               Assets{' '}
               <span
@@ -321,57 +282,87 @@ export function AssetListPage() {
             )}
           </div>
 
-          <AssetViewSelector value={filters.viewMode} onChange={filters.setViewMode} />
+          <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+            <AssetSearchBar
+              searchInput={filters.searchInput}
+              onSearchInputChange={filters.setSearchInput}
+              onSearchSubmit={filters.submitSearchImmediately}
+              onClearSearch={filters.clearSearch}
+              isSearching={assetsQuery.isFetching}
+              filtersOpen={filtersOpen}
+              onToggleFilters={() => setFiltersOpen((prev) => !prev)}
+              activeFilterCount={filters.activeOrdinaryFilterCount}
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-[240px] sm:max-w-md"
+            />
+
+            <AssetViewSelector value={filters.viewMode} onChange={filters.setViewMode} />
+
+            {/* Current Assets vs Archived Toggle (matching Users & Invitations) */}
+            <div
+              role="tablist"
+              aria-label="Asset archive status tabs"
+              className="inline-flex rounded-md border border-border bg-muted/40 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filters.archiveTab === 'current'}
+                onClick={() => filters.setArchiveTab('current')}
+                data-testid="tab-current-assets"
+                className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  filters.archiveTab === 'current'
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Current Assets{summaryQuery.data ? ` (${summaryQuery.data.total_assets})` : ''}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filters.archiveTab === 'archived'}
+                onClick={() => filters.setArchiveTab('archived')}
+                data-testid="tab-archived-assets"
+                className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  filters.archiveTab === 'archived'
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Archived{summaryQuery.data ? ` (${summaryQuery.data.archived_assets})` : ''}
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Current Assets vs Archived Tabs */}
-        <div
-          role="tablist"
-          aria-label="Asset archive status tabs"
-          className="grid grid-cols-2 rounded-lg border border-border bg-muted/40 p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filters.archiveTab === 'current'}
-            onClick={() => filters.setArchiveTab('current')}
-            data-testid="tab-current-assets"
-            className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
-              filters.archiveTab === 'current'
-                ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Boxes className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Current Assets</span>
-            {summaryQuery.data && (
-              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                ({summaryQuery.data.total_assets})
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filters.archiveTab === 'archived'}
-            onClick={() => filters.setArchiveTab('archived')}
-            data-testid="tab-archived-assets"
-            className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
-              filters.archiveTab === 'archived'
-                ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Archived</span>
-            {summaryQuery.data && (
-              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                ({summaryQuery.data.archived_assets})
-              </span>
-            )}
-          </button>
-        </div>
+        {filtersOpen && (
+          <div className="rounded-lg border border-border bg-card p-3.5 shadow-card sm:p-4">
+            <AssetFilters
+              isOpen={filtersOpen}
+              categories={categoriesQuery.data ?? []}
+              isCategoriesLoading={categoriesQuery.isLoading}
+              categoryFilter={filters.categoryFilter}
+              onCategoryChange={filters.setCategoryFilter}
+              assetLevel={filters.assetLevel}
+              onAssetLevelChange={filters.setAssetLevel}
+              status={filters.status}
+              onStatusChange={filters.setStatus}
+              criticality={filters.criticality}
+              onCriticalityChange={filters.setCriticality}
+              manufacturerInput={filters.manufacturerInput}
+              onManufacturerChange={filters.setManufacturerInput}
+              parentAssetIdInput={filters.parentAssetIdInput}
+              onParentAssetIdChange={filters.setParentAssetIdInput}
+              hasInvalidParentAssetId={filters.hasInvalidParentAssetId}
+              activeOrdinaryFilterCount={filters.activeOrdinaryFilterCount}
+              onClearOrdinaryFilters={filters.clearOrdinaryFilters}
+              locationSelection={filters.locationSelection}
+              selectedLocationName={selectedLocationName}
+              includeDescendantLocations={filters.includeDescendantLocations}
+              onClearLocation={filters.clearLocationSelection}
+            />
+          </div>
+        )}
 
         <AssetSelectionBar
           pageItemCount={items.length}
@@ -465,7 +456,10 @@ export function AssetListPage() {
             <AssetListView
               items={items}
               selectedIds={selectedIds}
+              selectedOnPageCount={selectedOnPageCount}
               onToggleSelect={handleToggleSelectAsset}
+              onToggleSelectAllPage={handleToggleSelectAllPage}
+              selectionDisabled={assetsQuery.isLoading}
               sortBy={filters.sortBy}
               sortDesc={filters.sortDesc}
               onSort={filters.setSort}

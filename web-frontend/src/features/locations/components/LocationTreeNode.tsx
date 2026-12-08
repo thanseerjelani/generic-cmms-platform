@@ -8,20 +8,24 @@ import { createPortal } from 'react-dom';
 import {
   Archive,
   ArrowRightLeft,
+  Building2,
   ChevronDown,
   ChevronRight,
+  DoorOpen,
   Edit3,
-  Folder,
-  FolderOpen,
+  Factory,
   FolderPlus,
+  Layers3,
+  Map,
   MapPin,
   MoreVertical,
+  PauseCircle,
   Power,
   RotateCcw,
+  Zap,
 } from 'lucide-react';
 import type {
   LocationLifecycleAction,
-  LocationStatus,
   LocationTreeNode as LocationTreeNodeType,
   LocationType,
 } from '@/features/locations/types/location.types';
@@ -48,24 +52,41 @@ export interface LocationTreeNodeProps {
   onLifecycleAction?: (node: LocationTreeNodeType, action: LocationLifecycleAction) => void;
 }
 
-const statusBadgeClasses: Record<LocationStatus, string> = {
-  ACTIVE: 'text-success bg-success/10 border-success/30',
-  INACTIVE: 'text-warning bg-warning/10 border-warning/30',
-  ARCHIVED: 'text-muted-foreground bg-muted border-border',
-};
-
 function getLocationTypeBadgeClass(typeCode?: string, typeName?: string): string {
   const key = (typeCode || typeName || '').toUpperCase();
   if (key.includes('PLANT') || key.includes('SITE')) {
-    return 'border-primary/30 bg-primary/10 text-primary';
+    return 'bg-primary/10 text-primary';
   }
   if (key.includes('AREA') || key.includes('ZONE')) {
-    return 'border-info/30 bg-info/10 text-info';
+    return 'bg-info/10 text-info';
   }
   if (key.includes('BUILDING') || key.includes('FLOOR')) {
-    return 'border-warning/30 bg-warning/10 text-warning';
+    return 'bg-warning/10 text-warning';
   }
-  return 'border-border bg-muted text-muted-foreground';
+  return 'bg-muted text-muted-foreground';
+}
+
+function renderLocationTypeIcon(typeCode?: string, typeName?: string): React.ReactNode {
+  const key = (typeCode || typeName || '').toUpperCase();
+  if (key.includes('PLANT') || key.includes('SITE')) {
+    return <Factory className="h-4 w-4 text-primary" aria-hidden="true" />;
+  }
+  if (key.includes('AREA')) {
+    return <Map className="h-4 w-4 text-info" aria-hidden="true" />;
+  }
+  if (key.includes('BUILDING')) {
+    return <Building2 className="h-4 w-4 text-warning" aria-hidden="true" />;
+  }
+  if (key.includes('FLOOR')) {
+    return <Layers3 className="h-4 w-4 text-warning" aria-hidden="true" />;
+  }
+  if (key.includes('ZONE')) {
+    return <MapPin className="h-4 w-4 text-info" aria-hidden="true" />;
+  }
+  if (key.includes('ROOM')) {
+    return <DoorOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />;
+  }
+  return <MapPin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />;
 }
 
 export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
@@ -177,10 +198,6 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
     [node.id, onKeyDown],
   );
 
-  const statusClass =
-    statusBadgeClasses[node.status] ??
-    'text-muted-foreground bg-muted border-border';
-
   return (
     <li
       role="treeitem"
@@ -226,16 +243,8 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
           )}
 
           {/* Node Icon */}
-          <span className="shrink-0 text-muted-foreground">
-            {hasLoadedChildren ? (
-              isExpanded ? (
-                <FolderOpen className="h-4 w-4 text-primary/80" />
-              ) : (
-                <Folder className="h-4 w-4 text-primary/70" />
-              )
-            ) : (
-              <MapPin className="h-3.5 w-3.5 text-muted-foreground/70" />
-            )}
+          <span className="shrink-0">
+            {renderLocationTypeIcon(node.type_code, node.type_name)}
           </span>
 
           {/* Node Name + Code stacked cleanly */}
@@ -249,12 +258,12 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
           </div>
         </div>
 
-        {/* Right-aligned badges & kebab */}
+        {/* Right-aligned compact badges & kebab */}
         <div className="flex shrink-0 items-center gap-1.5">
-          {/* Type Badge */}
+          {/* Compact Type Badge */}
           {node.type_name && (
             <span
-              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide shrink-0 ${getLocationTypeBadgeClass(
+              className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide shrink-0 ${getLocationTypeBadgeClass(
                 node.type_code,
                 node.type_name,
               )}`}
@@ -263,33 +272,44 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
             </span>
           )}
 
-          {/* Depth-Boundary Indicator: "More sub-locations" */}
-          {isDepthBoundaryNode && (
+          {/* Compact Status Icon Indicator */}
+          <span
+            className="inline-flex shrink-0 items-center justify-center"
+            title={`Status: ${node.status}`}
+            aria-label={`Status: ${node.status}`}
+          >
+            {node.status === 'ACTIVE' ? (
+              <Zap className="h-3.5 w-3.5 text-success fill-success/20" aria-hidden="true" />
+            ) : node.status === 'INACTIVE' ? (
+              <PauseCircle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+            ) : (
+              <Archive className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+          </span>
+
+          {/* Compact Child Count Pill (e.g. 01, 02, or —) */}
+          {isDepthBoundaryNode ? (
             <span
-              className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground border border-border/60 shrink-0"
+              className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0"
               title="Has sub-locations beyond current tree depth. Select to view in table."
             >
               +More
             </span>
-          )}
-
-          {/* Child Count Badge */}
-          {hasLoadedChildren && (
+          ) : hasLoadedChildren ? (
             <span
-              className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0"
+              className="min-w-[24px] text-center rounded bg-info/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums text-info shrink-0"
               title={`${loadedChildrenCount} direct sub-locations`}
             >
-              {loadedChildrenCount}
+              {String(loadedChildrenCount).padStart(2, '0')}
+            </span>
+          ) : (
+            <span
+              className="min-w-[24px] text-center rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0"
+              title="0 sub-locations"
+            >
+              —
             </span>
           )}
-
-          {/* Status indicator pill */}
-          <span
-            className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase ${statusClass}`}
-            title={`Status: ${node.status}`}
-          >
-            {node.status}
-          </span>
 
           {/* Kebab Menu Trigger */}
           {hasAnyMenuAction && (

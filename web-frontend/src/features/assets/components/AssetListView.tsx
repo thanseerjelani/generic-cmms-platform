@@ -2,7 +2,7 @@
  * List View (Display Mode 1): Responsive tabular Asset Master presentation with sorting and selection.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -24,7 +24,10 @@ import type { AssetListItem, AssetSortField } from '@/features/assets/types/asse
 export interface AssetListViewProps {
   items: AssetListItem[];
   selectedIds: Set<string>;
+  selectedOnPageCount?: number;
   onToggleSelect: (assetId: string) => void;
+  onToggleSelectAllPage?: () => void;
+  selectionDisabled?: boolean;
   sortBy: AssetSortField;
   sortDesc: boolean;
   onSort: (field: AssetSortField) => void;
@@ -37,7 +40,10 @@ export interface AssetListViewProps {
 export const AssetListView: React.FC<AssetListViewProps> = ({
   items,
   selectedIds,
+  selectedOnPageCount = 0,
   onToggleSelect,
+  onToggleSelectAllPage,
+  selectionDisabled = false,
   sortBy,
   sortDesc,
   onSort,
@@ -46,6 +52,15 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
   onEditAsset,
   paginationFooter,
 }) => {
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const allSelected = items.length > 0 && selectedOnPageCount === items.length;
+  const someSelected = selectedOnPageCount > 0 && selectedOnPageCount < items.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
   const renderSortIcon = (field: AssetSortField) => {
     if (sortBy !== field) {
       return <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />;
@@ -79,7 +94,20 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border bg-card text-muted-foreground">
               <th className="w-10 px-3 py-2.5">
-                <span className="sr-only">Select</span>
+                {onToggleSelectAllPage ? (
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allSelected}
+                    disabled={selectionDisabled || items.length === 0}
+                    onChange={onToggleSelectAllPage}
+                    aria-label="Select all on this page"
+                    data-testid="select-all-page-checkbox"
+                    className="h-4 w-4 rounded border-input text-primary focus:ring-ring disabled:opacity-50"
+                  />
+                ) : (
+                  <span className="sr-only">Select</span>
+                )}
               </th>
               <th className="whitespace-nowrap px-3 py-2.5">
                 {renderSortHeader('Asset Code', 'asset_code')}
