@@ -33,6 +33,7 @@ class MaterialCreateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    material_code: str | None = None
     material_name: str
     description: str | None = None
     inventory_type: InventoryType = InventoryType.INTERNAL
@@ -56,6 +57,11 @@ class MaterialCreateRequest(BaseModel):
     maximum_quantity: Decimal | None = Field(default=None, ge=Decimal("0"))
     reorder_point: Decimal | None = Field(default=None, ge=Decimal("0"))
     safety_stock: Decimal | None = Field(default=None, ge=Decimal("0"))
+
+    @field_validator("material_code")
+    @classmethod
+    def validate_material_code(cls, v: str | None) -> str | None:
+        return _clean_optional_text(v, max_length=40)
 
     @field_validator("material_name")
     @classmethod
@@ -87,6 +93,7 @@ class MaterialUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    material_code: str | None = None
     material_name: str | None = None
     description: str | None = None
     inventory_type: InventoryType | None = None
@@ -106,6 +113,11 @@ class MaterialUpdateRequest(BaseModel):
     maximum_quantity: Decimal | None = Field(default=None, ge=Decimal("0"))
     reorder_point: Decimal | None = Field(default=None, ge=Decimal("0"))
     safety_stock: Decimal | None = Field(default=None, ge=Decimal("0"))
+
+    @field_validator("material_code")
+    @classmethod
+    def validate_material_code(cls, v: str | None) -> str | None:
+        return _clean_optional_text(v, max_length=40)
 
     @field_validator("material_name")
     @classmethod

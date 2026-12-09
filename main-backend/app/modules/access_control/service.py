@@ -101,11 +101,12 @@ class AccessControlService:
                     raise ValidationError(
                         f"Unknown permission codes: {', '.join(sorted(unknown))}"
                     )
-                restricted = [p.code for p in found_perms if not p.assignable_to_custom_roles]
-                if restricted:
-                    raise ValidationError(
-                        f"The following permissions are restricted and cannot be assigned to custom roles: {', '.join(sorted(restricted))}"
-                    )
+                if not role.is_system:
+                    restricted = [p.code for p in found_perms if not p.assignable_to_custom_roles]
+                    if restricted:
+                        raise ValidationError(
+                            f"The following permissions are restricted and cannot be assigned to custom roles: {', '.join(sorted(restricted))}"
+                        )
                 eligible_perms = found_perms
 
         # 4. Transactionally create role and snapshot copy role permissions
@@ -141,7 +142,12 @@ class AccessControlService:
         actor_roles = await self.repo.get_user_roles(actor.id)
         actor_role_codes = {r.code for r in actor_roles}
         actor_perms = await self.repo.get_effective_permissions(actor.id)
-        assignable = is_role_assignable(actor_role_codes, role.code, actor_perms, target_is_custom=True)
+        assignable = is_role_assignable(
+            actor_role_codes,
+            role.code,
+            actor_perms,
+            target_is_custom=(not role.is_system),
+        )
 
         return RoleCreateResponse(
             id=role.id,
@@ -191,7 +197,7 @@ class AccessControlService:
         role_id: UUID,
         req: RoleUpdateRequest,
     ) -> RoleDetailOut:
-        """Update mutable fields and permission grants of an organization-scoped custom role."""
+        """Update mutable fields and permission grants of a built-in or organization custom role."""
         if not actor.organization_id:
             raise AuthorizationError("Actor must belong to an organization.")
 
@@ -199,10 +205,7 @@ class AccessControlService:
         if role is None:
             raise NotFoundError("Role not found.")
 
-        if role.is_system:
-            raise ConflictError("System roles cannot be modified.")
-
-        if role.organization_id != actor.organization_id:
+        if not role.is_system and role.organization_id != actor.organization_id:
             raise NotFoundError("Role not found.")
 
         before_meta = {
@@ -236,11 +239,12 @@ class AccessControlService:
                     raise ValidationError(
                         f"Unknown permission codes: {', '.join(sorted(unknown))}"
                     )
-                restricted = [p.code for p in found_perms if not p.assignable_to_custom_roles]
-                if restricted:
-                    raise ValidationError(
-                        f"The following permissions are restricted and cannot be assigned to custom roles: {', '.join(sorted(restricted))}"
-                    )
+                if not role.is_system:
+                    restricted = [p.code for p in found_perms if not p.assignable_to_custom_roles]
+                    if restricted:
+                        raise ValidationError(
+                            f"The following permissions are restricted and cannot be assigned to custom roles: {', '.join(sorted(restricted))}"
+                        )
                 new_codes = [p.code for p in found_perms]
                 await self.repo.set_role_permissions(role.id, [p.id for p in found_perms])
             else:
@@ -280,7 +284,12 @@ class AccessControlService:
         actor_roles = await self.repo.get_user_roles(actor.id)
         actor_role_codes = {r.code for r in actor_roles}
         actor_perms = await self.repo.get_effective_permissions(actor.id)
-        assignable = is_role_assignable(actor_role_codes, role.code, actor_perms, target_is_custom=True)
+        assignable = is_role_assignable(
+            actor_role_codes,
+            role.code,
+            actor_perms,
+            target_is_custom=(not role.is_system),
+        )
 
         return RoleDetailOut(
             id=role.id,

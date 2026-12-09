@@ -7,23 +7,18 @@
  * - Scope preservation and permissions verification
  */
 
-import { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Boxes, ExternalLink, Layers, MapPin, Plus, RefreshCw, Upload, Eye } from 'lucide-react';
-import { Alert } from '@/components/feedback/Alert';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Layers, MapPin, Plus, RefreshCw, Upload, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/store/auth.store';
 import { useAssetsQuery } from '@/features/assets/hooks/useAssets';
-import { AssetStatusBadge } from '@/features/assets/components/AssetStatusBadge';
-import { useLocationsQuery } from '@/features/locations/hooks/useLocationsQuery';
 import { useLocationDetailQuery } from '@/features/locations/hooks/useLocationDetailQuery';
 import { useLocationTreeQuery } from '@/features/locations/hooks/useLocationTreeQuery';
 import { useLocationTypesQuery } from '@/features/locations/hooks/useLocationTypesQuery';
-import { useLocationFilters } from '@/features/locations/hooks/useLocationFilters';
 import { LocationTree } from '@/features/locations/components/LocationTree';
 import { LocationBreadcrumbs } from '@/features/locations/components/LocationBreadcrumbs';
-import { LocationFilterBar } from '@/features/locations/components/LocationFilterBar';
-import { LocationTable } from '@/features/locations/components/LocationTable';
+import { LocationLinkedAssetsTable } from '@/features/locations/components/LocationLinkedAssetsTable';
 import { CreateLocationModal } from '@/features/locations/components/dialogs/CreateLocationModal';
 import { EditLocationModal } from '@/features/locations/components/dialogs/EditLocationModal';
 import { LocationLifecycleDialog } from '@/features/locations/components/dialogs/LocationLifecycleDialog';
@@ -58,6 +53,13 @@ export function LocationListPage() {
   const canMove = hasPermission('locations.move');
   const canManageLocationTypes = hasPermission('location_types.manage');
   const canReadAssets = hasPermission('assets.read');
+  const canUpdateAssets = hasPermission('assets.update');
+
+  const [selectedParentId, setSelectedParentId] = useState<string | null>(null);
+  const [assetSearchInput, setAssetSearchInput] = useState('');
+  const [debouncedAssetSearch, setDebouncedAssetSearch] = useState('');
+  const [assetPage, setAssetPage] = useState(1);
+  const [assetPageSize, setAssetPageSize] = useState(10);
 
   const [locationToMove, setLocationToMove] = useState<LocationSummary | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -71,35 +73,13 @@ export function LocationListPage() {
   const [actionNodeId, setActionNodeId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<'edit' | LocationLifecycleAction | null>(null);
 
-  // Filter and pagination state management hook
-  const {
-    searchInput,
-    setSearchInput,
-    status,
-    setStatus,
-    typeCode,
-    setTypeCode,
-    selectedParentId,
-    setSelectedParentId,
-    page,
-    pageSize,
-    setPage,
-    setPageSize,
-    resetFilters,
-    clearParentFilter,
-    queryParams,
-    hasActiveFilters,
-  } = useLocationFilters({ initialPageSize: 10 });
-
-  // TanStack Query for filtered/paginated locations list
-  const {
-    data: locationsData,
-    isLoading: isLocationsLoading,
-    isError: isLocationsError,
-    error: locationsError,
-    refetch: refetchLocations,
-    isFetching: isLocationsFetching,
-  } = useLocationsQuery({ params: queryParams });
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedAssetSearch(assetSearchInput.trim());
+      setAssetPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [assetSearchInput]);
 
   // TanStack Query for hierarchical tree
   const {
@@ -112,7 +92,6 @@ export function LocationListPage() {
   // TanStack Query for location types catalogue
   const {
     data: locationTypes,
-    isLoading: isLoadingTypes,
   } = useLocationTypesQuery();
 
   const {
@@ -125,14 +104,17 @@ export function LocationListPage() {
   const {
     data: linkedAssetsData,
     isLoading: isLinkedAssetsLoading,
+    isFetching: isLinkedAssetsFetching,
+    refetch: refetchLinkedAssets,
   } = useAssetsQuery({
     params: {
       location_id: selectedParentId ?? undefined,
       include_descendant_locations: false,
-      page: 1,
-      page_size: 50,
+      search: debouncedAssetSearch || undefined,
+      page: assetPage,
+      page_size: assetPageSize,
     },
-    enabled: Boolean(selectedParentId && canReadAssets),
+    enabled: canReadAssets,
   });
 
   const selectedNode = useMemo(
@@ -141,9 +123,11 @@ export function LocationListPage() {
   );
 
   const handleRefreshAll = useCallback(() => {
-    refetchLocations();
-    refetchTree();
-  }, [refetchLocations, refetchTree]);
+    void refetchTree();
+    if (canReadAssets) {
+      void refetchLinkedAssets();
+    }
+  }, [refetchTree, refetchLinkedAssets, canReadAssets]);
 
   const handleAddChildFromTree = useCallback(
     (parentNode: LocationTreeNode, childType: LocationType) => {
@@ -179,9 +163,15 @@ export function LocationListPage() {
   const handleSelectTreeNode = useCallback(
     (locationId: string | null) => {
       setSelectedParentId(locationId);
+      setAssetPage(1);
     },
-    [setSelectedParentId],
+    [],
   );
+
+  const clearParentFilter = useCallback(() => {
+    setSelectedParentId(null);
+    setAssetPage(1);
+  }, []);
 
   const initialParentForCreate = useMemo(() => {
     const node = findTreeNode(treeData, selectedParentId);
@@ -236,7 +226,7 @@ export function LocationListPage() {
             variant="outline"
             size="sm"
             onClick={handleRefreshAll}
-            isLoading={isLocationsFetching && !isLocationsLoading}
+            isLoading={isLinkedAssetsFetching && !isLinkedAssetsLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             title="Refresh locations and tree data"
           >
@@ -285,18 +275,6 @@ export function LocationListPage() {
         </div>
       </div>
 
-      {/* Error Banner */}
-      {isLocationsError && (
-        <Alert
-          type="error"
-          title="Failed to load locations"
-        >
-          {locationsError instanceof Error
-            ? locationsError.message
-            : 'An unexpected error occurred while communicating with the server.'}
-        </Alert>
-      )}
-
       {/* ── Dual-Pane Responsive Explorer Layout ─────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Pane: Hierarchy Tree (3 cols on lg, 4 cols on xl) */}
@@ -327,7 +305,7 @@ export function LocationListPage() {
           />
         </div>
 
-        {/* Right Pane: Breadcrumbs, Filter Bar, and Paginated Table (8 cols on lg) */}
+        {/* Right Pane: Breadcrumbs and Linked Assets Table (8 cols on lg) */}
         <div className="lg:col-span-8 xl:col-span-8 space-y-3">
           {/* Hierarchy Breadcrumbs */}
           <div className="rounded-md border border-border bg-card p-2.5">
@@ -338,92 +316,30 @@ export function LocationListPage() {
             />
           </div>
 
-          {/* Search & Filter Bar */}
-          <LocationFilterBar
-            searchInput={searchInput}
-            onSearchChange={setSearchInput}
-            status={status}
-            onStatusChange={setStatus}
-            typeCode={typeCode}
-            onTypeCodeChange={setTypeCode}
-            locationTypes={locationTypes}
-            isLoadingTypes={isLoadingTypes}
-            onReset={resetFilters}
-            hasActiveFilters={hasActiveFilters}
-          />
-
-          {/* Linked Assets Panel when a location is selected */}
-          {selectedParentId && canReadAssets && (
-            <div
-              className="rounded-lg border border-border bg-card p-3 shadow-card"
-              data-testid="location-linked-assets-panel"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Boxes className="h-4 w-4 text-primary" aria-hidden="true" />
-                  <h3 className="text-xs font-semibold text-foreground">
-                    Linked Assets
-                    {selectedNode ? ` — ${selectedNode.name}` : ''}
-                  </h3>
-                  <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
-                    {linkedAssetsData?.total ?? linkedAssetsData?.items.length ?? 0}
-                  </span>
-                </div>
-              </div>
-
-              {isLinkedAssetsLoading ? (
-                <p className="text-xs text-muted-foreground">Loading linked assets...</p>
-              ) : !linkedAssetsData?.items || linkedAssetsData.items.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No assets linked directly to this location.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {linkedAssetsData.items.map((asset) => (
-                    <Link
-                      key={asset.id}
-                      to={`/assets/${asset.id}`}
-                      className="flex items-center justify-between gap-2 rounded-md border border-border bg-background/60 px-3 py-2 text-xs transition-colors hover:border-primary/40 hover:bg-muted/40"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-semibold text-foreground">{asset.name}</div>
-                        <div className="truncate font-mono text-[10px] text-muted-foreground">
-                          {asset.asset_code}
-                          {asset.category?.name ? ` • ${asset.category.name}` : ''}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <AssetStatusBadge status={asset.status} />
-                        <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
+          {canReadAssets ? (
+            <LocationLinkedAssetsTable
+              items={linkedAssetsData?.items ?? []}
+              total={linkedAssetsData?.total ?? 0}
+              page={assetPage}
+              pageSize={assetPageSize}
+              totalPages={linkedAssetsData?.total_pages ?? 1}
+              isLoading={isLinkedAssetsLoading}
+              isFetching={isLinkedAssetsFetching}
+              selectedLocationName={selectedNode?.name ?? null}
+              searchInput={assetSearchInput}
+              onSearchChange={setAssetSearchInput}
+              onPageChange={setAssetPage}
+              onPageSizeChange={setAssetPageSize}
+              onRefresh={() => void refetchLinkedAssets()}
+              canUpdateAsset={canUpdateAssets}
+            />
+          ) : (
+            <div className="rounded-md border border-border bg-card p-6 text-center text-xs text-muted-foreground">
+              You do not have permission to view linked assets.
             </div>
           )}
 
-          {/* Paginated Table */}
-          <LocationTable
-            data={locationsData}
-            isLoading={isLocationsLoading}
-            isFetching={isLocationsFetching}
-            isError={isLocationsError}
-            error={locationsError}
-            onRefresh={refetchLocations}
-            page={page}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-            onSelectLocation={handleSelectTreeNode}
-            onMoveLocation={(loc) => setLocationToMove(loc)}
-            canMove={canMove}
-            selectedLocationId={selectedParentId}
-            hasActiveFilters={hasActiveFilters}
-            isFilteringByParent={Boolean(selectedParentId)}
-          />
-
-          {/* If filtering by parent, show direct button to clear scope */}
+          {/* If filtering by location, show direct button to clear scope */}
           {selectedParentId && (
             <div className="flex justify-end pt-1">
               <Button
@@ -432,7 +348,7 @@ export function LocationListPage() {
                 onClick={clearParentFilter}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >
-                Clear parent filter to view all locations
+                Clear location filter to view all assets
               </Button>
             </div>
           )}

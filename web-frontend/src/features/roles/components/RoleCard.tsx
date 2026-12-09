@@ -1,4 +1,4 @@
-import { Check, Edit2, ExternalLink, PowerOff, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, ExternalLink, PowerOff, ShieldCheck, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
 import type { Role } from '@/types/api';
@@ -19,7 +19,6 @@ export interface RoleCardProps {
 export function RoleCard({
   role,
   onInspect,
-  onEdit,
   onDeactivate,
   className = '',
 }: RoleCardProps) {
@@ -29,7 +28,8 @@ export function RoleCard({
   return (
     <div
       data-testid={`role-card-${role.code}`}
-      className={`rounded-xl border bg-card p-5 shadow-xs flex flex-col justify-between transition-all hover:border-primary/40 ${
+      onClick={() => onInspect(role)}
+      className={`cursor-pointer rounded-xl border bg-card p-5 shadow-xs flex flex-col justify-between transition-all hover:border-primary/40 ${
         !isActive ? 'opacity-70 bg-muted/20' : ''
       } ${isSystem ? 'border-border/80' : 'border-indigo-500/20'} ${className}`}
     >
@@ -93,45 +93,32 @@ export function RoleCard({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => onInspect(role)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInspect(role);
+          }}
           rightIcon={<ExternalLink className="h-3.5 w-3.5" />}
           data-testid={`inspect-role-${role.code}`}
         >
           View Permissions
         </Button>
 
-        {/* Built-in roles must NEVER expose Edit or Deactivate */}
-        {!isSystem && (
-          <div className="flex items-center gap-1">
-            {onEdit && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onEdit(role)}
-                leftIcon={<Edit2 className="h-3.5 w-3.5" />}
-                data-testid={`edit-role-${role.code}`}
-                title="Edit role details and permissions"
-              >
-                Edit
-              </Button>
-            )}
-
-            {onDeactivate && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => onDeactivate(role)}
-                leftIcon={<PowerOff className="h-3.5 w-3.5" />}
-                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                data-testid={`deactivate-role-${role.code}`}
-                title="Deactivate this custom role"
-              >
-                Deactivate
-              </Button>
-            )}
-          </div>
+        {!isSystem && onDeactivate && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeactivate(role);
+            }}
+            leftIcon={<PowerOff className="h-3.5 w-3.5" />}
+            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            data-testid={`deactivate-role-${role.code}`}
+            title="Deactivate this custom role"
+          >
+            Deactivate
+          </Button>
         )}
       </div>
     </div>

@@ -41,6 +41,12 @@ from app.modules.assets.schemas.asset import (
     PaginatedAssetListResponse,
     ParentAssetSummary,
 )
+from app.modules.assets.schemas.public_asset import (
+    PublicAssetCategorySummary,
+    PublicAssetLocationSummary,
+    PublicAssetOut,
+)
+from app.modules.assets.services.qr_service import build_asset_scan_url
 from app.modules.assets.schemas.attachment import AssetAttachmentOut, AvailableFileOut
 from app.modules.assets.schemas.hierarchy import AssetHierarchyNode
 from app.modules.assets.schemas.status_history import AssetStatusHistoryOut
@@ -245,7 +251,8 @@ class AssetService:
         cfg = cfg_res.scalar_one_or_none()
 
         mandatory_site = cfg.mandatory_site_for_assets if cfg else False
-        only_leaf = cfg.only_allow_leaf_locations if cfg else False
+        # Assets may be linked to any active location node (Plant, Area, Building, Floor, Zone, Room)
+        only_leaf = False
 
         if location_id is None:
             if mandatory_site:
@@ -567,6 +574,55 @@ class AssetService:
             await self._assert_asset_in_scope(user_id, asset)
             scoped_ids = await self.location_repo.get_scoped_location_ids(user_id)
         return self._to_detail_out(asset, scoped_location_ids=scoped_ids)
+
+    async def get_public_asset_by_code(
+        self,
+        asset_code: str,
+        *,
+        public_base_url: str,
+    ) -> PublicAssetOut:
+        """Return a safe public projection for QR scan pages (no auth required).
+
+        Archived assets are treated as not found so labels cannot expose retired
+        equipment identity after archival.
+        """
+        code = asset_code.strip()
+        if not code:
+            raise AssetNotFoundError("Asset was not found.")
+
+        asset = await self.repo.get_by_code_global(code)
+        if asset is None or asset.archived_at is not None:
+            raise AssetNotFoundError(f"Asset '{code}' was not found.")
+
+        return PublicAssetOut(
+            id=asset.id,
+            asset_code=asset.asset_code,
+            name=asset.name,
+            description=asset.description,
+            status=asset.status,
+            asset_level=asset.asset_level,
+            criticality_rating=asset.criticality_rating,
+            manufacturer=asset.manufacturer,
+            model=asset.model,
+            serial_number=asset.serial_number,
+            category=(
+                PublicAssetCategorySummary(name=asset.category.name)
+                if asset.category is not None
+                else None
+            ),
+            location=(
+                PublicAssetLocationSummary(
+                    location_code=asset.location.location_code,
+                    name=asset.location.name,
+                )
+                if asset.location is not None
+                else None
+            ),
+            scan_url=build_asset_scan_url(
+                public_base_url=public_base_url,
+                asset_code=asset.asset_code,
+            ),
+        )
 
     async def update_asset(
         self,

@@ -8,6 +8,7 @@ import {
   AssetImportPage,
   AssetListPage,
   AssetQrPage,
+  PublicAssetScanPage,
 } from '@/features/assets';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { OrganizationSetupPage } from '@/features/auth/pages/OrganizationSetupPage';
@@ -74,6 +75,11 @@ const router = createBrowserRouter([
   {
     path: '/verify-email',
     element: <VerifyEmailPage />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: '/a/:assetCode',
+    element: <PublicAssetScanPage />,
     errorElement: <RouteErrorBoundary />,
   },
 

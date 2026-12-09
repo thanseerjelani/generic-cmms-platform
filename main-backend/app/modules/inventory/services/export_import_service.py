@@ -71,6 +71,7 @@ MAX_IMPORT_ROWS = 500
 MAX_EXPORT_ROWS = 5000
 
 IMPORT_TEMPLATE_HEADERS: tuple[str, ...] = (
+    "material_code",
     "material_name",
     "description",
     "inventory_type",
@@ -116,7 +117,6 @@ EXPORT_CSV_HEADERS: tuple[str, ...] = (
 )
 
 FORBIDDEN_IMPORT_COLUMNS: tuple[str, ...] = (
-    "material_code",
     "part_code",
     "lead_time_days",
     "minimum_order_quantity",
@@ -568,6 +568,11 @@ class MaterialExportImportService:
         uom_rows = (await self.session.execute(select(UnitOfMeasure))).scalars().all()
         uoms_by_code = {u.code.upper(): u for u in uom_rows}
 
+        existing_codes = set(
+            (await self.session.execute(select(Material.material_code))).scalars().all()
+        )
+        seen_batch_codes: set[str] = set()
+
         results: list[BulkMaterialRowResult] = []
         validated_rows: list[_ValidatedImportRow] = []
 
@@ -577,6 +582,16 @@ class MaterialExportImportService:
                 for k, v in raw_row.items()
             }
             row_errors: list[str] = []
+            raw_code = (row.get("material_code") or "").strip() or None
+            if raw_code is not None:
+                if len(raw_code) > 40:
+                    row_errors.append("material_code must not exceed 40 characters.")
+                elif raw_code in existing_codes:
+                    row_errors.append(f"material_code '{raw_code}' already exists.")
+                elif raw_code in seen_batch_codes:
+                    row_errors.append(f"Duplicate material_code '{raw_code}' in CSV file.")
+                else:
+                    seen_batch_codes.add(raw_code)
             mat_name = row.get("material_name") or None
             cat_name = row.get("category_name") or None
             unit_code = (row.get("unit_code") or DEFAULT_UNIT_OF_MEASURE_CODE).upper()
@@ -669,6 +684,7 @@ class MaterialExportImportService:
                         raw_opening if isinstance(raw_opening, Decimal) else Decimal("0")
                     )
                     req_payload = MaterialCreateRequest(
+                        material_code=raw_code,
                         material_name=mat_name or "",
                         description=row.get("description") or None,
                         inventory_type=inv_type,
@@ -800,7 +816,7 @@ class MaterialExportImportService:
         now = datetime.now(timezone.utc)
         try:
             for item in validated_rows:
-                mat_code = await generate_material_code(self.session)
+                mat_code = item.payload.material_code or await generate_material_code(self.session)
                 mat = Material(
                     material_code=mat_code,
                     organization_id=organization_id,

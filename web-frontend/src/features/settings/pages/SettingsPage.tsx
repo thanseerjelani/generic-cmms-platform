@@ -4,7 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2, Edit3, Key, KeyRound, Sliders, User } from 'lucide-react';
 
-import { Alert } from '@/components/feedback/Alert';
 import {
   ConfirmPasswordField,
   PasswordField,
@@ -20,6 +19,7 @@ import { OrgShiftsAndWorkingDaysSection } from '@/features/settings/components/O
 import { authApi } from '@/lib/api/auth.api';
 import { organizationApi } from '@/lib/api/organization.api';
 import { usersApi } from '@/lib/api/users.api';
+import { toast } from '@/store/toast.store';
 import {
   changePasswordSchema,
   orgPolicySchema,
@@ -66,9 +66,6 @@ export function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isEditingOrgProfile, setIsEditingOrgProfile] = useState(false);
   const [workingDaysDraft, setWorkingDaysDraft] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null,
-  );
 
   const profileForm = useForm<OrgProfileFormData>({
     resolver: zodResolver(orgProfileSchema),
@@ -173,7 +170,6 @@ export function SettingsPage() {
   };
 
   const onProfileSubmit = async (data: OrgProfileFormData) => {
-    setFeedback(null);
     try {
       const updated = await organizationApi.updateProfile({
         website: data.website || null,
@@ -194,38 +190,30 @@ export function SettingsPage() {
       }
 
       setIsEditingOrgProfile(false);
-      setFeedback({ type: 'success', message: 'Organization profile updated successfully.' });
+      toast.success('Organization profile updated successfully.');
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to update organization profile.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Failed to update organization profile.');
     }
   };
 
   const watchedNewPassword = passwordForm.watch('new_password');
 
   const onPolicySubmit = async (data: OrgPolicyFormData) => {
-    setFeedback(null);
     try {
       const updated = await organizationApi.updateSettings({
         default_work_order_priority: data.default_work_order_priority,
         require_work_order_approval: data.require_work_order_approval,
       });
       setSettings(updated);
-      setFeedback({ type: 'success', message: 'Maintenance policies updated successfully.' });
+      toast.success('Maintenance policies updated successfully.');
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to update operational settings.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Failed to update operational settings.');
     }
   };
 
   const onPasswordSubmit = async (data: ChangePasswordFormData) => {
-    setFeedback(null);
     try {
       await authApi.changePassword({
         current_password: data.current_password,
@@ -233,17 +221,12 @@ export function SettingsPage() {
         confirm_new_password: data.confirm_new_password,
       });
       passwordForm.reset();
-      setFeedback({
-        type: 'success',
-        message:
-          'Password changed successfully. Your other active refresh sessions have been revoked.',
-      });
+      toast.success(
+        'Password changed successfully. Your other active refresh sessions have been revoked.',
+      );
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Password change failed.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Password change failed.');
     }
   };
 
@@ -262,12 +245,6 @@ export function SettingsPage() {
           Configure operating enterprise identity, operational governance, and personal credentials.
         </p>
       </div>
-
-      {feedback && (
-        <Alert type={feedback.type} title={feedback.type === 'success' ? 'Success' : 'Error'}>
-          {feedback.message}
-        </Alert>
-      )}
 
       {/* Navigation Tabs */}
       <PagePillTabs

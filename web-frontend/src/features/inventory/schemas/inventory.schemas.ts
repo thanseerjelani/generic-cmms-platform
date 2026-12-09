@@ -74,6 +74,12 @@ function validateMinMaxPolicy(
 export const materialCreateFormSchema = z
   .object({
     ...baseMaterialFields,
+    material_code: z
+      .string()
+      .trim()
+      .max(40, 'Material Code must not exceed 40 characters.')
+      .optional()
+      .default(''),
     opening_stock_quantity: optionalDecimalString,
   })
   .superRefine(validateMinMaxPolicy);
@@ -94,6 +100,7 @@ export function getCreateMaterialDefaults(
   defaultWeightUnitId = ''
 ): MaterialCreateFormValues {
   return {
+    material_code: '',
     material_name: '',
     description: '',
     inventory_type: 'INTERNAL',
@@ -118,6 +125,7 @@ export function getCreateMaterialDefaults(
 
 export function mapMaterialDetailToFormValues(material: MaterialDetail): MaterialCreateFormValues {
   return {
+    material_code: material.material_code ?? '',
     material_name: material.material_name,
     description: material.description ?? '',
     inventory_type: material.inventory_type,
@@ -144,6 +152,7 @@ export function buildCreateMaterialPayload(
   values: MaterialCreateFormValues
 ): MaterialCreatePayload {
   return {
+    material_code: values.material_code?.trim() || null,
     material_name: values.material_name.trim(),
     description: values.description.trim() || null,
     inventory_type: values.inventory_type,

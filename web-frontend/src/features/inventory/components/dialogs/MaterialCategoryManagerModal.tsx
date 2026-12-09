@@ -46,7 +46,10 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmToggleTarget, setConfirmToggleTarget] = useState<MaterialCategory | null>(null);
 
-  const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, isOpen);
+  const categoriesQuery = useMaterialCategoriesQuery(
+    { page_size: 200, include_inactive: true },
+    isOpen,
+  );
   const createMutation = useCreateCategoryMutation();
   const updateMutation = useUpdateCategoryMutation();
   const activateMutation = useActivateCategoryMutation();
