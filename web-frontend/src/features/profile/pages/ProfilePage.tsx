@@ -28,6 +28,7 @@ import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { PagePillTabs } from '@/components/ui/PillNav';
+import { toast } from '@/store/toast.store';
 import { usersApi } from '@/lib/api/users.api';
 import { formatDate } from '@/lib/utils';
 import {
@@ -58,9 +59,6 @@ export function ProfilePage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null
-  );
 
   // Inline overview edit
   const [isEditingOverview, setIsEditingOverview] = useState(false);
@@ -195,7 +193,6 @@ export function ProfilePage() {
   const onSaveOverview = async (data: UserEditFormData) => {
     if (!profile) return;
     setIsSavingOverview(true);
-    setFeedback(null);
     try {
       if (canManageProfiles) {
         await usersApi.updateUser(profile.id, {
@@ -206,21 +203,18 @@ export function ProfilePage() {
         });
         const fresh = await usersApi.getMyProfile();
         setProfile(fresh);
-        setFeedback({ type: 'success', message: 'Profile updated successfully.' });
+        toast.success('Profile updated successfully.');
       } else {
         const updated = await usersApi.updateMyProfile({
           preferred_display_name: data.preferred_display_name?.trim() || null,
         });
         setProfile(updated);
-        setFeedback({ type: 'success', message: 'Preferred display name updated successfully.' });
+        toast.success('Preferred display name updated successfully.');
       }
       setIsEditingOverview(false);
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to update profile.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Failed to update profile.');
     } finally {
       setIsSavingOverview(false);
     }
@@ -230,22 +224,17 @@ export function ProfilePage() {
   const onInitiateEmailChange = async (data: EmailChangeFormData) => {
     if (!profile) return;
     setIsSubmittingEmail(true);
-    setFeedback(null);
     try {
       const pending = await usersApi.initiateEmailChange(profile.id, data.new_email.trim());
       setPendingEmailChange(pending);
       setEmailModalOpen(false);
       resetEmail();
-      setFeedback({
-        type: 'success',
-        message: `Email change verification initiated for ${pending.new_email}. A verification link has been generated.`,
-      });
+      toast.success(
+        `Email change verification initiated for ${pending.new_email}. A verification link has been generated.`,
+      );
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to initiate email change.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Failed to initiate email change.');
     } finally {
       setIsSubmittingEmail(false);
     }
@@ -254,40 +243,26 @@ export function ProfilePage() {
   // Handle Resend Email Verification
   const handleResendEmail = async () => {
     if (!profile) return;
-    setFeedback(null);
     try {
       const res = await usersApi.resendEmailChange(profile.id);
       setPendingEmailChange(res);
-      setFeedback({
-        type: 'success',
-        message: `Fresh email verification link generated for ${res.new_email}.`,
-      });
+      toast.success(`Fresh email verification link generated for ${res.new_email}.`);
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to resend email verification.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Failed to resend email verification.');
     }
   };
 
   // Handle Cancel Email Verification
   const handleCancelEmail = async () => {
     if (!profile) return;
-    setFeedback(null);
     try {
       await usersApi.cancelEmailChange(profile.id);
       setPendingEmailChange(null);
-      setFeedback({
-        type: 'success',
-        message: 'Pending email change request cancelled.',
-      });
+      toast.success('Pending email change request cancelled.');
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
-      setFeedback({
-        type: 'error',
-        message: errorObj.response?.data?.message || 'Failed to cancel email change request.',
-      });
+      toast.error(errorObj.response?.data?.message || 'Failed to cancel email change request.');
     }
   };
 
@@ -328,16 +303,6 @@ export function ProfilePage() {
   return (
     <SubPageContainer data-testid="profile-page" className="w-full">
       <h1 className="sr-only">My Profile</h1>
-
-      {/* ── Feedback Banner ──────────────────────────────────────────────── */}
-      {feedback && (
-        <Alert
-          type={feedback.type === 'error' ? 'error' : 'success'}
-          title={feedback.type === 'error' ? 'Action Failed' : 'Success'}
-        >
-          {feedback.message}
-        </Alert>
-      )}
 
       {/* ── Pending Email Change Banner ──────────────────────────────────── */}
       {pendingEmailChange && (

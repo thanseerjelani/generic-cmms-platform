@@ -319,9 +319,7 @@ export const BasicInfoCard: React.FC<BasicInfoCardProps> = ({
             <p className="text-[11px] text-muted-foreground">
               {!canReadLocations
                 ? 'Location selection requires locations.read permission.'
-                : organizationSettings?.only_allow_leaf_locations
-                  ? 'Organization policy restricts assets to leaf locations.'
-                  : 'Assign this asset to a physical location in your organization'}
+                : 'Assign this asset to a physical location in your organization'}
             </p>
           </div>
 

@@ -6,6 +6,9 @@ build-backend = "setuptools.build_meta"
 where = ["."]
 include = ["app*", "migrations*"]
 
+[tool.setuptools.package-data]
+app = ["static/branding/*.png"]
+
 [project]
 name = "main_backend"
 version = "0.1.0"
@@ -34,6 +37,8 @@ dependencies = [
     "defusedxml>=0.7.1,<1.0",
     # Server-side PDF Asset Register export (AM-4D.2)
     "reportlab>=4.2,<5.0",
+    # Printable Asset QR labels with MaintOps logo overlay
+    "qrcode[pil]>=8.0,<9.0",
     # Asynchronous AMQP messaging (Phase 3)
     "aio-pika>=9.5.4,<10.0",
     # Encryption and token handoff (Phase 6)

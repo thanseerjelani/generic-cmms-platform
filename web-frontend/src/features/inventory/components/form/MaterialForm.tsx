@@ -327,8 +327,8 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
           <div className="flex items-start gap-2.5 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-xs text-info">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              A unique Material Code (e.g. <code className="font-mono font-semibold">MAT-000001</code>)
-              will be generated automatically when this material is created.
+              You can enter your own Material Code below, or leave it blank to auto-generate one
+              (e.g. <code className="font-mono font-semibold">MAT-000001</code>).
             </span>
           </div>
         )}
@@ -345,7 +345,29 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-1 md:col-span-2">
+            {mode === 'create' && (
+              <div className="space-y-1">
+                <label htmlFor="mat-code" className="block text-xs font-medium text-foreground">
+                  Material Code <span className="text-muted-foreground">(Optional)</span>
+                </label>
+                <input
+                  id="mat-code"
+                  type="text"
+                  maxLength={40}
+                  {...register('material_code')}
+                  data-testid="input-material-code"
+                  placeholder="Leave blank to auto-generate (e.g. MAT-000001)"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                {errors.material_code && (
+                  <p className="text-xs text-destructive" data-testid="error-material-code">
+                    {errors.material_code.message}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className={`space-y-1 ${mode === 'create' ? '' : 'md:col-span-2'}`}>
               <label htmlFor="mat-name" className="block text-xs font-medium text-foreground">
                 Material Name <span className="text-destructive">*</span>
               </label>

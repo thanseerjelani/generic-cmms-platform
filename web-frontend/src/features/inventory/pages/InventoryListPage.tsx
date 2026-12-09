@@ -11,46 +11,35 @@ import {
   Download,
   FolderCog,
   FolderPlus,
-  LayoutGrid,
-  List,
   Package,
   Plus,
   RefreshCw,
+  Search,
   Upload,
 } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { MaterialCategoryManagerModal } from '@/features/inventory/components/dialogs/MaterialCategoryManagerModal';
-import { InventoryFiltersBar } from '@/features/inventory/components/InventoryFiltersBar';
-import { InventorySummaryCards } from '@/features/inventory/components/InventorySummaryCards';
+import { InventoryCategoryTree } from '@/features/inventory/components/InventoryCategoryTree';
 import {
   InventoryPaginationBar,
-  MaterialCategoryView,
   MaterialListTable,
 } from '@/features/inventory/components/MaterialListTable';
 import { useExportMaterialsMutation } from '@/features/inventory/hooks/useInventoryMutations';
 import {
-  useInventorySummaryQuery,
   useMaterialCategoriesQuery,
   useMaterialsQuery,
 } from '@/features/inventory/hooks/useInventoryQueries';
 import {
-  DEFAULT_VISIBLE_INVENTORY_CARDS,
   EMPTY_INVENTORY_FILTERS,
-  INVENTORY_SUMMARY_CARD_DEFINITIONS,
+  MATERIAL_TYPE_LABELS,
   extractInventoryApiError,
-  loadVisibleSummaryCards,
-  saveVisibleSummaryCards,
   triggerBlobDownload,
   type InventoryFilterState,
 } from '@/features/inventory/utils/inventory.utils';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
-import type {
-  InventorySummaryCardId,
-  InventoryViewMode,
-  MaterialListParams,
-} from '@/features/inventory/types/inventory.types';
+import type { MaterialListParams } from '@/features/inventory/types/inventory.types';
 
 export function InventoryListPage() {
   const navigate = useNavigate();
@@ -61,14 +50,9 @@ export function InventoryListPage() {
   const canViewMaterials = hasPermission('inventory.materials.view');
 
   const [filters, setFilters] = useState<InventoryFilterState>(EMPTY_INVENTORY_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [viewMode, setViewMode] = useState<InventoryViewMode>('list');
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [visibleCards, setVisibleCards] = useState<InventorySummaryCardId[]>(() =>
-    loadVisibleSummaryCards()
-  );
 
   const listParams: MaterialListParams = useMemo(() => {
     const params: MaterialListParams = { page, page_size: pageSize };
@@ -86,7 +70,6 @@ export function InventoryListPage() {
     return params;
   }, [filters, page, pageSize]);
 
-  const summaryQuery = useInventorySummaryQuery(canViewMaterials);
   const materialsQuery = useMaterialsQuery(listParams, canViewMaterials);
   const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, canViewMaterials);
   const exportMutation = useExportMaterialsMutation();
@@ -113,103 +96,10 @@ export function InventoryListPage() {
     setPage(1);
   }, []);
 
-  const handleToggleSummaryCard = useCallback((cardId: InventorySummaryCardId) => {
-    setVisibleCards((prev) => {
-      const next = prev.includes(cardId)
-        ? prev.length <= 1
-          ? prev
-          : prev.filter((id) => id !== cardId)
-        : [...prev, cardId];
-      saveVisibleSummaryCards(next);
-      return next;
-    });
-  }, []);
-
-  const handleResetSummaryCards = useCallback(() => {
-    const next = [...DEFAULT_VISIBLE_INVENTORY_CARDS];
-    setVisibleCards(next);
-    saveVisibleSummaryCards(next);
-  }, []);
-
-  const handleShowAllSummaryCards = useCallback(() => {
-    const next = INVENTORY_SUMMARY_CARD_DEFINITIONS.map((c) => c.id);
-    setVisibleCards(next);
-    saveVisibleSummaryCards(next);
-  }, []);
-
-  const activeSummaryCardId = useMemo<InventorySummaryCardId | null>(() => {
-    if (filters.stock_status === 'OUT_OF_STOCK') return 'out_of_stock_materials';
-    if (filters.stock_status === 'LOW_STOCK') return 'low_stock_materials';
-    if (filters.stock_status === 'BELOW_MINIMUM') return 'below_minimum_materials';
-    if (filters.stock_status === 'HEALTHY') return 'healthy_materials';
-    if (filters.stock_status === 'OVER_MAXIMUM') return 'over_maximum_materials';
-    if (filters.is_critical === 'true') return 'critical_materials';
-    if (filters.is_hazardous === 'true') return 'hazardous_materials';
-    if (filters.is_active === 'true') return 'active_materials';
-    if (filters.is_active === 'false') return 'inactive_materials';
-    return null;
-  }, [filters]);
-
-  const handleSummaryCardClick = useCallback(
-    (cardId: InventorySummaryCardId) => {
-      if (
-        cardId === 'total_categories' ||
-        cardId === 'active_categories' ||
-        cardId === 'inactive_categories'
-      ) {
-        setCategoryModalOpen(true);
-        return;
-      }
-      setPage(1);
-      if (cardId === 'total_materials') {
-        setFilters(EMPTY_INVENTORY_FILTERS);
-        return;
-      }
-      const resetBase: InventoryFilterState = { ...EMPTY_INVENTORY_FILTERS };
-      switch (cardId) {
-        case 'active_materials':
-          resetBase.is_active = filters.is_active === 'true' ? '' : 'true';
-          break;
-        case 'inactive_materials':
-          resetBase.is_active = filters.is_active === 'false' ? '' : 'false';
-          break;
-        case 'critical_materials':
-          resetBase.is_critical = filters.is_critical === 'true' ? '' : 'true';
-          break;
-        case 'hazardous_materials':
-          resetBase.is_hazardous = filters.is_hazardous === 'true' ? '' : 'true';
-          break;
-        case 'out_of_stock_materials':
-          resetBase.stock_status =
-            filters.stock_status === 'OUT_OF_STOCK' ? '' : 'OUT_OF_STOCK';
-          break;
-        case 'low_stock_materials':
-          resetBase.stock_status = filters.stock_status === 'LOW_STOCK' ? '' : 'LOW_STOCK';
-          break;
-        case 'below_minimum_materials':
-          resetBase.stock_status =
-            filters.stock_status === 'BELOW_MINIMUM' ? '' : 'BELOW_MINIMUM';
-          break;
-        case 'healthy_materials':
-          resetBase.stock_status = filters.stock_status === 'HEALTHY' ? '' : 'HEALTHY';
-          break;
-        case 'over_maximum_materials':
-          resetBase.stock_status =
-            filters.stock_status === 'OVER_MAXIMUM' ? '' : 'OVER_MAXIMUM';
-          break;
-        default:
-          break;
-      }
-      setFilters(resetBase);
-    },
-    [filters]
-  );
-
   const handleRefresh = useCallback(() => {
-    void summaryQuery.refetch();
     void materialsQuery.refetch();
     void categoriesQuery.refetch();
-  }, [summaryQuery, materialsQuery, categoriesQuery]);
+  }, [materialsQuery, categoriesQuery]);
 
   const handleExportCsv = async () => {
     try {
@@ -224,9 +114,7 @@ export function InventoryListPage() {
     }
   };
 
-  const isRefreshing =
-    (materialsQuery.isFetching && !materialsQuery.isLoading) ||
-    (summaryQuery.isFetching && !summaryQuery.isLoading);
+  const isRefreshing = materialsQuery.isFetching && !materialsQuery.isLoading;
 
   const noCategoriesExist =
     !categoriesQuery.isLoading && !categoriesQuery.isError && categories.length === 0;
@@ -256,41 +144,6 @@ export function InventoryListPage() {
           >
             Refresh
           </Button>
-
-          <div
-            className="inline-flex rounded-md border border-border bg-card p-0.5"
-            role="group"
-            aria-label="Catalogue display mode"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
-              data-testid="view-mode-list-btn"
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('category')}
-              aria-pressed={viewMode === 'category'}
-              data-testid="view-mode-category-btn"
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                viewMode === 'category'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              By Category
-            </button>
-          </div>
 
           <Button
             type="button"
@@ -345,32 +198,7 @@ export function InventoryListPage() {
         </div>
       </div>
 
-      {/* 2. Summary Cards */}
-      <InventorySummaryCards
-        summary={summaryQuery.data}
-        isLoading={summaryQuery.isLoading}
-        isError={summaryQuery.isError}
-        error={summaryQuery.error}
-        onRetry={() => void summaryQuery.refetch()}
-        visibleCards={visibleCards}
-        onToggleCard={handleToggleSummaryCard}
-        onResetCards={handleResetSummaryCards}
-        onShowAllCards={handleShowAllSummaryCards}
-        activeCardId={activeSummaryCardId}
-        onCardClick={handleSummaryCardClick}
-      />
-
-      {/* 3. Search & Filters */}
-      <InventoryFiltersBar
-        filters={filters}
-        categories={categories}
-        filtersOpen={filtersOpen}
-        onToggleFilters={() => setFiltersOpen((prev) => !prev)}
-        onChangeFilter={handleFilterChange}
-        onClearFilters={handleClearFilters}
-      />
-
-      {/* 4. Error Banner */}
+      {/* 2. Error Banner */}
       {materialsQuery.isError && (
         <Alert type="error" title="Unable to load materials">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -387,108 +215,183 @@ export function InventoryListPage() {
         </Alert>
       )}
 
-      {/* 5. Empty States or Catalogue Content */}
-      {materialsQuery.isLoading ? (
-        <div
-          className="space-y-3 rounded-lg border border-border bg-card p-6 shadow-card"
-          data-testid="inventory-list-loading"
-        >
-          <div className="h-8 animate-pulse rounded bg-muted/60" />
-          <div className="h-12 animate-pulse rounded bg-muted/50" />
-          <div className="h-12 animate-pulse rounded bg-muted/50" />
+      {/* 5. Dual-Pane Tree + Catalogue Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left Pane: Category & Tool Type Tree (scrolls inside the card) */}
+        <div className="lg:col-span-3 xl:col-span-3 h-[600px] lg:h-[720px] sticky top-4">
+          <InventoryCategoryTree
+            categories={categories}
+            isLoading={categoriesQuery.isLoading}
+            selectedCategoryId={filters.category_id}
+            selectedMaterialType={filters.material_type}
+            totalMaterialsCount={!hasActiveFilters ? totalMaterials : undefined}
+            onSelectAll={() => {
+              setFilters((prev) => ({ ...prev, category_id: '', material_type: '' }));
+              setPage(1);
+            }}
+            onSelectCategory={(categoryId) => {
+              setFilters((prev) => ({
+                ...prev,
+                category_id: prev.category_id === categoryId ? '' : categoryId,
+                material_type: '',
+              }));
+              setPage(1);
+            }}
+            onSelectMaterialType={(materialType) => {
+              setFilters((prev) => ({
+                ...prev,
+                material_type: prev.material_type === materialType ? '' : materialType,
+                category_id: '',
+              }));
+              setPage(1);
+            }}
+            onRefresh={handleRefresh}
+            className="h-full"
+          />
         </div>
-      ) : noCategoriesExist && materials.length === 0 ? (
-        <div
-          className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center shadow-card"
-          data-testid="inventory-empty-no-categories"
-        >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary">
-            <FolderPlus className="h-6 w-6" />
-          </div>
-          <h2 className="text-base font-semibold text-foreground">
-            Create Material Categories First
-          </h2>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            Materials must belong to an active category. Create at least one Material Category
-            before registering your first spare part or consumable.
-          </p>
-          {canManageCategories && (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              className="mt-4"
-              onClick={() => setCategoryModalOpen(true)}
-              leftIcon={<FolderPlus className="h-4 w-4" />}
-              data-testid="empty-create-category-btn"
-            >
-              Manage Categories
-            </Button>
-          )}
-        </div>
-      ) : materials.length === 0 ? (
-        <div
-          className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center shadow-card"
-          data-testid="inventory-empty-no-materials"
-        >
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
-            <Package className="h-6 w-6" />
-          </div>
-          <h2 className="text-base font-semibold text-foreground">
-            {hasActiveFilters ? 'No materials match your filters' : 'No materials yet'}
-          </h2>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            {hasActiveFilters
-              ? 'Try adjusting or clearing your active search and filter criteria.'
-              : 'Add your first material or upload a CSV to start tracking global stock balances.'}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {hasActiveFilters ? (
-              <Button type="button" variant="outline" size="sm" onClick={handleClearFilters}>
-                Clear Filters
+
+        {/* Right Pane: Compact Header Bar + Materials Table */}
+        <div className="lg:col-span-9 xl:col-span-9 space-y-3">
+          {/* Compact Header Bar matching LocationLinkedAssetsTable */}
+          <div className="flex flex-col gap-2.5 rounded-md border border-border bg-card px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              <Package className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <h3 className="truncate text-xs font-semibold text-foreground">
+                {filters.category_id
+                  ? categories.find((c) => c.id === filters.category_id)?.name ?? 'Category'
+                  : filters.material_type
+                    ? MATERIAL_TYPE_LABELS[filters.material_type]
+                    : 'All Materials'}
+              </h3>
+              <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
+                {totalMaterials.toLocaleString()}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={filters.search}
+                  onChange={(e) => handleFilterChange('search', e.target.value)}
+                  placeholder="Search materials..."
+                  aria-label="Search materials"
+                  data-testid="inventory-search-input"
+                  className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRefresh}
+                isLoading={isRefreshing}
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              >
+                Refresh
               </Button>
-            ) : (
-              canCreateMaterial && (
+            </div>
+          </div>
+          {materialsQuery.isLoading ? (
+            <div
+              className="space-y-3 rounded-lg border border-border bg-card p-6 shadow-card"
+              data-testid="inventory-list-loading"
+            >
+              <div className="h-8 animate-pulse rounded bg-muted/60" />
+              <div className="h-12 animate-pulse rounded bg-muted/50" />
+              <div className="h-12 animate-pulse rounded bg-muted/50" />
+            </div>
+          ) : noCategoriesExist && materials.length === 0 ? (
+            <div
+              className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center shadow-card"
+              data-testid="inventory-empty-no-categories"
+            >
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary">
+                <FolderPlus className="h-6 w-6" />
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                Create Material Categories First
+              </h2>
+              <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                Materials must belong to an active category. Create at least one Material Category
+                before registering your first spare part or consumable.
+              </p>
+              {canManageCategories && (
                 <Button
                   type="button"
                   variant="primary"
                   size="sm"
-                  onClick={() => navigate('/inventory/new')}
-                  leftIcon={<Plus className="h-4 w-4" />}
-                  data-testid="empty-add-material-btn"
+                  className="mt-4"
+                  onClick={() => setCategoryModalOpen(true)}
+                  leftIcon={<FolderPlus className="h-4 w-4" />}
+                  data-testid="empty-create-category-btn"
                 >
-                  Add Material
+                  Manage Categories
                 </Button>
-              )
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          {viewMode === 'list' ? (
-            <MaterialListTable
-              items={materials}
-              onOpenMaterial={(id) => navigate(`/inventory/${id}`)}
-            />
+              )}
+            </div>
+          ) : materials.length === 0 ? (
+            <div
+              className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center shadow-card"
+              data-testid="inventory-empty-no-materials"
+            >
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
+                <Package className="h-6 w-6" />
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                {hasActiveFilters ? 'No materials match your filters' : 'No materials yet'}
+              </h2>
+              <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                {hasActiveFilters
+                  ? 'Try adjusting or clearing your active search and filter criteria.'
+                  : 'Add your first material or upload a CSV to start tracking global stock balances.'}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {hasActiveFilters ? (
+                  <Button type="button" variant="outline" size="sm" onClick={handleClearFilters}>
+                    Clear Filters
+                  </Button>
+                ) : (
+                  canCreateMaterial && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => navigate('/inventory/new')}
+                      leftIcon={<Plus className="h-4 w-4" />}
+                      data-testid="empty-add-material-btn"
+                    >
+                      Add Material
+                    </Button>
+                  )
+                )}
+              </div>
+            </div>
           ) : (
-            <MaterialCategoryView
-              items={materials}
-              onOpenMaterial={(id) => navigate(`/inventory/${id}`)}
-            />
-          )}
+            <>
+              <MaterialListTable
+                items={materials}
+                onOpenMaterial={(id) => navigate(`/inventory/${id}`)}
+              />
 
-          <InventoryPaginationBar
-            page={page}
-            pageSize={pageSize}
-            total={totalMaterials}
-            onPageChange={setPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setPage(1);
-            }}
-          />
-        </>
-      )}
+              <InventoryPaginationBar
+                page={page}
+                pageSize={pageSize}
+                total={totalMaterials}
+                onPageChange={setPage}
+                onPageSizeChange={(newSize) => {
+                  setPageSize(newSize);
+                  setPage(1);
+                }}
+              />
+            </>
+          )}
+        </div>
+      </div>
 
       {/* 6. Material Category Manager Modal */}
       <MaterialCategoryManagerModal

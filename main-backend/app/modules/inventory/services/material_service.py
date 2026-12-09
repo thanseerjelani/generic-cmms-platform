@@ -326,7 +326,17 @@ class MaterialService:
 
         # 3. Single atomic DB transaction
         try:
-            material_code = await generate_material_code(self.repo.session)
+            if payload.material_code:
+                existing_code_res = await self.repo.session.execute(
+                    select(Material.id).where(Material.material_code == payload.material_code)
+                )
+                if existing_code_res.scalar_one_or_none() is not None:
+                    raise MaterialNameConflictError(
+                        f"Material code '{payload.material_code}' already exists."
+                    )
+                material_code = payload.material_code
+            else:
+                material_code = await generate_material_code(self.repo.session)
             material = Material(
                 material_code=material_code,
                 organization_id=organization_id,

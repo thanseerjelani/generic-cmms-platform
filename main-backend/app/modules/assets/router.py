@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 
+from app.core.config import get_settings
 from app.core.exceptions import ValidationError
 from app.modules.access_control.dependencies import require_permission
 from app.modules.assets.dependencies import (
@@ -14,6 +16,11 @@ from app.modules.assets.dependencies import (
     get_asset_import_service,
     get_asset_service,
     get_category_service,
+)
+from app.modules.assets.services.qr_service import (
+    build_asset_scan_url,
+    build_bulk_qr_zip,
+    generate_asset_qr_png,
 )
 from app.modules.assets.schemas.asset import (
     AssetCreateRequest,
@@ -406,6 +413,50 @@ async def commit_asset_import(
 
 
 @asset_router.get(
+    "/qr/bulk.zip",
+    summary="Download all asset QR codes as ZIP",
+    description="Generate printable QR PNG labels for all active assets packaged in category folders.",
+    responses={200: {"content": {"application/zip": {}}}},
+)
+async def download_bulk_asset_qr_zip(
+    current_user: Annotated[User, Depends(require_permission("assets.read"))],
+    service: Annotated[AssetService, Depends(get_asset_service)],
+) -> Response:
+    """Return a ZIP archive containing QR PNG labels for all active assets in scope."""
+    org_id = current_user.organization_id
+    if org_id is None:
+        raise ValidationError("User is not associated with an organization.")
+
+    all_assets = []
+    page = 1
+    while True:
+        res = await service.list_assets(
+            org_id,
+            user_id=current_user.id,
+            is_archived=False,
+            page=page,
+            page_size=100,
+        )
+        all_assets.extend(res.items)
+        if page >= res.total_pages or not res.items:
+            break
+        page += 1
+
+    settings = get_settings()
+    zip_bytes = build_bulk_qr_zip(
+        assets=all_assets,
+        public_base_url=settings.cmms_public_url,
+    )
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    filename = f"bulk_asset_qr_codes_{today_str}.zip"
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@asset_router.get(
     "/{asset_id}",
     response_model=AssetDetailOut,
     summary="Retrieve asset details",
@@ -421,6 +472,43 @@ async def get_asset(
     if org_id is None:
         raise ValidationError("User is not associated with an organization.")
     return await service.get_asset(org_id, asset_id, user_id=current_user.id)
+
+
+@asset_router.get(
+    "/{asset_id}/qr.png",
+    summary="Download asset QR PNG",
+    description=(
+        "Generate a printable QR PNG for this asset's public scan URL with the "
+        "MaintOps logo centered."
+    ),
+    responses={200: {"content": {"image/png": {}}}},
+)
+async def get_asset_qr_png(
+    asset_id: UUID,
+    current_user: Annotated[User, Depends(require_permission("assets.read"))],
+    service: Annotated[AssetService, Depends(get_asset_service)],
+) -> Response:
+    """Return a printable QR label PNG for an authenticated asset lookup."""
+    org_id = current_user.organization_id
+    if org_id is None:
+        raise ValidationError("User is not associated with an organization.")
+    asset = await service.get_asset(org_id, asset_id, user_id=current_user.id)
+    settings = get_settings()
+    scan_url = build_asset_scan_url(
+        public_base_url=settings.cmms_public_url,
+        asset_code=asset.asset_code,
+    )
+    png = generate_asset_qr_png(
+        scan_url=scan_url,
+        asset_name=asset.name,
+        asset_code=asset.asset_code,
+    )
+    filename = f"{asset.asset_code}-qr.png"
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @asset_router.patch(

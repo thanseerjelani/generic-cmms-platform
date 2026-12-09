@@ -5,6 +5,7 @@ import { Plus, RefreshCw, Search, Shield } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { rolesApi } from '@/lib/api/roles.api';
+import { toast } from '@/store/toast.store';
 import type { Permission, Role, RoleCreateResponse } from '@/types/api';
 import { CreateRoleModal } from '../components/CreateRoleModal';
 import { DeactivateRoleDialog } from '../components/DeactivateRoleDialog';
@@ -27,9 +28,6 @@ export function RolesPage() {
   // Modals state
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deactivateRole, setDeactivateRole] = useState<Role | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null,
-  );
 
   const loadData = async () => {
     setIsLoading(true);
@@ -78,18 +76,12 @@ export function RolesPage() {
   const customRoles = useMemo(() => roles.filter((r) => !r.is_system), [roles]);
 
   const handleRoleCreated = (newRole: RoleCreateResponse) => {
-    setFeedback({
-      type: 'success',
-      message: `Custom role '${newRole.name}' (${newRole.code}) created successfully.`,
-    });
+    toast.success(`Custom role '${newRole.name}' (${newRole.code}) created successfully.`);
     loadData();
   };
 
   const handleRoleDeactivated = () => {
-    setFeedback({
-      type: 'success',
-      message: 'Role has been successfully deactivated.',
-    });
+    toast.success('Role has been successfully deactivated.');
     loadData();
   };
 
@@ -130,12 +122,6 @@ export function RolesPage() {
           </Button>
         </div>
       </div>
-
-      {feedback && (
-        <Alert type={feedback.type} title={feedback.type === 'success' ? 'Success' : 'Notice'}>
-          {feedback.message}
-        </Alert>
-      )}
 
       {error && (
         <Alert type="error" title="Error Loading Roles">

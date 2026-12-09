@@ -88,6 +88,23 @@ class AssetRepository:
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
 
+    async def get_by_code_global(self, asset_code: str) -> Asset | None:
+        """Retrieve an asset by globally unique case-insensitive asset code.
+
+        Used by public QR scan endpoints where organization context is unknown.
+        Asset codes are unique across the platform (``uq_assets_asset_code_lower``).
+        """
+        stmt = (
+            select(Asset)
+            .where(func.lower(Asset.asset_code) == asset_code.strip().lower())
+            .options(
+                selectinload(Asset.category),
+                selectinload(Asset.location),
+            )
+        )
+        res = await self.session.execute(stmt)
+        return res.scalar_one_or_none()
+
     def _build_filter_clauses(
         self,
         organization_id: UUID,
