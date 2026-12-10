@@ -55,12 +55,6 @@ export interface LocationTreeNodeProps {
   onLifecycleAction?: (node: LocationTreeNodeType, action: LocationLifecycleAction) => void;
 }
 
-const statusBadgeClasses: Record<LocationStatus, string> = {
-  ACTIVE: 'text-success bg-success/10 border-success/30',
-  INACTIVE: 'text-warning bg-warning/10 border-warning/30',
-  ARCHIVED: 'text-muted-foreground bg-muted border-border',
-};
-
 function getLocationTypeBadgeClass(typeCode?: string, typeName?: string): string {
   const key = (typeCode || typeName || '').toUpperCase();
   if (key.includes('PLANT') || key.includes('SITE')) {
@@ -181,7 +175,6 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
   const hasLoadedChildren = loadedChildrenCount > 0;
   // Node has children according to backend, but not loaded in tree due to depth limit
   const isDepthBoundaryNode = Boolean(node.has_children && !hasLoadedChildren);
-  const statusClass = statusBadgeClasses[node.status] || statusBadgeClasses.ACTIVE;
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
