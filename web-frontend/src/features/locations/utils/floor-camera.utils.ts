@@ -7,7 +7,7 @@ import type {
   AssetNode3D,
   FloorSubZone3D,
   FloorZone3D,
-} from '@/features/location-3d/types/location-3d.types';
+} from '@/features/locations/types/location-3d.types';
 
 const ASSET_HALF = 2.4;
 const ZONE_PAD = 1.2;

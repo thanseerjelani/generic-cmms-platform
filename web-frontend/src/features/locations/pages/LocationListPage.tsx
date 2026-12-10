@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, MapPin, Plus, RefreshCw, Upload, Eye } from 'lucide-react';
+import { Layers, LayoutGrid, MapPin, Plus, RefreshCw, Upload, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/store/auth.store';
 import { useAssetsQuery } from '@/features/assets/hooks/useAssets';
@@ -225,6 +225,23 @@ export function LocationListPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() =>
+              navigate(
+                selectedParentId
+                  ? `/locations/${selectedParentId}/isometric`
+                  : '/locations/isometric',
+              )
+            }
+            leftIcon={<LayoutGrid className="h-3.5 w-3.5" />}
+            title="Open Isometric Shopfloor View"
+            data-testid="locations-isometric-btn"
+          >
+            Isometric View
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleRefreshAll}
             isLoading={isLinkedAssetsFetching && !isLinkedAssetsLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -307,6 +324,7 @@ export function LocationListPage() {
             canUpdate={canUpdate}
             canMove={canMove}
             onAddChildLocation={handleAddChildFromTree}
+            onViewDetails={(node) => navigate(`/locations/${node.id}`)}
             onEditLocation={(node) => {
               setActionNodeId(node.id);
               setPendingAction('edit');

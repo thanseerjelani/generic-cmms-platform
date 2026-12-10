@@ -38,7 +38,8 @@ import {
 import { LocationListPage } from '@/features/locations/pages/LocationListPage';
 import { LocationDetailsPage } from '@/features/locations/pages/LocationDetailsPage';
 import { LocationImportPage } from '@/features/locations/pages/LocationImportPage';
-import { LocationFloor3DPage } from '@/features/location-3d';
+import { LocationIsometricPage } from '@/features/locations/pages/LocationIsometricPage';
+import { LocationFloor3DPage } from '@/features/locations/pages/LocationFloor3DPage';
 import { NotificationsPage } from '@/features/notifications/pages/NotificationsPage';
 import { ProfilePage } from '@/features/profile/pages/ProfilePage';
 import { CreateRolePage } from '@/features/roles/pages/CreateRolePage';
@@ -123,6 +124,16 @@ const router = createBrowserRouter([
             path: '/locations/:locationId/3d',
             element: <ProtectedRoute requiredPermission="locations.read" />,
             children: [{ index: true, element: <LocationFloor3DPage /> }],
+          },
+          {
+            path: '/locations/isometric',
+            element: <ProtectedRoute requiredPermission="locations.read" />,
+            children: [{ index: true, element: <LocationIsometricPage /> }],
+          },
+          {
+            path: '/locations/:locationId/isometric',
+            element: <ProtectedRoute requiredPermission="locations.read" />,
+            children: [{ index: true, element: <LocationIsometricPage /> }],
           },
           {
             path: '/assets',

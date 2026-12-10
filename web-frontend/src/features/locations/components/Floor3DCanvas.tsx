@@ -8,20 +8,20 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { LocationZoneMesh } from '@/features/location-3d/components/LocationZoneMesh';
-import { ProceduralAssetMesh } from '@/features/location-3d/components/ProceduralAssetMesh';
+import { LocationZoneMesh } from '@/features/locations/components/LocationZoneMesh';
+import { ProceduralAssetMesh } from '@/features/locations/components/ProceduralAssetMesh';
 import {
   clampOrbitCamera,
   getAssetFocusPose,
   getOverviewCameraPose,
   getZoneFocusPose,
-} from '@/features/location-3d/utils/floor-camera.utils';
+} from '@/features/locations/utils/floor-camera.utils';
 import type {
   AssetNode3D,
   Floor3DStatusFilter,
   FloorSubZone3D,
   FloorZone3D,
-} from '@/features/location-3d/types/location-3d.types';
+} from '@/features/locations/types/location-3d.types';
 
 type OrbitControlsHandle = React.ComponentRef<typeof OrbitControls>;
 

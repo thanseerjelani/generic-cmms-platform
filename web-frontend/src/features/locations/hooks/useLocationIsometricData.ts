@@ -1,19 +1,19 @@
 /**
- * Data orchestration hook for the 3D Location Floor view.
- * Queries the authoritative recursive Location tree and all scoped non-archived Assets
- * using TanStack Query with AbortSignal support.
+ * TanStack Query data hook for the Isometric Location Floor view.
+ * Queries the authoritative recursive Location tree and scoped non-archived Assets
+ * with AbortSignal support.
  */
 
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { assetsApi } from '@/lib/api/assets.api';
+import { locationKeys } from '@/features/locations/api/locations.keys';
 import { useLocationTreeQuery } from '@/features/locations/hooks/useLocationTreeQuery';
 import { useAuthStore } from '@/store/auth.store';
-import { location3dKeys } from '@/features/location-3d/api/location-3d.keys';
 import {
-  findLocationNodeById,
-  flattenLocationTree,
-} from '@/features/location-3d/utils/floor-layout.utils';
+  findIsometricLocationNodeById,
+  flattenIsometricLocationTree,
+} from '@/features/locations/utils/isometric-layout.utils';
 import type { AssetListItem } from '@/features/assets/types/asset.types';
 
 const PAGE_SIZE = 200;
@@ -59,26 +59,26 @@ async function fetchAllScopedAssets(
   return items;
 }
 
-export function useLocationFloor3DData(focusLocationId: string | null) {
+export function useLocationIsometricData(focusLocationId: string | null) {
   const { hasPermission } = useAuthStore();
   const canReadAssets = hasPermission('assets.read');
 
   const treeQuery = useLocationTreeQuery();
 
   const assetsQuery = useQuery<AssetListItem[]>({
-    queryKey: location3dKeys.floorAssets(focusLocationId),
+    queryKey: locationKeys.isometricAssetsScope(focusLocationId),
     queryFn: ({ signal }) => fetchAllScopedAssets(focusLocationId, signal),
     enabled: canReadAssets,
-    staleTime: 60 * 1_000,
+    staleTime: 60_000,
   });
 
   const locationOptions = useMemo(
-    () => flattenLocationTree(treeQuery.data),
+    () => flattenIsometricLocationTree(treeQuery.data),
     [treeQuery.data],
   );
 
-  const focusedLocation = useMemo(
-    () => findLocationNodeById(treeQuery.data, focusLocationId),
+  const focusedNode = useMemo(
+    () => findIsometricLocationNodeById(treeQuery.data, focusLocationId),
     [treeQuery.data, focusLocationId],
   );
 
@@ -93,7 +93,7 @@ export function useLocationFloor3DData(focusLocationId: string | null) {
     treeData: treeQuery.data,
     assets: assetsQuery.data ?? [],
     locationOptions,
-    focusedLocation,
+    focusedNode,
     canReadAssets,
     isLoading: treeQuery.isLoading || (canReadAssets && assetsQuery.isLoading),
     isFetching: treeQuery.isFetching || (canReadAssets && assetsQuery.isFetching),

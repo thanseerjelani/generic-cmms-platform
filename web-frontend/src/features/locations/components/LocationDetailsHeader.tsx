@@ -17,6 +17,7 @@ import {
   Eye,
   FolderTree,
   GitBranch,
+  LayoutGrid,
   MapPin,
   Move,
   Play,
@@ -200,6 +201,17 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
             title="View this location and its assets in 3D"
           >
             3D View
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(`/locations/${location.id}/isometric`)}
+            leftIcon={<LayoutGrid className="h-3.5 w-3.5" />}
+            data-testid="header-isometric-view-btn"
+            title="Open Isometric Shopfloor View for this location"
+          >
+            Isometric View
           </Button>
 
           {/* Subtree actions */}

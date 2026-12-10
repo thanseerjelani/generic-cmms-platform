@@ -6,7 +6,7 @@
 
 import React, { useState } from 'react';
 import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Layers } from 'lucide-react';
-import type { FloorZone3D } from '@/features/location-3d/types/location-3d.types';
+import type { FloorZone3D } from '@/features/locations/types/location-3d.types';
 
 export interface Floor3DZoneLegendProps {
   zones: FloorZone3D[];
