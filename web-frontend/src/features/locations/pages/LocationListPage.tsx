@@ -285,7 +285,21 @@ export function LocationListPage() {
             isError={isTreeError}
             selectedLocationId={selectedParentId}
             onSelectLocation={handleSelectTreeNode}
-            onView3D={(id) => navigate(`/locations/${id}/3d`)}
+            onView3D={(id) => {
+              const findCode = (nodes: typeof treeData): string | undefined => {
+                if (!nodes) return undefined;
+                for (const n of nodes) {
+                  if (n.id === id) return n.location_code;
+                  if (n.children?.length) {
+                    const found = findCode(n.children);
+                    if (found) return found;
+                  }
+                }
+                return undefined;
+              };
+              const code = findCode(treeData);
+              navigate(`/locations/${encodeURIComponent(code || id)}/3d`);
+            }}
             onRefresh={refetchTree}
             className="h-full"
             locationTypes={locationTypes}

@@ -12,6 +12,7 @@ const ROUTE_LABELS: Record<string, string> = {
   invitations: 'Users & Invitations',
   settings: 'Settings',
   roles: 'Roles & Permissions',
+  vendors: 'Vendors',
   'access-denied': 'Access Restricted',
 };
 

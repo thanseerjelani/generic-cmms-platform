@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from '@/lib/axios/client';
+import { isUuid } from '@/lib/utils';
 import type {
   AvailableInventoryFile,
   BulkMaterialCommitResponse,
@@ -109,8 +110,25 @@ export const inventoryApi = {
     return res.data;
   },
 
-  async getMaterial(materialId: string, signal?: AbortSignal): Promise<MaterialDetail> {
-    const res = await apiClient.get<MaterialDetail>(`/inventory/materials/${materialId}`, {
+  async getMaterial(materialIdOrCode: string, signal?: AbortSignal): Promise<MaterialDetail> {
+    let targetId = materialIdOrCode;
+    if (!isUuid(materialIdOrCode)) {
+      const decoded = decodeURIComponent(materialIdOrCode);
+      const list = await inventoryApi.listMaterials(
+        { search: decoded, page_size: 50 },
+        signal
+      );
+      const matched = list.items.find(
+        (item) =>
+          item.material_code.toLowerCase() === decoded.toLowerCase() ||
+          item.id === decoded
+      );
+      if (!matched) {
+        throw new Error(`Material "${decoded}" not found`);
+      }
+      targetId = matched.id;
+    }
+    const res = await apiClient.get<MaterialDetail>(`/inventory/materials/${targetId}`, {
       signal,
     });
     return res.data;

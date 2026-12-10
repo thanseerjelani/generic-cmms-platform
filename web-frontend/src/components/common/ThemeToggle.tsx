@@ -1,4 +1,4 @@
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Monitor, Moon, Sun } from 'lucide-react';
 
 import { useUIStore, type Theme } from '@/store/ui.store';

@@ -36,7 +36,11 @@ const baseMaterialFields = {
     'LUBRICANT',
     'OTHER',
   ]),
+  /** Free-text label when material_type is OTHER. */
+  material_type_other: z.string().trim().max(100, 'Must not exceed 100 characters.'),
   unit_of_measure_id: z.string().min(1, 'Unit is required.'),
+  /** Free-text label when unit is the Other sentinel. */
+  unit_other: z.string().trim().max(40, 'Must not exceed 40 characters.'),
   weight: optionalDecimalString,
   weight_unit_id: z.string().min(1, 'Weight Unit is required.'),
   dimensions: z.string().trim().max(100, 'Dimensions must not exceed 100 characters.'),
@@ -53,6 +57,58 @@ const baseMaterialFields = {
   reorder_point: optionalDecimalString,
   safety_stock: optionalDecimalString,
 };
+
+/** Sentinel select value for a custom (Other) unit of measure. */
+export const UNIT_OTHER_SENTINEL = '__OTHER__';
+
+const OTHER_TYPE_PREFIX = /^\[Other type: ([^\]]+)\]\n?/;
+const CUSTOM_UNIT_PREFIX = /^\[Custom unit: ([^\]]+)\]\n?/;
+
+export function parseEncodedDescription(description: string | null | undefined): {
+  materialTypeOther: string;
+  unitOther: string;
+  description: string;
+} {
+  let rest = description ?? '';
+  let materialTypeOther = '';
+  let unitOther = '';
+
+  const typeMatch = rest.match(OTHER_TYPE_PREFIX);
+  if (typeMatch) {
+    materialTypeOther = typeMatch[1].trim();
+    rest = rest.slice(typeMatch[0].length);
+  }
+  const unitMatch = rest.match(CUSTOM_UNIT_PREFIX);
+  if (unitMatch) {
+    unitOther = unitMatch[1].trim();
+    rest = rest.slice(unitMatch[0].length);
+  }
+
+  return {
+    materialTypeOther,
+    unitOther,
+    description: rest,
+  };
+}
+
+export function encodeDescriptionWithExtras(opts: {
+  description: string;
+  materialType: string;
+  materialTypeOther: string;
+  unitOther: string;
+}): string | null {
+  const parts: string[] = [];
+  if (opts.materialType === 'OTHER' && opts.materialTypeOther.trim()) {
+    parts.push(`[Other type: ${opts.materialTypeOther.trim()}]`);
+  }
+  if (opts.unitOther.trim()) {
+    parts.push(`[Custom unit: ${opts.unitOther.trim()}]`);
+  }
+  const body = opts.description.trim();
+  if (body) parts.push(body);
+  const joined = parts.join('\n');
+  return joined || null;
+}
 
 function validateMinMaxPolicy(
   data: { minimum_quantity: string; maximum_quantity: string },
@@ -71,6 +127,31 @@ function validateMinMaxPolicy(
   }
 }
 
+function validateOtherFields(
+  data: {
+    material_type: string;
+    material_type_other: string;
+    unit_of_measure_id: string;
+    unit_other: string;
+  },
+  ctx: z.RefinementCtx
+): void {
+  if (data.material_type === 'OTHER' && !data.material_type_other.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['material_type_other'],
+      message: 'Please specify the other material type.',
+    });
+  }
+  if (data.unit_of_measure_id === UNIT_OTHER_SENTINEL && !data.unit_other.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['unit_other'],
+      message: 'Please specify the other unit.',
+    });
+  }
+}
+
 export const materialCreateFormSchema = z
   .object({
     ...baseMaterialFields,
@@ -82,13 +163,19 @@ export const materialCreateFormSchema = z
       .default(''),
     opening_stock_quantity: optionalDecimalString,
   })
-  .superRefine(validateMinMaxPolicy);
+  .superRefine((data, ctx) => {
+    validateMinMaxPolicy(data, ctx);
+    validateOtherFields(data, ctx);
+  });
 
 export const materialEditFormSchema = z
   .object({
     ...baseMaterialFields,
   })
-  .superRefine(validateMinMaxPolicy);
+  .superRefine((data, ctx) => {
+    validateMinMaxPolicy(data, ctx);
+    validateOtherFields(data, ctx);
+  });
 
 export type MaterialCreateFormValues = z.infer<typeof materialCreateFormSchema>;
 export type MaterialEditFormValues = z.infer<typeof materialEditFormSchema>;
@@ -106,7 +193,9 @@ export function getCreateMaterialDefaults(
     inventory_type: 'INTERNAL',
     category_id: '',
     material_type: 'SPARE_PART',
+    material_type_other: '',
     unit_of_measure_id: defaultUomId,
+    unit_other: '',
     weight: '',
     weight_unit_id: defaultWeightUnitId,
     dimensions: '',
@@ -124,14 +213,18 @@ export function getCreateMaterialDefaults(
 }
 
 export function mapMaterialDetailToFormValues(material: MaterialDetail): MaterialCreateFormValues {
+  const encoded = parseEncodedDescription(material.description);
+  const hasCustomUnit = Boolean(encoded.unitOther);
   return {
     material_code: material.material_code ?? '',
     material_name: material.material_name,
-    description: material.description ?? '',
+    description: encoded.description,
     inventory_type: material.inventory_type,
     category_id: material.category.id,
     material_type: material.material_type,
-    unit_of_measure_id: material.unit_of_measure.id,
+    material_type_other: encoded.materialTypeOther,
+    unit_of_measure_id: hasCustomUnit ? UNIT_OTHER_SENTINEL : material.unit_of_measure.id,
+    unit_other: encoded.unitOther,
     weight: material.weight ?? '',
     weight_unit_id: material.weight_unit.id,
     dimensions: material.dimensions ?? '',
@@ -148,17 +241,35 @@ export function mapMaterialDetailToFormValues(material: MaterialDetail): Materia
   };
 }
 
+export function resolveUnitOfMeasureId(
+  values: Pick<MaterialFormValues, 'unit_of_measure_id' | 'unit_other'>,
+  fallbackUomId = ''
+): string {
+  if (values.unit_of_measure_id === UNIT_OTHER_SENTINEL) {
+    return fallbackUomId && fallbackUomId !== UNIT_OTHER_SENTINEL ? fallbackUomId : '';
+  }
+  return values.unit_of_measure_id;
+}
+
 export function buildCreateMaterialPayload(
-  values: MaterialCreateFormValues
+  values: MaterialCreateFormValues,
+  fallbackUomId = ''
 ): MaterialCreatePayload {
+  const unitId = resolveUnitOfMeasureId(values, fallbackUomId || values.unit_of_measure_id);
   return {
     material_code: values.material_code?.trim() || null,
     material_name: values.material_name.trim(),
-    description: values.description.trim() || null,
+    description: encodeDescriptionWithExtras({
+      description: values.description,
+      materialType: values.material_type,
+      materialTypeOther: values.material_type_other,
+      unitOther:
+        values.unit_of_measure_id === UNIT_OTHER_SENTINEL ? values.unit_other : '',
+    }),
     inventory_type: values.inventory_type,
     category_id: values.category_id,
     material_type: values.material_type,
-    unit_of_measure_id: values.unit_of_measure_id || null,
+    unit_of_measure_id: unitId || null,
     weight: values.weight.trim() || null,
     weight_unit_id: values.weight_unit_id || null,
     dimensions: values.dimensions.trim() || null,
@@ -176,15 +287,23 @@ export function buildCreateMaterialPayload(
 }
 
 export function buildUpdateMaterialPayload(
-  values: MaterialEditFormValues
+  values: MaterialEditFormValues,
+  fallbackUomId = ''
 ): MaterialUpdatePayload {
+  const unitId = resolveUnitOfMeasureId(values, fallbackUomId || values.unit_of_measure_id);
   return {
     material_name: values.material_name.trim(),
-    description: values.description.trim() || null,
+    description: encodeDescriptionWithExtras({
+      description: values.description,
+      materialType: values.material_type,
+      materialTypeOther: values.material_type_other,
+      unitOther:
+        values.unit_of_measure_id === UNIT_OTHER_SENTINEL ? values.unit_other : '',
+    }),
     inventory_type: values.inventory_type,
     category_id: values.category_id,
     material_type: values.material_type,
-    unit_of_measure_id: values.unit_of_measure_id,
+    unit_of_measure_id: unitId,
     weight: values.weight.trim() || null,
     weight_unit_id: values.weight_unit_id,
     dimensions: values.dimensions.trim() || null,

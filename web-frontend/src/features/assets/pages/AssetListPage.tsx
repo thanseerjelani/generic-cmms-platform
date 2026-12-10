@@ -463,9 +463,9 @@ export function AssetListPage() {
               sortBy={filters.sortBy}
               sortDesc={filters.sortDesc}
               onSort={filters.setSort}
-              onInspectAsset={(asset) => navigate(`/assets/${asset.id}`)}
+              onInspectAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}`)}
               canUpdateAsset={canUpdateAsset}
-              onEditAsset={(asset) => navigate(`/assets/${asset.id}/edit`)}
+              onEditAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}/edit`)}
               paginationFooter={
                 <AssetPaginationBar
                   embedded
@@ -485,9 +485,9 @@ export function AssetListPage() {
               items={items}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelectAsset}
-              onInspectAsset={(asset) => navigate(`/assets/${asset.id}`)}
+              onInspectAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}`)}
               canUpdateAsset={canUpdateAsset}
-              onEditAsset={(asset) => navigate(`/assets/${asset.id}/edit`)}
+              onEditAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}/edit`)}
             />
           )}
 
@@ -498,7 +498,7 @@ export function AssetListPage() {
               categories={categoriesQuery.data ?? []}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelectAsset}
-              onInspectAsset={(asset) => navigate(`/assets/${asset.id}`)}
+              onInspectAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}`)}
             />
           )}
 
@@ -508,7 +508,7 @@ export function AssetListPage() {
               totalMatching={total}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelectAsset}
-              onInspectAsset={(asset) => navigate(`/assets/${asset.id}`)}
+              onInspectAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}`)}
             />
           )}
 
@@ -519,7 +519,7 @@ export function AssetListPage() {
               locationTree={locationTreeQuery.data}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelectAsset}
-              onInspectAsset={(asset) => navigate(`/assets/${asset.id}`)}
+              onInspectAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}`)}
             />
           )}
         </>

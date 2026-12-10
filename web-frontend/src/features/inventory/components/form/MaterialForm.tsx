@@ -2,17 +2,15 @@
  * Reusable Create / Edit Material Form (Stage I-6).
  * Sections:
  * 1. Basic Information
- * 2. Physical Properties
- * 3. Technical Details (Technical Specifications + Compatible Assets)
- * 4. Properties (Critical, Repairable, Hazardous, Active)
- * 5. Stock & Inventory (Opening stock ONLY in create mode; thresholds editable; no Reserved/Available)
+ * 2. Physical Properties (includes stock quantity)
+ * 3. Technical Details (specs + Compatible Assets / Properties dropdowns)
  *
  * Strictly excludes cost, SAP, ABC, site/location, vendor, and Work Order fields.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FolderPlus, Info, Save } from 'lucide-react';
+import { ChevronDown, FolderCog, Info, Plus, Save, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +21,7 @@ import {
   useUomsQuery,
 } from '@/features/inventory/hooks/useInventoryQueries';
 import {
+  UNIT_OTHER_SENTINEL,
   getCreateMaterialDefaults,
   mapMaterialDetailToFormValues,
   materialCreateFormSchema,
@@ -101,14 +100,18 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
     [weightUoms]
   );
 
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [categoryModalMode, setCategoryModalMode] = useState<'create' | 'manage' | null>(null);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
 
-  // Compatible Assets picker state
+  // Compatible Assets picker state (dropdown)
   const [selectedAssets, setSelectedAssets] = useState<SelectedCompatibleAsset[]>(
     initialCompatibleAssets ?? []
   );
   const [assetsDirty, setAssetsDirty] = useState(false);
+  const [assetsDropdownOpen, setAssetsDropdownOpen] = useState(false);
+  const [propertiesDropdownOpen, setPropertiesDropdownOpen] = useState(false);
+  const assetsDropdownRef = useRef<HTMLDivElement>(null);
+  const propertiesDropdownRef = useRef<HTMLDivElement>(null);
   const [assetSearch, setAssetSearch] = useState('');
   const [assetResults, setAssetResults] = useState<
     Array<{ id: string; asset_code: string; name: string; status: string }>
@@ -123,6 +126,37 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
       setAssetsDirty(false);
     }
   }, [initialCompatibleAssets]);
+
+  useEffect(() => {
+    if (!assetsDropdownOpen && !propertiesDropdownOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAssetsDropdownOpen(false);
+        setPropertiesDropdownOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        assetsDropdownRef.current &&
+        !assetsDropdownRef.current.contains(target)
+      ) {
+        setAssetsDropdownOpen(false);
+      }
+      if (
+        propertiesDropdownRef.current &&
+        !propertiesDropdownRef.current.contains(target)
+      ) {
+        setPropertiesDropdownOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [assetsDropdownOpen, propertiesDropdownOpen]);
 
   const defaultValues = useMemo(
     () =>
@@ -147,6 +181,17 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
   // Apply default PCS / KG UOMs once UOMs finish loading in create mode
   const currentUomId = watch('unit_of_measure_id');
   const currentWeightUnitId = watch('weight_unit_id');
+  const currentMaterialType = watch('material_type');
+  const isCritical = watch('is_critical');
+  const isRepairable = watch('is_repairable');
+  const isHazardous = watch('is_hazardous');
+  const isActive = watch('is_active');
+  const selectedPropertyLabels = [
+    isCritical ? 'Critical' : null,
+    isRepairable ? 'Repairable' : null,
+    isHazardous ? 'Hazardous' : null,
+    mode === 'create' ? (isActive ? 'Active' : 'Inactive') : null,
+  ].filter(Boolean) as string[];
   useEffect(() => {
     if (mode === 'create' && defaultPcsId && !currentUomId) {
       setValue('unit_of_measure_id', defaultPcsId, { shouldDirty: false });
@@ -295,33 +340,19 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
 
         {/* Generated Material Code Notice / Read-Only Display */}
         {mode === 'edit' && initialMaterial ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
-            <div>
-              <div className="text-xs font-medium text-muted-foreground">
-                Material Code (System Generated · Read-Only)
-              </div>
-              <input
-                type="text"
-                value={initialMaterial.material_code}
-                readOnly
-                disabled
-                aria-label="Material Code"
-                data-testid="material-code-readonly"
-                className="mt-1 h-8 w-44 cursor-not-allowed rounded-md border border-border bg-muted px-2.5 font-mono text-sm font-bold tabular-nums text-foreground"
-              />
+          <div className="rounded-lg border border-border bg-muted/40 px-4 py-3">
+            <div className="text-xs font-medium text-muted-foreground">
+              Material Code (System Generated · Read-Only)
             </div>
-            <div className="text-right">
-              <div className="text-xs font-medium text-muted-foreground">Current On-Hand Stock</div>
-              <div className="mt-1 font-mono text-base font-bold tabular-nums text-foreground">
-                {formatQuantity(
-                  initialMaterial.on_hand_quantity,
-                  initialMaterial.unit_of_measure.decimal_precision
-                )}{' '}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {initialMaterial.unit_of_measure.code}
-                </span>
-              </div>
-            </div>
+            <input
+              type="text"
+              value={initialMaterial.material_code}
+              readOnly
+              disabled
+              aria-label="Material Code"
+              data-testid="material-code-readonly"
+              className="mt-1 h-8 w-44 cursor-not-allowed rounded-md border border-border bg-muted px-2.5 font-mono text-sm font-bold tabular-nums text-foreground"
+            />
           </div>
         ) : (
           <div className="flex items-start gap-2.5 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-xs text-info">
@@ -441,36 +472,75 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
               </select>
             </div>
 
-            <div className="space-y-1 md:col-span-2">
-              <div className="flex items-center justify-between">
+            {currentMaterialType === 'OTHER' && (
+              <div className="space-y-1">
+                <label
+                  htmlFor="mat-type-other"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Specify Other Type <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="mat-type-other"
+                  type="text"
+                  maxLength={100}
+                  {...register('material_type_other')}
+                  data-testid="input-material-type-other"
+                  placeholder="e.g. Fixture, Fixture kit…"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                {errors.material_type_other && (
+                  <p className="text-xs text-destructive">{errors.material_type_other.message}</p>
+                )}
+              </div>
+            )}
+
+            <div className={`space-y-1 ${currentMaterialType === 'OTHER' ? 'md:col-span-2' : 'md:col-span-2'}`}>
+              <div className="flex items-center justify-between gap-2">
                 <label htmlFor="mat-category" className="block text-xs font-medium text-foreground">
                   Category <span className="text-destructive">*</span>
                 </label>
                 {canManageCategories && (
                   <button
                     type="button"
-                    onClick={() => setCategoryModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    onClick={() => setCategoryModalMode('manage')}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary hover:underline"
                     data-testid="form-manage-categories-btn"
                   >
-                    <FolderPlus className="h-3.5 w-3.5" />
-                    Manage Categories
+                    <FolderCog className="h-3.5 w-3.5" />
+                    Manage
                   </button>
                 )}
               </div>
-              <select
-                id="mat-category"
-                {...register('category_id')}
-                data-testid="select-category"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="">Select a category...</option>
-                {categoryOptions.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2">
+                <select
+                  id="mat-category"
+                  {...register('category_id')}
+                  data-testid="select-category"
+                  className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">Select a category...</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                {canManageCategories && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 shrink-0"
+                    aria-label="Add category"
+                    title="Add category"
+                    onClick={() => setCategoryModalMode('create')}
+                    data-testid="form-add-category-btn"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
               {errors.category_id && (
                 <p className="text-xs text-destructive" data-testid="error-category">
                   {errors.category_id.message}
@@ -480,18 +550,18 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
           </div>
         </section>
 
-        {/* Section 2: Physical Properties */}
+        {/* Section 2: Physical Properties (+ stock quantity) */}
         <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
           <div className="border-b border-border pb-2.5">
             <h2 className="font-display text-base font-semibold text-foreground">
               Physical Properties
             </h2>
             <p className="text-xs text-muted-foreground">
-              Measurement unit, weight, and physical dimensions.
+              Measurement unit, stock quantity, weight, and physical dimensions.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1">
               <label htmlFor="mat-uom" className="block text-xs font-medium text-foreground">
                 Unit <span className="text-destructive">*</span>
@@ -507,8 +577,74 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
                     {u.code} — {u.name}
                   </option>
                 ))}
+                <option value={UNIT_OTHER_SENTINEL}>Other</option>
               </select>
             </div>
+
+            {currentUomId === UNIT_OTHER_SENTINEL && (
+              <div className="space-y-1">
+                <label htmlFor="mat-unit-other" className="block text-xs font-medium text-foreground">
+                  Specify Other Unit <span className="text-destructive">*</span>
+                </label>
+                <input
+                  id="mat-unit-other"
+                  type="text"
+                  maxLength={40}
+                  {...register('unit_other')}
+                  data-testid="input-unit-other"
+                  placeholder="e.g. PAIR, CARTON…"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm uppercase text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                {errors.unit_other && (
+                  <p className="text-xs text-destructive">{errors.unit_other.message}</p>
+                )}
+              </div>
+            )}
+
+            {mode === 'create' ? (
+              <div className="space-y-1">
+                <label
+                  htmlFor="mat-opening-stock"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Stock Quantity
+                </label>
+                <input
+                  id="mat-opening-stock"
+                  type="text"
+                  inputMode="decimal"
+                  {...register('opening_stock_quantity')}
+                  data-testid="input-opening-stock"
+                  placeholder="0"
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                {errors.opening_stock_quantity && (
+                  <p className="text-xs text-destructive">
+                    {errors.opening_stock_quantity.message}
+                  </p>
+                )}
+              </div>
+            ) : (
+              initialMaterial && (
+                <div className="space-y-1">
+                  <div className="block text-xs font-medium text-muted-foreground">
+                    On-Hand Stock
+                  </div>
+                  <div
+                    className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 font-mono text-sm font-semibold tabular-nums text-foreground"
+                    data-testid="physical-on-hand-stock"
+                  >
+                    {formatQuantity(
+                      initialMaterial.on_hand_quantity,
+                      initialMaterial.unit_of_measure.decimal_precision
+                    )}{' '}
+                    <span className="ml-1 font-normal text-muted-foreground">
+                      {initialMaterial.unit_of_measure.code}
+                    </span>
+                  </div>
+                </div>
+              )
+            )}
 
             <div className="space-y-1">
               <label htmlFor="mat-weight" className="block text-xs font-medium text-foreground">
@@ -549,7 +685,7 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
               </select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 sm:col-span-2">
               <label htmlFor="mat-dimensions" className="block text-xs font-medium text-foreground">
                 Dimensions
               </label>
@@ -573,12 +709,226 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
               Technical Details
             </h2>
             <p className="text-xs text-muted-foreground">
-              Engineering specifications and compatible plant Assets.
+              Engineering specifications, compatible assets, and material properties.
             </p>
           </div>
 
+          {/* Assets + Properties dropdowns side by side (above specs) */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {canManageRelationships && canReadAssets && (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-foreground">Compatible Assets</div>
+                <div ref={assetsDropdownRef} className="relative">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 w-full justify-between px-3 font-normal"
+                    onClick={() => {
+                      setPropertiesDropdownOpen(false);
+                      setAssetsDropdownOpen((prev) => !prev);
+                    }}
+                    aria-expanded={assetsDropdownOpen}
+                    aria-haspopup="listbox"
+                    data-testid="form-assets-dropdown-btn"
+                    rightIcon={
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${assetsDropdownOpen ? 'rotate-180' : ''}`}
+                      />
+                    }
+                  >
+                    <span className="truncate text-left">
+                      {selectedAssets.length === 0
+                        ? 'Select assets…'
+                        : `${selectedAssets.length} asset${selectedAssets.length === 1 ? '' : 's'} selected`}
+                    </span>
+                  </Button>
+
+                  {assetsDropdownOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Compatible assets"
+                      data-testid="form-compatible-assets-list"
+                      className="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-lg border border-border bg-popover shadow-card-elevated"
+                    >
+                      <div className="border-b border-border p-2">
+                        <input
+                          id="mat-asset-search"
+                          type="text"
+                          value={assetSearch}
+                          onChange={(e) => setAssetSearch(e.target.value)}
+                          placeholder="Search assets…"
+                          data-testid="form-asset-search-input"
+                          className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          autoFocus
+                        />
+                      </div>
+                      <div className="max-h-48 divide-y divide-border overflow-y-auto">
+                        {isSearchingAssets && visibleAssetOptions.length === 0 ? (
+                          <div className="px-3 py-3 text-xs text-muted-foreground">
+                            Searching assets…
+                          </div>
+                        ) : assetSearchFailed ? (
+                          <div className="px-3 py-3 text-xs text-destructive">
+                            Unable to load assets. Try refining your search.
+                          </div>
+                        ) : visibleAssetOptions.length === 0 ? (
+                          <div className="px-3 py-3 text-xs text-muted-foreground">
+                            {assetSearch.trim()
+                              ? 'No matching active assets found.'
+                              : 'No active assets available.'}
+                          </div>
+                        ) : (
+                          visibleAssetOptions.map((asset) => {
+                            const checked = selectedAssets.some((a) => a.asset_id === asset.id);
+                            return (
+                              <label
+                                key={asset.id}
+                                className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/40"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => handleToggleAsset(asset, e.target.checked)}
+                                  data-testid={`form-asset-checkbox-${asset.asset_code}`}
+                                  className="h-4 w-4 rounded border-input text-primary"
+                                />
+                                <span className="min-w-0 truncate text-foreground">
+                                  {asset.name}{' '}
+                                  <span className="font-mono text-xs text-muted-foreground">
+                                    ({asset.asset_code})
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {selectedAssets.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5" data-testid="form-selected-assets-chips">
+                    {selectedAssets.map((asset) => (
+                      <span
+                        key={asset.asset_id}
+                        className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted/40 py-0.5 pl-2 pr-1 text-xs text-foreground"
+                      >
+                        <span className="truncate">
+                          {asset.asset_name}{' '}
+                          <span className="font-mono text-muted-foreground">
+                            ({asset.asset_code})
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${asset.asset_code}`}
+                          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() =>
+                            handleToggleAsset(
+                              {
+                                id: asset.asset_id,
+                                asset_code: asset.asset_code,
+                                name: asset.asset_name,
+                                status: asset.asset_status,
+                              },
+                              false
+                            )
+                          }
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div
+              className={`space-y-2 ${canManageRelationships && canReadAssets ? '' : 'sm:col-span-2'}`}
+            >
+              <div className="text-xs font-medium text-foreground">Properties</div>
+              <div ref={propertiesDropdownRef} className="relative">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-full justify-between px-3 font-normal"
+                  onClick={() => {
+                    setAssetsDropdownOpen(false);
+                    setPropertiesDropdownOpen((prev) => !prev);
+                  }}
+                  aria-expanded={propertiesDropdownOpen}
+                  aria-haspopup="listbox"
+                  data-testid="form-properties-dropdown-btn"
+                  rightIcon={
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${propertiesDropdownOpen ? 'rotate-180' : ''}`}
+                    />
+                  }
+                >
+                  <span className="truncate text-left">
+                    {selectedPropertyLabels.length === 0
+                      ? 'Select properties…'
+                      : selectedPropertyLabels.join(', ')}
+                  </span>
+                </Button>
+
+                {propertiesDropdownOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Material properties"
+                    data-testid="form-properties-list"
+                    className="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-lg border border-border bg-popover p-1 shadow-card-elevated"
+                  >
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-muted/40">
+                      <input
+                        type="checkbox"
+                        {...register('is_critical')}
+                        data-testid="checkbox-critical"
+                        className="h-4 w-4 rounded border-input text-primary"
+                      />
+                      <span>Critical</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-muted/40">
+                      <input
+                        type="checkbox"
+                        {...register('is_repairable')}
+                        data-testid="checkbox-repairable"
+                        className="h-4 w-4 rounded border-input text-primary"
+                      />
+                      <span>Repairable</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-muted/40">
+                      <input
+                        type="checkbox"
+                        {...register('is_hazardous')}
+                        data-testid="checkbox-hazardous"
+                        className="h-4 w-4 rounded border-input text-primary"
+                      />
+                      <span>Hazardous</span>
+                    </label>
+                    {mode === 'create' && (
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-muted/40">
+                        <input
+                          type="checkbox"
+                          {...register('is_active')}
+                          data-testid="checkbox-active"
+                          className="h-4 w-4 rounded border-input text-primary"
+                        />
+                        <span>Active</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Technical Specifications */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 border-t border-border pt-4">
             <label htmlFor="mat-tech-specs" className="block text-xs font-medium text-foreground">
               Technical Specifications
             </label>
@@ -594,262 +944,6 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
             {errors.technical_specifications && (
               <p className="text-xs text-destructive">{errors.technical_specifications.message}</p>
             )}
-          </div>
-
-          {/* Compatible Assets Selector (Live Search + Checkbox Selection) */}
-          {canManageRelationships && canReadAssets && (
-            <div className="space-y-3 border-t border-border pt-4">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="mat-asset-search"
-                  className="text-xs font-medium text-foreground"
-                >
-                  Compatible Assets
-                </label>
-                {selectedAssets.length > 0 && (
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {selectedAssets.length} selected
-                  </span>
-                )}
-              </div>
-
-              <input
-                id="mat-asset-search"
-                type="text"
-                value={assetSearch}
-                onChange={(e) => setAssetSearch(e.target.value)}
-                placeholder="Search assets..."
-                data-testid="form-asset-search-input"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-
-              <div
-                className="max-h-48 divide-y divide-border overflow-y-auto rounded-md border border-border bg-background"
-                data-testid="form-compatible-assets-list"
-              >
-                {isSearchingAssets && visibleAssetOptions.length === 0 ? (
-                  <div className="px-3 py-3 text-xs text-muted-foreground">
-                    Searching assets...
-                  </div>
-                ) : assetSearchFailed ? (
-                  <div className="px-3 py-3 text-xs text-destructive">
-                    Unable to load assets. Try refining your search.
-                  </div>
-                ) : visibleAssetOptions.length === 0 ? (
-                  <div className="px-3 py-3 text-xs text-muted-foreground">
-                    {assetSearch.trim()
-                      ? 'No matching active assets found.'
-                      : 'No active assets available.'}
-                  </div>
-                ) : (
-                  visibleAssetOptions.map((asset) => {
-                    const checked = selectedAssets.some((a) => a.asset_id === asset.id);
-                    return (
-                      <label
-                        key={asset.id}
-                        className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/40"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => handleToggleAsset(asset, e.target.checked)}
-                          data-testid={`form-asset-checkbox-${asset.asset_code}`}
-                          className="h-4 w-4 rounded border-input text-primary"
-                        />
-                        <span className="text-foreground">
-                          {asset.name}{' '}
-                          <span className="font-mono text-xs text-muted-foreground">
-                            ({asset.asset_code})
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Section 5: Properties */}
-        <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
-          <div className="border-b border-border pb-2.5">
-            <h2 className="font-display text-base font-semibold text-foreground">Properties</h2>
-            <p className="text-xs text-muted-foreground">
-              Operational flags controlling maintenance priority and handling.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <label className="flex items-center gap-2.5 rounded-md border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground">
-              <input
-                type="checkbox"
-                {...register('is_critical')}
-                data-testid="checkbox-critical"
-                className="h-4 w-4 rounded border-input text-primary"
-              />
-              <span>Critical</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 rounded-md border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground">
-              <input
-                type="checkbox"
-                {...register('is_repairable')}
-                data-testid="checkbox-repairable"
-                className="h-4 w-4 rounded border-input text-primary"
-              />
-              <span>Repairable</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 rounded-md border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground">
-              <input
-                type="checkbox"
-                {...register('is_hazardous')}
-                data-testid="checkbox-hazardous"
-                className="h-4 w-4 rounded border-input text-primary"
-              />
-              <span>Hazardous</span>
-            </label>
-
-            {mode === 'create' && (
-              <label className="flex items-center gap-2.5 rounded-md border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground">
-                <input
-                  type="checkbox"
-                  {...register('is_active')}
-                  data-testid="checkbox-active"
-                  className="h-4 w-4 rounded border-input text-primary"
-                />
-                <span>Active</span>
-              </label>
-            )}
-          </div>
-        </section>
-
-        {/* Section 6: Stock & Inventory */}
-        <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
-          <div className="border-b border-border pb-2.5">
-            <h2 className="font-display text-base font-semibold text-foreground">
-              Stock &amp; Inventory
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              {mode === 'create'
-                ? 'Configure optional opening stock (recorded as an immutable receipt) and global stock thresholds.'
-                : 'Configure global stock thresholds. On-hand stock can only be modified through Stock Actions (Receive, Issue, Return, Adjust).'}
-            </p>
-          </div>
-
-          {mode === 'edit' && (
-            <Alert type="info">
-              Opening stock and on-hand quantity cannot be edited here. Use the Stock tab on
-              Material Details to post audited Receive, Issue, Return, or Adjust transactions.
-            </Alert>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {mode === 'create' && (
-              <div className="space-y-1">
-                <label
-                  htmlFor="mat-opening-stock"
-                  className="block text-xs font-medium text-foreground"
-                >
-                  Opening Stock Quantity
-                </label>
-                <input
-                  id="mat-opening-stock"
-                  type="text"
-                  inputMode="decimal"
-                  {...register('opening_stock_quantity')}
-                  data-testid="input-opening-stock"
-                  placeholder="0"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {errors.opening_stock_quantity && (
-                  <p className="text-xs text-destructive">
-                    {errors.opening_stock_quantity.message}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <label htmlFor="mat-min-stock" className="block text-xs font-medium text-foreground">
-                Minimum Stock
-              </label>
-              <input
-                id="mat-min-stock"
-                type="text"
-                inputMode="decimal"
-                {...register('minimum_quantity')}
-                data-testid="input-min-stock"
-                placeholder="Optional"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {errors.minimum_quantity && (
-                <p className="text-xs text-destructive">{errors.minimum_quantity.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="mat-max-stock" className="block text-xs font-medium text-foreground">
-                Maximum Stock
-              </label>
-              <input
-                id="mat-max-stock"
-                type="text"
-                inputMode="decimal"
-                {...register('maximum_quantity')}
-                data-testid="input-max-stock"
-                placeholder="Optional"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {errors.maximum_quantity && (
-                <p className="text-xs text-destructive" data-testid="error-max-stock">
-                  {errors.maximum_quantity.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="mat-reorder-point"
-                className="block text-xs font-medium text-foreground"
-              >
-                Reorder Point
-              </label>
-              <input
-                id="mat-reorder-point"
-                type="text"
-                inputMode="decimal"
-                {...register('reorder_point')}
-                data-testid="input-reorder-point"
-                placeholder="Optional"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {errors.reorder_point && (
-                <p className="text-xs text-destructive">{errors.reorder_point.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="mat-safety-stock"
-                className="block text-xs font-medium text-foreground"
-              >
-                Safety Stock
-              </label>
-              <input
-                id="mat-safety-stock"
-                type="text"
-                inputMode="decimal"
-                {...register('safety_stock')}
-                data-testid="input-safety-stock"
-                placeholder="Optional"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {errors.safety_stock && (
-                <p className="text-xs text-destructive">{errors.safety_stock.message}</p>
-              )}
-            </div>
           </div>
         </section>
 
@@ -877,13 +971,15 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
       </form>
 
       <MaterialCategoryManagerModal
-        isOpen={categoryModalOpen}
-        onClose={() => setCategoryModalOpen(false)}
+        isOpen={categoryModalMode !== null}
+        mode={categoryModalMode ?? 'manage'}
+        onClose={() => setCategoryModalMode(null)}
         canManageCategories={canManageCategories}
         onCategoryCreated={(cat) => {
           if (cat.is_active) {
             setValue('category_id', cat.id, { shouldDirty: true, shouldValidate: true });
           }
+          setCategoryModalMode(null);
         }}
       />
 

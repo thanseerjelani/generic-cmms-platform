@@ -422,7 +422,7 @@ export function MaterialImportPage() {
                   {commitResult.created_materials.map((m) => (
                     <tr key={m.id}>
                       <td className="px-3 py-2 font-mono font-semibold text-primary">
-                        <Link to={`/inventory/${m.id}`} className="hover:underline">
+                        <Link to={`/inventory/${encodeURIComponent(m.material_code)}`} className="hover:underline">
                           {m.material_code}
                         </Link>
                       </td>

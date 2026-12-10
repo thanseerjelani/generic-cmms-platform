@@ -218,8 +218,8 @@ export function RolesPage() {
             <RoleCard
               key={role.id}
               role={role}
-              onInspect={(r) => navigate(`/settings/roles/${r.id}`, { state: { roleName: r.name } })}
-              onEdit={(r) => navigate(`/settings/roles/${r.id}?edit=true`, { state: { roleName: r.name } })}
+              onInspect={(r) => navigate(`/settings/roles/${encodeURIComponent(r.code)}`, { state: { roleName: r.name } })}
+              onEdit={(r) => navigate(`/settings/roles/${encodeURIComponent(r.code)}?edit=true`, { state: { roleName: r.name } })}
               onDeactivate={(r) => setDeactivateRole(r)}
             />
           ))}

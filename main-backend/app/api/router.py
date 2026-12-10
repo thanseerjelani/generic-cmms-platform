@@ -27,6 +27,7 @@ from app.modules.locations.router import router as locations_router
 from app.modules.teams.router import router as teams_router
 from app.modules.users.internal_router import router as internal_users_router
 from app.modules.users.router import router as users_router
+from app.modules.vendors.router import router as vendors_router
 
 logger = structlog.get_logger(__name__)
 
@@ -87,6 +88,7 @@ api_router.include_router(assets_router, prefix="/api/v1")
 api_router.include_router(public_assets_router, prefix="/api/v1")
 api_router.include_router(documents_router, prefix="/api/v1")
 api_router.include_router(inventory_router, prefix="/api/v1")
+api_router.include_router(vendors_router, prefix="/api/v1")
 
 # ── Internal service-to-service routers (excluded from public OpenAPI schema) ──
 

@@ -36,9 +36,10 @@ export function MaterialEditPage() {
   const canManageRelationships = hasPermission('inventory.materials.manage_relationships');
 
   const detailQuery = useMaterialDetailQuery(materialId);
+  const resolvedMaterialId = detailQuery.data?.id;
   const compatQuery = useMaterialCompatibleAssetsQuery(
-    materialId,
-    Boolean(detailQuery.data) && canManageRelationships
+    resolvedMaterialId,
+    Boolean(resolvedMaterialId) && canManageRelationships
   );
 
   const updateMutation = useUpdateMaterialMutation();
@@ -60,19 +61,22 @@ export function MaterialEditPage() {
     values: MaterialFormValues,
     compatibleAssets: CompatibleAssetLinkInput[]
   ) => {
-    if (!materialId) return;
+    if (!resolvedMaterialId || !detailQuery.data) return;
     setSubmitError(null);
     try {
-      const payload = buildUpdateMaterialPayload(values);
-      await updateMutation.mutateAsync({ materialId, payload });
+      const payload = buildUpdateMaterialPayload(
+        values,
+        detailQuery.data.unit_of_measure.id
+      );
+      await updateMutation.mutateAsync({ materialId: resolvedMaterialId, payload });
       if (canManageRelationships) {
         await replaceAssetsMutation.mutateAsync({
-          materialId,
+          materialId: resolvedMaterialId,
           items: compatibleAssets,
         });
       }
       toast.success('Material changes saved.');
-      navigate(`/inventory/${materialId}`);
+      navigate(`/inventory/${encodeURIComponent(detailQuery.data.material_code)}`);
     } catch (err) {
       setSubmitError(extractInventoryApiError(err));
     }
@@ -120,7 +124,7 @@ export function MaterialEditPage() {
           isSubmitting={updateMutation.isPending || replaceAssetsMutation.isPending}
           submitError={submitError}
           onSubmitForm={handleEditSubmit}
-          onCancel={() => navigate(`/inventory/${material.id}`)}
+          onCancel={() => navigate(`/inventory/${encodeURIComponent(material.material_code)}`)}
         />
       )}
     </SubPageContainer>

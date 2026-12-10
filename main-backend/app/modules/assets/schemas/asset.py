@@ -55,6 +55,7 @@ class AssetCreateRequest(BaseModel):
     """Payload to create a new Asset Master record."""
 
     # Basic Information
+    asset_code: str | None = Field(None, max_length=40)
     name: str = Field(..., max_length=180)
     description: str | None = None
     category_id: UUID | None = None
@@ -94,6 +95,7 @@ class AssetCreateRequest(BaseModel):
         return validate_name(v, max_length=180)
 
     @field_validator(
+        "asset_code",
         "description",
         "technical_specifications",
         "manufacturer",

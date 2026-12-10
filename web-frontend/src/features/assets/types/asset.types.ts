@@ -211,6 +211,7 @@ export interface AssetHierarchyResponse {
 }
 
 export interface AssetCreatePayload {
+  asset_code?: string | null;
   name: string;
   description?: string | null;
   category_id?: string | null;

@@ -1,10 +1,10 @@
 /**
  * Material Category Management Modal (Stage I-6).
- * Fields: Category Name, Description, Active/Inactive (SAP Material Group excluded).
- * Supports List, Search, Active Filter, Create, Edit, Activate, and Deactivate.
+ * - mode=create: add-category form only (opened from + icon)
+ * - mode=manage: list with edit + activate/deactivate only
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Edit3, FolderPlus, Power, Search, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -31,6 +31,8 @@ export interface MaterialCategoryManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   canManageCategories: boolean;
+  /** create = + icon flow; manage = edit/activate only */
+  mode?: 'create' | 'manage';
   onCategoryCreated?: (category: MaterialCategory) => void;
 }
 
@@ -38,6 +40,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
   isOpen,
   onClose,
   canManageCategories,
+  mode = 'manage',
   onCategoryCreated,
 }) => {
   const [search, setSearch] = useState('');
@@ -48,7 +51,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
 
   const categoriesQuery = useMaterialCategoriesQuery(
     { page_size: 200, include_inactive: true },
-    isOpen,
+    isOpen
   );
   const createMutation = useCreateCategoryMutation();
   const updateMutation = useUpdateCategoryMutation();
@@ -64,6 +67,15 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
     resolver: zodResolver(categoryFormSchema),
     defaultValues: { name: '', description: '', is_active: true },
   });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFormError(null);
+    setEditingCategory(null);
+    setSearch('');
+    setStatusFilter('all');
+    reset({ name: '', description: '', is_active: true });
+  }, [isOpen, mode, reset]);
 
   const filteredCategories = useMemo(() => {
     const all = categoriesQuery.data?.items ?? [];
@@ -82,7 +94,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
     });
   }, [categoriesQuery.data?.items, search, statusFilter]);
 
-  const startCreate = () => {
+  const clearEdit = () => {
     setEditingCategory(null);
     setFormError(null);
     reset({ name: '', description: '', is_active: true });
@@ -101,7 +113,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
   const onSubmit = async (values: CategoryFormValues) => {
     setFormError(null);
     try {
-      if (editingCategory) {
+      if (mode === 'manage' && editingCategory) {
         const updated = await updateMutation.mutateAsync({
           categoryId: editingCategory.id,
           payload: {
@@ -110,17 +122,18 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
           },
         });
         toast.success(`Category "${updated.name}" updated.`);
-        startCreate();
-      } else {
-        const created = await createMutation.mutateAsync({
-          name: values.name.trim(),
-          description: values.description.trim() || null,
-          is_active: values.is_active,
-        });
-        toast.success(`Category "${created.name}" created.`);
-        onCategoryCreated?.(created);
-        startCreate();
+        clearEdit();
+        return;
       }
+
+      const created = await createMutation.mutateAsync({
+        name: values.name.trim(),
+        description: values.description.trim() || null,
+        is_active: values.is_active,
+      });
+      toast.success(`Category "${created.name}" created.`);
+      onCategoryCreated?.(created);
+      reset({ name: '', description: '', is_active: true });
     } catch (err) {
       setFormError(extractInventoryApiError(err));
     }
@@ -143,22 +156,26 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const showCreateForm = mode === 'create' && canManageCategories;
+  const showEditForm = mode === 'manage' && canManageCategories && editingCategory !== null;
 
   return (
     <>
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        className="max-w-3xl"
+        className={mode === 'create' ? 'max-w-md' : 'max-w-3xl'}
         data-testid="material-category-manager-modal"
       >
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
-              Material Categories
+              {mode === 'create' ? 'Add Category' : 'Manage Categories'}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Organize Parts Inventory materials into active categories.
+              {mode === 'create'
+                ? 'Create a new material category for Parts Inventory.'
+                : 'Edit existing categories or activate / deactivate them.'}
             </p>
           </div>
           <Button
@@ -172,109 +189,103 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-          {/* Left: Create / Edit Category Form */}
-          {canManageCategories && (
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              className="space-y-3.5 rounded-lg border border-border bg-muted/30 p-4 md:col-span-5"
-              data-testid="category-form"
-            >
+        {(showCreateForm || showEditForm) && (
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className={`mt-4 space-y-3.5 rounded-lg border border-border bg-muted/30 p-4 ${
+              mode === 'manage' ? 'mb-4' : ''
+            }`}
+            data-testid="category-form"
+          >
+            {mode === 'manage' && editingCategory && (
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground">
-                  {editingCategory ? 'Edit Category' : 'Add Category'}
+                  Edit “{editingCategory.name}”
                 </h3>
-                {editingCategory && (
-                  <button
-                    type="button"
-                    onClick={startCreate}
-                    className="text-xs font-medium text-primary hover:underline"
-                  >
-                    New instead
-                  </button>
-                )}
-              </div>
-
-              {formError && <Alert type="error">{formError}</Alert>}
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="category-name-input"
-                  className="block text-xs font-medium text-foreground"
+                <button
+                  type="button"
+                  onClick={clearEdit}
+                  className="text-xs font-medium text-primary hover:underline"
                 >
-                  Category Name <span className="text-destructive">*</span>
-                </label>
-                <input
-                  id="category-name-input"
-                  type="text"
-                  maxLength={100}
-                  {...register('name')}
-                  data-testid="category-name-input"
-                  placeholder="e.g. Bearings, Seals, Electrical"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {errors.name && (
-                  <p className="text-xs text-destructive">{errors.name.message}</p>
-                )}
+                  Cancel edit
+                </button>
               </div>
+            )}
 
-              <div className="space-y-1">
-                <label
-                  htmlFor="category-description-input"
-                  className="block text-xs font-medium text-foreground"
-                >
-                  Description
-                </label>
-                <textarea
-                  id="category-description-input"
-                  rows={3}
-                  maxLength={500}
-                  {...register('description')}
-                  data-testid="category-description-input"
-                  placeholder="Optional description of materials in this category"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {errors.description && (
-                  <p className="text-xs text-destructive">{errors.description.message}</p>
-                )}
-              </div>
+            {formError && <Alert type="error">{formError}</Alert>}
 
-              {!editingCategory && (
-                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-                  <input
-                    type="checkbox"
-                    {...register('is_active')}
-                    data-testid="category-active-checkbox"
-                    className="h-4 w-4 rounded border-input text-primary"
-                  />
-                  <span>Active on creation</span>
-                </label>
+            <div className="space-y-1">
+              <label
+                htmlFor="category-name-input"
+                className="block text-xs font-medium text-foreground"
+              >
+                Category Name <span className="text-destructive">*</span>
+              </label>
+              <input
+                id="category-name-input"
+                type="text"
+                maxLength={100}
+                {...register('name')}
+                data-testid="category-name-input"
+                placeholder="e.g. Bearings, Seals, Electrical"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="category-description-input"
+                className="block text-xs font-medium text-foreground"
+              >
+                Description
+              </label>
+              <textarea
+                id="category-description-input"
+                rows={3}
+                maxLength={500}
+                {...register('description')}
+                data-testid="category-description-input"
+                placeholder="Optional description of materials in this category"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {errors.description && (
+                <p className="text-xs text-destructive">{errors.description.message}</p>
               )}
+            </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                {editingCategory && (
-                  <Button type="button" variant="outline" size="sm" onClick={startCreate}>
-                    Cancel
-                  </Button>
-                )}
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  isLoading={isSaving}
-                  leftIcon={<FolderPlus className="h-3.5 w-3.5" />}
-                  data-testid="category-submit-btn"
-                >
-                  {editingCategory ? 'Save Category' : 'Create Category'}
-                </Button>
-              </div>
-            </form>
-          )}
+            {mode === 'create' && (
+              <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                <input
+                  type="checkbox"
+                  {...register('is_active')}
+                  data-testid="category-active-checkbox"
+                  className="h-4 w-4 rounded border-input text-primary"
+                />
+                <span>Active on creation</span>
+              </label>
+            )}
 
-          {/* Right: Existing Categories List */}
-          <div
-            className={`space-y-3 ${canManageCategories ? 'md:col-span-7' : 'md:col-span-12'}`}
-          >
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={isSaving}
+                leftIcon={<FolderPlus className="h-3.5 w-3.5" />}
+                data-testid="category-submit-btn"
+              >
+                {mode === 'create' ? 'Create Category' : 'Save Category'}
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {mode === 'manage' && (
+          <div className="mt-4 space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -290,9 +301,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
               </div>
               <select
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
-                }
+                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
                 aria-label="Filter categories by status"
                 data-testid="category-status-filter"
                 className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground"
@@ -378,7 +387,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
               </div>
             )}
           </div>
-        </div>
+        )}
       </Modal>
 
       <ConfirmDialog

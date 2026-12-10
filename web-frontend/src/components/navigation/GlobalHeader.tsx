@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Menu } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 

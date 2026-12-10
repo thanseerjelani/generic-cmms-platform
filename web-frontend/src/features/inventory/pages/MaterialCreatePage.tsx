@@ -113,7 +113,7 @@ export function MaterialCreatePage() {
               type="button"
               variant="primary"
               size="sm"
-              onClick={() => navigate(`/inventory/${createdMaterial.id}`)}
+              onClick={() => navigate(`/inventory/${encodeURIComponent(createdMaterial.material_code)}`)}
               leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
               data-testid="view-created-material-btn"
             >

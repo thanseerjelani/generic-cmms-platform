@@ -54,6 +54,7 @@ TOKEN_VERSION = 1
 TOKEN_EXPIRY_SECONDS = 900  # 15 minutes
 
 TEMPLATE_COLUMNS: list[tuple[str, str, bool, str]] = [
+    ("asset_code", "Asset Code", False, ""),
     ("name", "Asset Name", True, "Primary Air Compressor #1"),
     ("status", "Status", False, "Active"),
     ("asset_level", "Asset Level", False, "Equipment"),
@@ -84,6 +85,9 @@ TEMPLATE_COLUMNS: list[tuple[str, str, bool, str]] = [
 ]
 
 HEADER_SYNONYMS: dict[str, str] = {
+    "asset code": "asset_code",
+    "asset_code": "asset_code",
+    "code": "asset_code",
     "asset name": "name",
     "asset_name": "name",
     "name": "name",
@@ -1029,7 +1033,14 @@ class AssetImportService:
 
         try:
             for r in rows:
-                code = await generate_asset_code(self.session)
+                provided_code = (r.get("asset_code") or "").strip()
+                if provided_code:
+                    existing = await self.asset_repo.get_by_code_global(provided_code)
+                    if existing is not None:
+                        raise ValidationError(f"Asset code '{provided_code}' already exists.")
+                    code = provided_code
+                else:
+                    code = await generate_asset_code(self.session)
                 created_codes.append(code)
 
                 asset = Asset(

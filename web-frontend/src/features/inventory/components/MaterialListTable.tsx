@@ -67,7 +67,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
     >
       <div className="overflow-x-auto">
         <div className="max-h-[500px] overflow-y-auto">
-          <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[860px] border-collapse text-left text-sm">
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border bg-card text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-3 bg-card">
@@ -88,35 +88,10 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                 </th>
                 <th className="px-4 py-3 bg-card">
                   <SortableTableHeader
-                    label="Material Type"
-                    active={sortField === 'material_type'}
-                    direction={sortDir}
-                    onSort={() => handleSort('material_type')}
-                  />
-                </th>
-                <th className="px-4 py-3 bg-card">
-                  <SortableTableHeader
-                    label="Inventory Type"
-                    active={sortField === 'inventory_type'}
-                    direction={sortDir}
-                    onSort={() => handleSort('inventory_type')}
-                  />
-                </th>
-                <th className="px-4 py-3 bg-card">
-                  <SortableTableHeader
                     label="Category"
                     active={sortField === 'category'}
                     direction={sortDir}
                     onSort={() => handleSort('category')}
-                  />
-                </th>
-                <th className="px-4 py-3 bg-card text-right">
-                  <SortableTableHeader
-                    label="On-Hand"
-                    active={sortField === 'on_hand_quantity'}
-                    direction={sortDir}
-                    onSort={() => handleSort('on_hand_quantity')}
-                    align="right"
                   />
                 </th>
                 <th className="px-4 py-3 bg-card">
@@ -156,7 +131,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
             >
               <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums text-primary">
                 <Link
-                  to={`/inventory/${mat.id}`}
+                  to={`/inventory/${encodeURIComponent(mat.material_code)}`}
                   onClick={(e) => e.stopPropagation()}
                   className="hover:underline"
                 >
@@ -164,16 +139,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                 </Link>
               </td>
               <td className="px-4 py-3 font-medium text-foreground">{mat.material_name}</td>
-              <td className="px-4 py-3 text-xs text-muted-foreground">
-                {MATERIAL_TYPE_LABELS[mat.material_type]}
-              </td>
-              <td className="px-4 py-3 text-xs text-muted-foreground">
-                {INVENTORY_TYPE_LABELS[mat.inventory_type]}
-              </td>
               <td className="px-4 py-3 text-xs text-foreground">{mat.category.name}</td>
-              <td className="px-4 py-3 text-right font-mono text-sm font-semibold tabular-nums text-foreground">
-                {formatQuantity(mat.on_hand_quantity, mat.unit_of_measure.decimal_precision)}
-              </td>
               <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                 {mat.unit_of_measure.code}
               </td>

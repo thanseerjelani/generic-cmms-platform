@@ -106,7 +106,7 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => navigate(`/locations/${crumb.id}`)}
+                        onClick={() => navigate(`/locations/${encodeURIComponent(crumb.location_code)}`)}
                         className="hover:text-foreground hover:underline transition-colors truncate max-w-[160px]"
                         title={`${crumb.name} (${crumb.location_code})`}
                       >
@@ -194,7 +194,7 @@ export const LocationDetailsHeader: React.FC<LocationDetailsHeaderProps> = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate(`/locations/${location.id}/3d`)}
+            onClick={() => navigate(`/locations/${encodeURIComponent(location.location_code)}/3d`)}
             leftIcon={<Eye className="h-3.5 w-3.5" />}
             data-testid="header-view-3d-btn"
             title="View this location and its assets in 3D"

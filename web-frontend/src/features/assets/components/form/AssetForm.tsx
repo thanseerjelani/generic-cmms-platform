@@ -28,6 +28,7 @@ import {
 import { LocationPicker } from '@/features/locations/components/LocationPicker';
 import { useOrganizationSettingsQuery } from '@/features/locations/hooks/useOrganizationSettingsQuery';
 import { useAuthStore } from '@/store/auth.store';
+import { toast } from '@/store/toast.store';
 import type {
   AssetDetail,
   AssetLocationSummary,
@@ -106,6 +107,8 @@ export const AssetForm: React.FC<AssetFormProps> = ({
     watch,
     setValue,
     getValues,
+    setError,
+    clearErrors,
     reset,
     formState: { errors },
   } = useForm<AssetFormValues>({
@@ -142,6 +145,7 @@ export const AssetForm: React.FC<AssetFormProps> = ({
       location_code: loc.location_code,
     });
     setValue('location_id', loc.id, { shouldDirty: true, shouldValidate: true });
+    clearErrors('location_id');
   };
 
   const handleClearLocation = () => {
@@ -170,7 +174,17 @@ export const AssetForm: React.FC<AssetFormProps> = ({
   return (
     <>
       <form
-        onSubmit={handleSubmit((values) => onSubmitForm(values, stagedDocs))}
+        onSubmit={handleSubmit((values) => {
+          if (orgSettingsQuery.data?.mandatory_site_for_assets && !values.location_id) {
+            setError('location_id', {
+              type: 'manual',
+              message: 'Location assignment is mandatory for assets by organization policy.',
+            });
+            toast.error('Location assignment is mandatory for assets by organization policy.');
+            return;
+          }
+          return onSubmitForm(values, stagedDocs);
+        })}
         noValidate
         className="space-y-5"
         data-testid="asset-form"

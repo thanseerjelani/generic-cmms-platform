@@ -171,7 +171,7 @@ export function MaterialDetailPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => navigate(`/inventory/${material.id}/edit`)}
+                  onClick={() => navigate(`/inventory/${encodeURIComponent(material.material_code)}/edit`)}
                   leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                   data-testid="detail-edit-material-btn"
                 >
