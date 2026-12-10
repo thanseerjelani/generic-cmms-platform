@@ -1,7 +1,7 @@
 """normalize_locations_module_code
 
-Revision ID: 0031
-Revises: 0030
+Revision ID: 0040
+Revises: 0039
 Create Date: 2026-12-10 10:30:00.000000
 
 Merge duplicate Locations rows in the Roles matrix by normalizing
@@ -16,8 +16,8 @@ from collections.abc import Sequence
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0031"
-down_revision: str | Sequence[str] | None = "0030"
+revision: str = "0040"
+down_revision: str | Sequence[str] | None = "0039"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

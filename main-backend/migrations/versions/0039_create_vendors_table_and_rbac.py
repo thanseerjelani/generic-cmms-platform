@@ -1,7 +1,7 @@
 """create_vendors_table_and_rbac
 
-Revision ID: 0030
-Revises: 0029
+Revision ID: 0039
+Revises: 0038
 Create Date: 2026-12-10 10:06:00.000000
 
 Create core.vendors table and seed Vendor RBAC permissions for ADMIN and MANAGER.
@@ -16,8 +16,8 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = "0030"
-down_revision: str | Sequence[str] | None = "0029"
+revision: str = "0039"
+down_revision: str | Sequence[str] | None = "0038"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
