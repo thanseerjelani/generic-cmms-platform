@@ -70,6 +70,30 @@ export const assetsApi = {
   },
 
   /**
+   * Download a printable MaintOps-branded QR PNG for an asset.
+   * GET /api/v1/assets/{asset_id}/qr.png
+   */
+  downloadAssetQrPng: async (assetId: string, signal?: AbortSignal): Promise<Blob> => {
+    const res = await apiClient.get<Blob>(`/assets/${assetId}/qr.png`, {
+      responseType: 'blob',
+      signal,
+    });
+    return res.data;
+  },
+
+  /**
+   * Download all active asset QR codes as a category-organized ZIP archive.
+   * GET /api/v1/assets/qr/bulk.zip
+   */
+  downloadBulkAssetQrZip: async (signal?: AbortSignal): Promise<Blob> => {
+    const res = await apiClient.get<Blob>('/assets/qr/bulk.zip', {
+      responseType: 'blob',
+      signal,
+    });
+    return res.data;
+  },
+
+  /**
    * Create a new Asset Master record (backend generates Asset Code).
    * POST /api/v1/assets
    */

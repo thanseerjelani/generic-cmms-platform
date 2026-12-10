@@ -359,11 +359,13 @@ export interface MaterialListParams {
 export interface CategoryListParams {
   search?: string;
   is_active?: boolean;
+  include_inactive?: boolean;
   page?: number;
   page_size?: number;
 }
 
 export interface MaterialCreatePayload {
+  material_code?: string | null;
   material_name: string;
   description?: string | null;
   inventory_type: InventoryType;

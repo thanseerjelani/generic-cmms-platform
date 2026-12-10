@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Tooltip } from 'antd';
 import {
   Archive,
   ArrowRightLeft,
@@ -27,7 +28,6 @@ import {
 } from 'lucide-react';
 import type {
   LocationLifecycleAction,
-  LocationStatus,
   LocationTreeNode as LocationTreeNodeType,
   LocationType,
 } from '@/features/locations/types/location.types';
@@ -284,100 +284,93 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
           )}
 
           {/* Compact Status Icon Indicator */}
-          <span
-            className="inline-flex shrink-0 items-center justify-center"
-            title={`Status: ${node.status}`}
-            aria-label={`Status: ${node.status}`}
-          >
-            {node.status === 'ACTIVE' ? (
-              <Zap className="h-3.5 w-3.5 text-success fill-success/20" aria-hidden="true" />
-            ) : node.status === 'INACTIVE' ? (
-              <PauseCircle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
-            ) : (
-              <Archive className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            )}
-          </span>
+          <Tooltip title={`Status: ${node.status}`}>
+            <span
+              className="inline-flex shrink-0 items-center justify-center"
+              aria-label={`Status: ${node.status}`}
+            >
+              {node.status === 'ACTIVE' ? (
+                <Zap className="h-3.5 w-3.5 text-success fill-success/20" aria-hidden="true" />
+              ) : node.status === 'INACTIVE' ? (
+                <PauseCircle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+              ) : (
+                <Archive className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              )}
+            </span>
+          </Tooltip>
 
-                    {/* Compact Child Count Pill (e.g. 01, 02, or —) */}
+          {/* Compact Child Count Pill (e.g. 01, 02, or —) */}
           {isDepthBoundaryNode ? (
-            <span
-              className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0"
-              title="Has sub-locations beyond current tree depth. Select to view in table."
-            >
-              +More
-            </span>
+            <Tooltip title="Has sub-locations beyond current tree depth">
+              <span className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0">
+                +More
+              </span>
+            </Tooltip>
           ) : hasLoadedChildren ? (
-            <span
-              className="min-w-[24px] text-center rounded bg-info/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums text-info shrink-0"
-              title={`${loadedChildrenCount} direct sub-locations`}
-            >
-              {String(loadedChildrenCount).padStart(2, '0')}
-            </span>
+            <Tooltip title={`${loadedChildrenCount} direct sub-location${loadedChildrenCount === 1 ? '' : 's'}`}>
+              <span className="min-w-[24px] text-center rounded bg-info/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums text-info shrink-0">
+                {String(loadedChildrenCount).padStart(2, '0')}
+              </span>
+            </Tooltip>
           ) : (
-            <span
-              className="min-w-[24px] text-center rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0"
-              title="0 sub-locations"
-            >
-              —
-            </span>
+            <Tooltip title="0 sub-locations">
+              <span className="min-w-[24px] text-center rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground shrink-0">
+                —
+              </span>
+            </Tooltip>
           )}
-
-          {/* Status indicator dot or pill */}
-          <span
-            className={`shrink-0 rounded border px-1.5 py-0.2 font-mono text-[9px] uppercase ${statusClass}`}
-            title={`Status: ${node.status}`}
-          >
-            {node.status}
-          </span>
 
           {/* 3D Floor View Quick Button */}
           {onView3D && (
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation();
-                onView3D(node.id);
-              }}
-              aria-label={`Open 3D view for ${node.name}`}
-              title={`Open 3D view for ${node.name}`}
-              data-testid={`tree-view-3d-${node.id}`}
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-primary/15 hover:text-primary transition-colors"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <Tooltip title="View 3D">
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onView3D(node.id);
+                }}
+                aria-label={`Open 3D view for ${node.name}`}
+                data-testid={`tree-view-3d-${node.id}`}
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-primary/15 hover:text-primary transition-colors"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </Tooltip>
           )}
 
           {/* Kebab Menu Trigger */}
           {hasAnyMenuAction && (
-            <button
-              ref={menuBtnRef}
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (menuPos) {
-                  setMenuPos(null);
-                  return;
-                }
-                const rect = e.currentTarget.getBoundingClientRect();
-                const openUpward = rect.bottom + 180 > window.innerHeight;
-                setMenuPos({
-                  top: openUpward ? rect.top - 4 : rect.bottom + 4,
-                  left: Math.min(rect.left, window.innerWidth - 208),
-                  openUpward,
-                });
-              }}
-              aria-label={`Actions for ${node.name}`}
-              aria-expanded={Boolean(menuPos)}
-              aria-haspopup="menu"
-              data-testid={`location-tree-kebab-${node.id}`}
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted-foreground/15 text-muted-foreground hover:text-foreground ${
-                menuPos ? 'bg-muted-foreground/15 text-foreground' : ''
-              }`}
-            >
-              <MoreVertical className="h-3.5 w-3.5" />
-            </button>
+            <Tooltip title="Actions">
+              <button
+                ref={menuBtnRef}
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (menuPos) {
+                    setMenuPos(null);
+                    return;
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const openUpward = rect.bottom + 180 > window.innerHeight;
+                  setMenuPos({
+                    top: openUpward ? rect.top - 4 : rect.bottom + 4,
+                    left: Math.min(rect.left, window.innerWidth - 208),
+                    openUpward,
+                  });
+                }}
+                aria-label={`Actions for ${node.name}`}
+                aria-expanded={Boolean(menuPos)}
+                aria-haspopup="menu"
+                data-testid={`location-tree-kebab-${node.id}`}
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted-foreground/15 text-muted-foreground hover:text-foreground ${
+                  menuPos ? 'bg-muted-foreground/15 text-foreground' : ''
+                }`}
+              >
+                <MoreVertical className="h-3.5 w-3.5" />
+              </button>
+            </Tooltip>
           )}
         </div>
       </div>

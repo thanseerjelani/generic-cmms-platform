@@ -49,7 +49,7 @@ class MaterialCategoryService:
             organization_id=organization_id,
             name=payload.name,
             description=payload.description,
-            is_active=True,
+            is_active=payload.is_active,
             created_by_user_id=actor_user_id,
             updated_by_user_id=actor_user_id,
         )
