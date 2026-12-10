@@ -13,7 +13,7 @@ import type {
   FloorSubZone3D,
   FloorZone3D,
   LocationBreadcrumbItem,
-} from '@/features/location-3d/types/location-3d.types';
+} from '@/features/locations/types/location-3d.types';
 
 const COL_SPACING = 4.6;
 const ROW_SPACING = 4.6;
@@ -59,7 +59,11 @@ function zoneColorAt(index: number): string {
   return ZONE_PALETTE[index % ZONE_PALETTE.length];
 }
 
-export function resolveAssetModelKind(asset: AssetListItem): AssetModelKind {
+export function resolveAssetModelKind(asset: {
+  category?: { name: string } | null;
+  name: string;
+  asset_level: string;
+}): AssetModelKind {
   const haystack = `${asset.category?.name ?? ''} ${asset.name} ${asset.asset_level}`.toLowerCase();
 
   if (

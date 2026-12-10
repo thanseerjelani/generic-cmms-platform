@@ -10,17 +10,17 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Box, Lock, RefreshCw } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
-import { Floor3DCanvas } from '@/features/location-3d/components/Floor3DCanvas';
-import { Floor3DHeader } from '@/features/location-3d/components/Floor3DHeader';
-import { Floor3DZoneLegend } from '@/features/location-3d/components/Floor3DZoneLegend';
-import { AssetQuickInspectModal } from '@/features/location-3d/components/dialogs/AssetQuickInspectModal';
-import { useLocationFloor3DData } from '@/features/location-3d/hooks/useLocationFloor3DData';
+import { Floor3DCanvas } from '@/features/locations/components/Floor3DCanvas';
+import { Floor3DHeader } from '@/features/locations/components/Floor3DHeader';
+import { Floor3DZoneLegend } from '@/features/locations/components/Floor3DZoneLegend';
+import { AssetQuickInspectModal } from '@/features/locations/components/dialogs/AssetQuickInspectModal';
+import { useLocationFloor3DData } from '@/features/locations/hooks/useLocationFloor3DData';
 import {
   buildGenericFloorLayout,
   buildLocationBreadcrumbPath,
-} from '@/features/location-3d/utils/floor-layout.utils';
+} from '@/features/locations/utils/floor-layout.utils';
 import type { AssetStatus } from '@/features/assets/types/asset.types';
-import type { Floor3DStatusFilter } from '@/features/location-3d/types/location-3d.types';
+import type { Floor3DStatusFilter } from '@/features/locations/types/location-3d.types';
 import { useUIStore } from '@/store/ui.store';
 
 export const LocationFloor3DPage: React.FC = () => {
@@ -49,7 +49,6 @@ export const LocationFloor3DPage: React.FC = () => {
   const {
     treeData,
     assets,
-    locationOptions,
     canReadAssets,
     isLoading,
     isFetching,
@@ -129,11 +128,7 @@ export const LocationFloor3DPage: React.FC = () => {
   };
 
   const handleBack = () => {
-    if (focusLocationId) {
-      navigate(`/locations/${focusLocationId}`);
-    } else {
-      navigate('/locations');
-    }
+    navigate('/locations');
   };
 
   const handleSelectAsset = useCallback((assetId: string) => {
@@ -145,8 +140,6 @@ export const LocationFloor3DPage: React.FC = () => {
   return (
     <div className="flex h-[calc(100vh-4rem)] min-h-[540px] flex-col overflow-hidden rounded-lg border border-border bg-background shadow-card">
       <Floor3DHeader
-        locationOptions={locationOptions}
-        focusLocationId={focusLocationId}
         breadcrumbs={breadcrumbs}
         onChangeFocusLocation={handleChangeFocusLocation}
         statusFilter={statusFilter}

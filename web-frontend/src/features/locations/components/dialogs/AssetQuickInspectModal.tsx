@@ -12,7 +12,7 @@ import {
   AssetLevelBadge,
   AssetStatusBadge,
 } from '@/features/assets/components/AssetStatusBadge';
-import type { AssetNode3D } from '@/features/location-3d/types/location-3d.types';
+import type { AssetNode3D } from '@/features/locations/types/location-3d.types';
 
 export interface AssetQuickInspectModalProps {
   asset: AssetNode3D | null;

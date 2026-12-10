@@ -21,6 +21,7 @@ import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { AssetDetailHeader } from '@/features/assets/components/details/AssetDetailHeader';
+import { Asset3DPreviewCard } from '@/features/assets/components/details/Asset3DPreviewCard';
 import { AssetHierarchyCard } from '@/features/assets/components/details/AssetHierarchyCard';
 import { AssetOverviewCards } from '@/features/assets/components/details/AssetOverviewCards';
 import { AssetStatusHistoryCard } from '@/features/assets/components/details/AssetStatusHistoryCard';
@@ -92,10 +93,7 @@ export function AssetDetailPage() {
         backTo: '/assets',
         backLabel: 'Back to Asset Master',
         backTestId: 'back-to-assets-btn',
-        title: asset ? asset.name : 'Asset Details',
-        subtitle: asset
-          ? `Asset Code: ${asset.asset_code} · Details, Status History & Hierarchy`
-          : 'View asset specifications and lifecycle telemetry',
+        className: 'pb-3',
       }}
     >
       {/* ── Loading Skeleton ────────────────────────────────────────────────── */}
@@ -177,97 +175,107 @@ export function AssetDetailPage() {
             </Alert>
           )}
 
-          {/* Tab Navigation Navigation Controls */}
-          <div
-            role="tablist"
-            aria-label="Asset detail views"
-            className="grid grid-cols-3 rounded-lg border border-border bg-muted/40 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'overview'}
-              onClick={() => setActiveTab('overview')}
-              data-testid="tab-detail-overview"
-              className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
-                activeTab === 'overview'
-                  ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Boxes className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Overview & Specs</span>
-            </button>
+          {/* ── Split Workspace: Left Tabs + Bento Cards | Right Sticky 3D Preview ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-8 space-y-4 min-w-0">
+              {/* Tab Navigation Controls */}
+              <div
+                role="tablist"
+                aria-label="Asset detail views"
+                className="grid grid-cols-3 rounded-lg border border-border bg-muted/40 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'overview'}
+                  onClick={() => setActiveTab('overview')}
+                  data-testid="tab-detail-overview"
+                  className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
+                    activeTab === 'overview'
+                      ? 'border border-border/80 bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Boxes className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Overview & Specs</span>
+                </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'history'}
-              onClick={() => setActiveTab('history')}
-              data-testid="tab-detail-history"
-              className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
-                activeTab === 'history'
-                  ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <History className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Status History</span>
-              {statusHistoryQuery.data && (
-                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                  ({statusHistoryQuery.data.total})
-                </span>
-              )}
-            </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'history'}
+                  onClick={() => setActiveTab('history')}
+                  data-testid="tab-detail-history"
+                  className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
+                    activeTab === 'history'
+                      ? 'border border-border/80 bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Status History</span>
+                  {statusHistoryQuery.data && (
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      ({statusHistoryQuery.data.total})
+                    </span>
+                  )}
+                </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'hierarchy'}
-              onClick={() => setActiveTab('hierarchy')}
-              data-testid="tab-detail-hierarchy"
-              className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
-                activeTab === 'hierarchy'
-                  ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Network className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Hierarchy & Children</span>
-              {asset.children?.length > 0 && (
-                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                  ({asset.children.length})
-                </span>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'hierarchy'}
+                  onClick={() => setActiveTab('hierarchy')}
+                  data-testid="tab-detail-hierarchy"
+                  className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-all ${
+                    activeTab === 'hierarchy'
+                      ? 'border border-border/80 bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Network className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hierarchy & Children</span>
+                  {asset.children?.length > 0 && (
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      ({asset.children.length})
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Active Tab Content */}
+              {activeTab === 'overview' && <AssetOverviewCards asset={asset} />}
+
+              {activeTab === 'history' && (
+                <AssetStatusHistoryCard
+                  items={statusHistoryQuery.data?.items ?? []}
+                  total={statusHistoryQuery.data?.total ?? 0}
+                  isLoading={statusHistoryQuery.isLoading}
+                  isError={statusHistoryQuery.isError}
+                  error={statusHistoryQuery.error}
+                  onRetry={() => void statusHistoryQuery.refetch()}
+                  currentStatus={asset.status}
+                />
               )}
-            </button>
+
+              {activeTab === 'hierarchy' && (
+                <AssetHierarchyCard
+                  currentAsset={asset}
+                  ancestry={hierarchyQuery.data?.ancestry ?? []}
+                  descendants={hierarchyQuery.data?.descendants ?? []}
+                  isLoading={hierarchyQuery.isLoading}
+                  isError={hierarchyQuery.isError}
+                  error={hierarchyQuery.error}
+                  onRetry={() => void hierarchyQuery.refetch()}
+                />
+              )}
+            </div>
+
+            {/* Right Sticky 3D Preview Panel */}
+            <div className="lg:col-span-4 lg:sticky lg:top-4">
+              <Asset3DPreviewCard asset={asset} />
+            </div>
           </div>
-
-          {/* Active Tab Content */}
-          {activeTab === 'overview' && <AssetOverviewCards asset={asset} />}
-
-          {activeTab === 'history' && (
-            <AssetStatusHistoryCard
-              items={statusHistoryQuery.data?.items ?? []}
-              total={statusHistoryQuery.data?.total ?? 0}
-              isLoading={statusHistoryQuery.isLoading}
-              isError={statusHistoryQuery.isError}
-              error={statusHistoryQuery.error}
-              onRetry={() => void statusHistoryQuery.refetch()}
-              currentStatus={asset.status}
-            />
-          )}
-
-          {activeTab === 'hierarchy' && (
-            <AssetHierarchyCard
-              currentAsset={asset}
-              ancestry={hierarchyQuery.data?.ancestry ?? []}
-              descendants={hierarchyQuery.data?.descendants ?? []}
-              isLoading={hierarchyQuery.isLoading}
-              isError={hierarchyQuery.isError}
-              error={hierarchyQuery.error}
-              onRetry={() => void hierarchyQuery.refetch()}
-            />
-          )}
 
           {/* Change Operational Status Dialog */}
           <ChangeStatusModal

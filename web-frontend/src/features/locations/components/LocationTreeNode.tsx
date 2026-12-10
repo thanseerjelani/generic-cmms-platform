@@ -16,15 +16,14 @@ import {
   Edit3,
   Eye,
   Factory,
+  FileText,
   FolderPlus,
   Layers3,
   Map,
   MapPin,
   MoreVertical,
-  PauseCircle,
   Power,
   RotateCcw,
-  Zap,
 } from 'lucide-react';
 import type {
   LocationLifecycleAction,
@@ -50,16 +49,12 @@ export interface LocationTreeNodeProps {
   canUpdate?: boolean;
   canMove?: boolean;
   onAddChildLocation?: (parentNode: LocationTreeNodeType, childType: LocationType) => void;
+  onViewDetails?: (node: LocationTreeNodeType) => void;
   onEditLocation?: (node: LocationTreeNodeType) => void;
   onMoveLocation?: (node: LocationTreeNodeType) => void;
   onLifecycleAction?: (node: LocationTreeNodeType, action: LocationLifecycleAction) => void;
 }
 
-const statusBadgeClasses: Record<LocationStatus, string> = {
-  ACTIVE: 'text-success bg-success/10 border-success/30',
-  INACTIVE: 'text-warning bg-warning/10 border-warning/30',
-  ARCHIVED: 'text-muted-foreground bg-muted border-border',
-};
 
 function getLocationTypeBadgeClass(typeCode?: string, typeName?: string): string {
   const key = (typeCode || typeName || '').toUpperCase();
@@ -116,6 +111,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
   canUpdate = false,
   canMove = false,
   onAddChildLocation,
+  onViewDetails,
   onEditLocation,
   onMoveLocation,
   onLifecycleAction,
@@ -142,11 +138,16 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
       .sort((a, b) => a.sort_order - b.sort_order);
   }, [locationTypes, canCreate, onAddChildLocation, node.location_type_id, node.type_code]);
 
+  const hasViewDetailsAction = Boolean(onViewDetails);
   const hasEditAction = Boolean(canUpdate && onEditLocation);
   const hasMoveAction = Boolean(canMove && onMoveLocation && node.status !== 'ARCHIVED');
   const hasLifecycleAction = Boolean(canUpdate && onLifecycleAction && node.status !== 'ARCHIVED');
   const hasAnyMenuAction =
-    allowedChildTypes.length > 0 || hasEditAction || hasMoveAction || hasLifecycleAction;
+    hasViewDetailsAction ||
+    allowedChildTypes.length > 0 ||
+    hasEditAction ||
+    hasMoveAction ||
+    hasLifecycleAction;
 
   useEffect(() => {
     if (!menuPos) return;
@@ -181,7 +182,6 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
   const hasLoadedChildren = loadedChildrenCount > 0;
   // Node has children according to backend, but not loaded in tree due to depth limit
   const isDepthBoundaryNode = Boolean(node.has_children && !hasLoadedChildren);
-  const statusClass = statusBadgeClasses[node.status] || statusBadgeClasses.ACTIVE;
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
@@ -258,9 +258,24 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
             {renderLocationTypeIcon(node.type_code, node.type_name)}
           </span>
 
-          {/* Node Name + Code stacked cleanly */}
+          {/* Node Name + Status Dot + Code stacked cleanly */}
           <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold text-foreground">{node.name}</div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="truncate font-semibold text-foreground">{node.name}</span>
+              <Tooltip title={`Status: ${node.status}`}>
+                <span
+                  aria-label={`Status: ${node.status}`}
+                  data-testid={`tree-status-dot-${node.id}`}
+                  className={`h-2 w-2 shrink-0 rounded-full ring-2 ${
+                    node.status === 'ACTIVE'
+                      ? 'bg-success ring-success/20'
+                      : node.status === 'INACTIVE'
+                        ? 'bg-warning ring-warning/20'
+                        : 'bg-muted-foreground ring-muted-foreground/20'
+                  }`}
+                />
+              </Tooltip>
+            </div>
             {node.location_code && (
               <div className="truncate font-mono text-[10px] text-muted-foreground">
                 {node.location_code}
@@ -282,22 +297,6 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
               {node.type_name}
             </span>
           )}
-
-          {/* Compact Status Icon Indicator */}
-          <Tooltip title={`Status: ${node.status}`}>
-            <span
-              className="inline-flex shrink-0 items-center justify-center"
-              aria-label={`Status: ${node.status}`}
-            >
-              {node.status === 'ACTIVE' ? (
-                <Zap className="h-3.5 w-3.5 text-success fill-success/20" aria-hidden="true" />
-              ) : node.status === 'INACTIVE' ? (
-                <PauseCircle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
-              ) : (
-                <Archive className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              )}
-            </span>
-          </Tooltip>
 
           {/* Compact Child Count Pill (e.g. 01, 02, or —) */}
           {isDepthBoundaryNode ? (
@@ -407,9 +406,25 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
             ))}
 
             {allowedChildTypes.length > 0 &&
-              (hasEditAction || hasMoveAction || hasLifecycleAction) && (
+              (hasViewDetailsAction || hasEditAction || hasMoveAction || hasLifecycleAction) && (
                 <div className="my-1 border-t border-border" />
               )}
+
+            {hasViewDetailsAction && (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid={`location-tree-view-details-${node.id}`}
+                onClick={() => {
+                  setMenuPos(null);
+                  onViewDetails?.(node);
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
+              >
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>View Details</span>
+              </button>
+            )}
 
             {hasEditAction && (
               <button
@@ -511,6 +526,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
               canUpdate={canUpdate}
               canMove={canMove}
               onAddChildLocation={onAddChildLocation}
+              onViewDetails={onViewDetails}
               onEditLocation={onEditLocation}
               onMoveLocation={onMoveLocation}
               onLifecycleAction={onLifecycleAction}

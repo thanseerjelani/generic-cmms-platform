@@ -34,5 +34,11 @@ export const locationKeys = {
   types: ['location-types'] as const,
   typeList: (params?: { include_inactive?: boolean }) =>
     [...locationKeys.types, params ?? {}] as const,
+
+  // Isometric & 3D Shopfloor Assets Scopes
+  isometricAssetsScope: (focusLocationId: string | null) =>
+    [...locationKeys.all, 'isometric-assets-scope', focusLocationId ?? 'all'] as const,
+  floor3dAssets: (focusLocationId: string | null) =>
+    [...locationKeys.all, 'floor-3d-assets', focusLocationId ?? 'all'] as const,
 };
 

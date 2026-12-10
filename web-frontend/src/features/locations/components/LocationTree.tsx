@@ -28,6 +28,7 @@ export interface LocationTreeProps {
   canUpdate?: boolean;
   canMove?: boolean;
   onAddChildLocation?: (parentNode: LocationTreeNodeType, childType: LocationType) => void;
+  onViewDetails?: (node: LocationTreeNodeType) => void;
   onEditLocation?: (node: LocationTreeNodeType) => void;
   onMoveLocation?: (node: LocationTreeNodeType) => void;
   onLifecycleAction?: (node: LocationTreeNodeType, action: LocationLifecycleAction) => void;
@@ -106,6 +107,7 @@ export const LocationTree: React.FC<LocationTreeProps> = ({
   canUpdate,
   canMove,
   onAddChildLocation,
+  onViewDetails,
   onEditLocation,
   onMoveLocation,
   onLifecycleAction,
@@ -412,6 +414,7 @@ export const LocationTree: React.FC<LocationTreeProps> = ({
                 canUpdate={canUpdate}
                 canMove={canMove}
                 onAddChildLocation={onAddChildLocation}
+                onViewDetails={onViewDetails}
                 onEditLocation={onEditLocation}
                 onMoveLocation={onMoveLocation}
                 onLifecycleAction={onLifecycleAction}

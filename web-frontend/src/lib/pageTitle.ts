@@ -34,6 +34,9 @@ export function resolvePageTitle(pathname: string): string {
   if (normalized === '/locations/3d' || /^\/locations\/[^/]+\/3d$/.test(normalized)) {
     return '3D Location Floor';
   }
+  if (normalized === '/locations/isometric' || /^\/locations\/[^/]+\/isometric$/.test(normalized)) {
+    return 'Isometric Floor View';
+  }
 
   const flattenNav = (items: typeof NAVIGATION_REGISTRY) => {
     const flat: typeof NAVIGATION_REGISTRY = [];

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type {
   FloorSubZone3D,
   FloorZone3D,
-} from '@/features/location-3d/types/location-3d.types';
+} from '@/features/locations/types/location-3d.types';
 
 export interface LocationZoneMeshProps {
   zone: FloorZone3D;

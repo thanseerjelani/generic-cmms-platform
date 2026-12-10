@@ -320,6 +320,15 @@ describe('Asset Details, Status History, Hierarchy & Archive UX (AM-4C)', () => 
     expect(screen.getByText('1200 CFM')).toBeInTheDocument();
 
     expect(screen.getByTestId('card-asset-documents')).toBeInTheDocument();
+
+    // Right-side Interactive 3D Preview card (without QR label or Open in Location 3D buttons)
+    const previewCard = screen.getByTestId('asset-3d-preview-card');
+    expect(previewCard).toBeInTheDocument();
+    expect(within(previewCard).getByTestId('asset-3d-model-chip')).toHaveTextContent(
+      'Model: Compressor / Vessel',
+    );
+    expect(within(previewCard).queryByText(/QR Label/i)).not.toBeInTheDocument();
+    expect(within(previewCard).queryByTestId('asset-open-location-3d-btn')).not.toBeInTheDocument();
   });
 
   it('displays persistent archived banner when asset is archived without changing operational status badge', async () => {

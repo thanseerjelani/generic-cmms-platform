@@ -8,17 +8,17 @@ import {
   buildLocationBreadcrumbPath,
   flattenLocationTree,
   resolveAssetModelKind,
-} from '@/features/location-3d/utils/floor-layout.utils';
-import { getZoneFocusPose } from '@/features/location-3d/utils/floor-camera.utils';
+} from '@/features/locations/utils/floor-layout.utils';
+import { getZoneFocusPose } from '@/features/locations/utils/floor-camera.utils';
 import { LocationTreeNode } from '@/features/locations/components/LocationTreeNode';
-import { LocationFloor3DPage } from '@/features/location-3d/pages/LocationFloor3DPage';
+import { LocationFloor3DPage } from '@/features/locations/pages/LocationFloor3DPage';
 import { locationsApi } from '@/lib/api/locations.api';
 import { assetsApi } from '@/lib/api/assets.api';
 import { useAuthStore } from '@/store/auth.store';
 import type { LocationTreeNode as LocationTreeNodeType } from '@/features/locations/types/location.types';
 import type { AssetListItem } from '@/features/assets/types/asset.types';
 
-vi.mock('@/features/location-3d/components/Floor3DCanvas', () => ({
+vi.mock('@/features/locations/components/Floor3DCanvas', () => ({
   Floor3DCanvas: ({
     zones,
     assets,
@@ -270,6 +270,14 @@ describe('3D Location Floor Layout & Page', () => {
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={['/locations/loc-plant-1/3d']}>
           <Routes>
+            <Route
+              path="/locations"
+              element={<div data-testid="locations-explorer-landing">Locations</div>}
+            />
+            <Route
+              path="/locations/:locationId"
+              element={<div data-testid="location-details-landing">Details</div>}
+            />
             <Route path="/locations/3d" element={<LocationFloor3DPage />} />
             <Route path="/locations/:locationId/3d" element={<LocationFloor3DPage />} />
           </Routes>
@@ -323,5 +331,10 @@ describe('3D Location Floor Layout & Page', () => {
     const modal = screen.getByTestId('asset-quick-inspect-modal');
     expect(modal).toBeInTheDocument();
     expect(within(modal).getByText('Air Compressor 02')).toBeInTheDocument();
+
+    // Clicking Back from a specific location 3D view returns to /locations (never location details)
+    fireEvent.click(screen.getByTestId('floor-3d-back-btn'));
+    expect(screen.getByTestId('locations-explorer-landing')).toBeInTheDocument();
+    expect(screen.queryByTestId('location-details-landing')).not.toBeInTheDocument();
   });
 });

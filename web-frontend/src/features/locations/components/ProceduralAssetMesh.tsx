@@ -6,11 +6,11 @@
 import { memo, useMemo, useState } from 'react';
 import { Billboard, Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ASSET_STATUS_3D_CONFIG } from '@/features/location-3d/utils/floor-layout.utils';
+import { ASSET_STATUS_3D_CONFIG } from '@/features/locations/utils/floor-layout.utils';
 import type {
   AssetModelKind,
   AssetNode3D,
-} from '@/features/location-3d/types/location-3d.types';
+} from '@/features/locations/types/location-3d.types';
 import type { AssetStatus } from '@/features/assets/types/asset.types';
 
 export interface ProceduralAssetMeshProps {
@@ -21,7 +21,7 @@ export interface ProceduralAssetMeshProps {
   onSelect: (assetId: string) => void;
 }
 
-function EquipmentBody({
+export function EquipmentBody({
   kind,
   accentColor,
   emissiveColor,
@@ -175,7 +175,7 @@ function EquipmentBody({
   );
 }
 
-function StatusBeacon({ status }: { status: AssetStatus }) {
+export function StatusBeacon({ status }: { status: AssetStatus }) {
   const cfg = ASSET_STATUS_3D_CONFIG[status] ?? ASSET_STATUS_3D_CONFIG.INACTIVE;
 
   return (
@@ -211,7 +211,7 @@ function StatusBeacon({ status }: { status: AssetStatus }) {
   );
 }
 
-function AndonTower({ status, x = 1.35, z = -1.35 }: { status: AssetStatus; x?: number; z?: number }) {
+export function AndonTower({ status, x = 1.35, z = -1.35 }: { status: AssetStatus; x?: number; z?: number }) {
   const cfg = ASSET_STATUS_3D_CONFIG[status] ?? ASSET_STATUS_3D_CONFIG.INACTIVE;
 
   return (
