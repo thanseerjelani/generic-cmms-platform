@@ -84,7 +84,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-${POSTGRES_HOST:-host.docker.internal}}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -121,7 +121,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-${POSTGRES_HOST:-host.docker.internal}}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -140,6 +140,42 @@ services:
       - cmms_messaging
     depends_on:
       rabbitmq:
+        condition: service_healthy
+
+  # ── main-backend-wo-consumer (Phase 4) ───────────────────────────────────────
+  # RabbitMQ consumer handling pm.work_order.create.requested.v1 commands in Core.
+  main-backend-wo-consumer:
+    build:
+      context: ../../../main-backend
+      dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.work_order_consumer" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
+      INVITATION_HANDOFF_KEY: ${INVITATION_HANDOFF_KEY}
+      INVITATION_HANDOFF_KEY_ID: ${INVITATION_HANDOFF_KEY_ID:-k1}
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-dev-internal-service-key-change-in-production}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      main-backend:
         condition: service_healthy
 
   # ── notification-service-migrate (Phase 4B) ──────────────────────────────────
@@ -279,22 +315,127 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-local}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-${POSTGRES_HOST:-host.docker.internal}}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      JWT_SECRET: ${JWT_SECRET:-7f9b8e21a4c3d5e6f0123456789abcdef0123456789abcdef0123456789abcdef}
+      MAIN_BACKEND_INTERNAL_URL: http://main-backend:8000
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-dev-internal-service-key-change-in-production}
     ports:
       - "127.0.0.1:8001:8000"
     networks:
       - default
+    depends_on:
+      main-backend:
+        condition: service_healthy
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1" ]
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)\" || exit 1",
+        ]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # ── pm-scheduler-evaluator (Phase 3) ─────────────────────────────────────────
+  # Dedicated durable background worker evaluating due Time Based PM schedules.
+  # Uses PostgreSQL pm.* tables only; intentionally NOT attached to cmms_messaging (DG-6).
+  pm-scheduler-evaluator:
+    build:
+      context: ../../../pm-scheduler
+      dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.due_evaluator" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      EVALUATOR_ENABLED: ${PM_EVALUATOR_ENABLED:-true}
+      EVALUATOR_POLL_INTERVAL_SECONDS: ${PM_EVALUATOR_POLL_INTERVAL_SECONDS:-15}
+      EVALUATOR_BATCH_SIZE: ${PM_EVALUATOR_BATCH_SIZE:-50}
+    networks:
+      - default
+    depends_on:
+      pm-scheduler:
+        condition: service_healthy
+
+  # ── pm-scheduler-outbox-publisher (Phase 4) ──────────────────────────────────
+  # Dispatches DUE occurrences, publishes pm.work_order.create.requested.v1 to RabbitMQ,
+  # and reconciles stale GENERATION_REQUESTED occurrences via Core internal HTTP API.
+  pm-scheduler-outbox-publisher:
+    build:
+      context: ../../../pm-scheduler
+      dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.outbox_publisher" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      MAIN_BACKEND_INTERNAL_URL: http://main-backend:8000
+      INTERNAL_SERVICE_API_KEY: ${INTERNAL_SERVICE_API_KEY:-dev-internal-service-key-change-in-production}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      main-backend:
+        condition: service_healthy
+      pm-scheduler:
+        condition: service_healthy
+
+  # ── pm-scheduler-core-consumer (Phase 4) ─────────────────────────────────────
+  # Consumes Core PM Work Order lifecycle events (created, rejected, verified, closed, cancelled).
+  pm-scheduler-core-consumer:
+    build:
+      context: ../../../pm-scheduler
+      dockerfile: Dockerfile
+    command: [ "python", "-m", "app.workers.core_event_consumer" ]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: ${POSTGRES_DOCKER_HOST:-host.docker.internal}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-generic_cmms_v1}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-cmms_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-change-me-before-use}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+    networks:
+      - default
+      - cmms_messaging
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      pm-scheduler:
+        condition: service_healthy
 
   # ── api-gateway ──────────────────────────────────────────────────────────────
   api-gateway:
@@ -313,6 +454,8 @@ services:
       - default
     depends_on:
       main-backend:
+        condition: service_healthy
+      pm-scheduler:
         condition: service_healthy
     healthcheck:
       test: [ "CMD-SHELL", "wget -q --spider http://127.0.0.1/health/gateway || exit 1" ]

@@ -109,6 +109,65 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     ],
   },
 
+  // ── 2B. PREVENTIVE MAINTENANCE (PHASE 6A STAGE A: CHECKLIST) ───────────────
+  {
+    id: 'pm-root',
+    title: 'Preventive Maintenance',
+    icon: CalendarDays,
+    group: 'PREVENTIVE MAINTENANCE',
+    status: 'active',
+    children: [
+      {
+        id: 'pm-checklist-library',
+        title: 'Checklist',
+        icon: CheckSquare,
+        group: 'PREVENTIVE MAINTENANCE',
+        path: '/pm/checklists',
+        requiredPermissions: ['checklists.templates.view'],
+        status: 'active',
+      },
+      {
+        id: 'pm-assignments',
+        title: 'PM Assignments',
+        icon: CalendarDays,
+        group: 'PREVENTIVE MAINTENANCE',
+        path: '/pm/assignments',
+        requiredPermissions: ['pm.assignments.view', 'pm.occurrences.view'],
+        permissionMatch: 'any',
+        status: 'active',
+      },
+      {
+        id: 'pm-submissions',
+        title: 'Submission History',
+        icon: ClipboardCheck,
+        group: 'PREVENTIVE MAINTENANCE',
+        path: '/pm/submissions',
+        requiredPermissions: ['work_orders.read'],
+        status: 'active',
+      },
+    ],
+  },
+
+  // ── 2B. WORK ORDERS ────────────────────────────────────────────────────────
+  {
+    id: 'work-orders',
+    title: 'Work Orders',
+    icon: ClipboardList,
+    group: 'CORE OPERATIONS',
+    status: 'active',
+    children: [
+      {
+        id: 'work-orders-register',
+        title: 'All Work Orders',
+        icon: ClipboardList,
+        group: 'CORE OPERATIONS',
+        path: '/work-orders',
+        requiredPermissions: ['work_orders.read'],
+        status: 'active',
+      },
+    ],
+  },
+
   // ── 3. TEAMS ────────────────────────────────────────────────────────────────
   {
     id: 'teams-root',
@@ -203,16 +262,7 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
   },
 
   // ── 6. PLANNED ROADMAP MODULES (V1.3 MILESTONE ALIGNMENT) ───────────────────
-  // M11: Procedures & Checklists
-  {
-    id: 'planned-checklists-inspections',
-    title: 'Checklists & Inspections',
-    icon: CheckSquare,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M11',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
+  // M11: Procedures Library (Checklists active under Preventive Maintenance)
   {
     id: 'planned-procedures-library',
     title: 'Procedures Library',
@@ -234,16 +284,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
   },
 
-  // M13: Core Work Order Engine
-  {
-    id: 'planned-work-orders',
-    title: 'Work Orders',
-    icon: ClipboardList,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: 'M13',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
   {
     id: 'planned-work-reviews',
     title: 'Reviews / Approvals',
@@ -265,24 +305,24 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
   },
 
-  // M16: PM Schedule Management
+  // M16: PM Schedule Management (Assignments & Submission History pending Stages B/C & Phase 6B)
   {
-    id: 'planned-calendar',
-    title: 'Maintenance Calendar',
+    id: 'planned-pm-assignments',
+    title: 'PM Assignments',
     icon: Calendar,
     group: 'COMING SOON',
     status: 'planned',
-    badge: 'M16',
-    roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
+    badge: '6A-B',
+    roles: ['ADMIN', 'MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
   },
   {
-    id: 'planned-preventive-maintenance',
-    title: 'Preventive Maintenance',
-    icon: CalendarDays,
+    id: 'planned-pm-submission-history',
+    title: 'Submission History',
+    icon: ClipboardCheck,
     group: 'COMING SOON',
     status: 'planned',
-    badge: 'M16',
-    roles: ['MANAGER'],
+    badge: '6B',
+    roles: ['ADMIN', 'MANAGER', 'SUPERVISOR'],
   },
 
   // Optimization & Telemetry
@@ -392,6 +432,8 @@ export function getVisibleNavigation(
   const groupOrder: string[] = [
     'DASHBOARD',
     'ASSETS',
+    'PREVENTIVE MAINTENANCE',
+    'CORE OPERATIONS',
     'TEAMS',
     'DOCUMENT',
     'CONFIGURATION',

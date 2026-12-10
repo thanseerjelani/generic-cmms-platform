@@ -21,6 +21,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from httpx import AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -523,11 +524,12 @@ async def test_migration_0023_downgrade_and_reupgrade_on_cmms_test(clean_db: Non
         assert new_perm_count == 0
 
     command.upgrade(alembic_cfg, "head")
+    expected_head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
 
     async with session_factory() as session:
         rev_res = await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         rev = rev_res.scalar_one()
-        assert rev == "0028"
+        assert rev == expected_head
 
         uom_count = (
             await session.execute(text("SELECT count(*) FROM inventory.units_of_measure;"))

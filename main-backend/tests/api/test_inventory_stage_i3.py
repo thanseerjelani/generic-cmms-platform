@@ -29,6 +29,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from httpx import AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -840,12 +841,13 @@ async def test_migration_0025_backfill_reconciliation_and_downgrade_on_cmms_test
         assert Decimal(row.balance_after) == Decimal("25")
         assert row.adjustment_direction is None
 
-    # Restore cmms_test back to current head (0028)
+    # Restore cmms_test back to current linear head
     command.upgrade(alembic_cfg, "head")
+    expected_head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
     async with session_factory() as session:
         head_rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert head_rev == "0028"
+        assert head_rev == expected_head
 
     await engine.dispose()

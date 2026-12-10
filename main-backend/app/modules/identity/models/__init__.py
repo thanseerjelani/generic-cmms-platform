@@ -298,6 +298,12 @@ class OrganizationSetting(Base):
         default=False,
         server_default=text("FALSE"),
     )
+    require_work_order_verification: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("FALSE"),
+    )
     settings_json: Mapped[dict[str, Any]] = mapped_column(
         JSONB,
         nullable=False,

@@ -177,6 +177,81 @@ async def clean_db() -> AsyncIterator[None]:
                 "setup_started_at = NULL, completed_at = NULL WHERE singleton = TRUE;"
             )
         )
+        for wo_table in (
+            "inbox_events",
+            "work_order_status_history",
+            "work_order_checklists",
+            "work_order_assignments",
+            "work_order_origins",
+            "work_orders",
+        ):
+            await session.execute(
+                text(
+                    "DO $$ BEGIN IF EXISTS ("
+                    "  SELECT 1 FROM information_schema.tables "
+                    f"  WHERE table_schema = 'core' AND table_name = '{wo_table}'"
+                    f") THEN DELETE FROM core.{wo_table}; END IF; END $$;"
+                )
+            )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checklist_template_checkpoints'"
+                ") THEN DELETE FROM core.checklist_template_checkpoints; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checklist_template_groups'"
+                ") THEN DELETE FROM core.checklist_template_groups; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checklist_templates'"
+                ") THEN UPDATE core.checklist_templates SET current_published_version_id = NULL; "
+                "END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checklist_template_versions'"
+                ") THEN DELETE FROM core.checklist_template_versions; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checklist_templates'"
+                ") THEN DELETE FROM core.checklist_templates; END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checkpoint_library_items'"
+                ") THEN DELETE FROM core.checkpoint_library_items WHERE is_system = FALSE; "
+                "END IF; END $$;"
+            )
+        )
+        await session.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS ("
+                "  SELECT 1 FROM information_schema.tables "
+                "  WHERE table_schema = 'core' AND table_name = 'checklist_group_catalog'"
+                ") THEN DELETE FROM core.checklist_group_catalog WHERE is_system = FALSE; "
+                "END IF; END $$;"
+            )
+        )
         await session.execute(
             text(
                 "DO $$ BEGIN IF EXISTS ("

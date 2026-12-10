@@ -7,6 +7,12 @@ import { useUIStore } from '@/store/ui.store';
 const ROUTE_LABELS: Record<string, string> = {
   assets: 'Assets Master',
   qr: 'Assets QR',
+  pm: 'Preventive Maintenance',
+  checklists: 'Checklist Library',
+  assignments: 'PM Assignments',
+  'work-orders': 'Work Orders',
+  submissions: 'Submission History',
+  execute: 'Execute Checklist',
   teams: 'Teams & Members',
   users: 'Users Directory',
   invitations: 'Users & Invitations',
@@ -63,7 +69,12 @@ export function Breadcrumbs() {
         if (!label) {
           if (UUID_REGEX.test(value)) {
             const prev = index > 0 ? pathnames[index - 1] : '';
-            label = prev === 'roles' ? 'Role Details' : 'Details';
+            label =
+          prev === 'roles'
+            ? 'Role Details'
+            : prev === 'work-orders'
+              ? 'Work Order Details'
+              : 'Details';
           } else {
             label = formatRoleName(value) || (value.charAt(0).toUpperCase() + value.slice(1));
           }
