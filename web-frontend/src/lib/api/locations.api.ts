@@ -5,6 +5,7 @@
  */
 
 import { apiClient } from '@/lib/axios/client';
+import { isUuid } from '@/lib/utils';
 import type {
   LocationArchiveRequest,
   LocationAttachment,
@@ -77,14 +78,31 @@ export const locationsApi = {
   },
 
   /**
-   * Get single location detailed record by ID.
+   * Get single location detailed record by ID or location_code.
    * GET /api/v1/locations/:locationId
    */
   getLocationDetail: async (
-    locationId: string,
+    locationIdOrCode: string,
     signal?: AbortSignal,
   ): Promise<LocationDetail> => {
-    const res = await apiClient.get<LocationDetail>(`/locations/${locationId}`, {
+    let targetId = locationIdOrCode;
+    if (!isUuid(locationIdOrCode)) {
+      const decoded = decodeURIComponent(locationIdOrCode);
+      const list = await locationsApi.listLocations(
+        { search: decoded, page_size: 50 },
+        signal,
+      );
+      const matched = list.items.find(
+        (item) =>
+          item.location_code.toLowerCase() === decoded.toLowerCase() ||
+          item.id === decoded,
+      );
+      if (!matched) {
+        throw new Error(`Location "${decoded}" not found`);
+      }
+      targetId = matched.id;
+    }
+    const res = await apiClient.get<LocationDetail>(`/locations/${targetId}`, {
       signal,
     });
     return res.data;

@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { DocumentItem } from '@/features/documents/types/document.types';
 import {
   formatDocumentDate,
@@ -118,46 +119,50 @@ export const DocumentGridView: React.FC<DocumentGridViewProps> = ({
               </div>
 
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onView(doc)}
-                  title="Preview"
-                  aria-label={`Preview ${doc.title}`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDownload(doc)}
-                  disabled={isDownloading}
-                  title="Download"
-                  aria-label={`Download ${doc.title}`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                </button>
-                {canUpdate && (
+                <Tooltip title="Preview">
                   <button
                     type="button"
-                    onClick={() => onEdit(doc)}
-                    title="Edit"
-                    aria-label={`Edit ${doc.title}`}
+                    onClick={() => onView(doc)}
+                    aria-label={`Preview ${doc.title}`}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
+                    <Eye className="h-3.5 w-3.5" />
                   </button>
-                )}
-                {canDelete && (
+                </Tooltip>
+                <Tooltip title="Download">
                   <button
                     type="button"
-                    onClick={() => onDelete(doc)}
-                    title="Delete"
-                    aria-label={`Delete ${doc.title}`}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => onDownload(doc)}
+                    disabled={isDownloading}
+                    aria-label={`Download ${doc.title}`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5" />
                   </button>
+                </Tooltip>
+                {canUpdate && (
+                  <Tooltip title="Edit">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(doc)}
+                      aria-label={`Edit ${doc.title}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                  </Tooltip>
+                )}
+                {canDelete && (
+                  <Tooltip title="Delete">
+                    <button
+                      type="button"
+                      onClick={() => onDelete(doc)}
+                      aria-label={`Delete ${doc.title}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             </div>

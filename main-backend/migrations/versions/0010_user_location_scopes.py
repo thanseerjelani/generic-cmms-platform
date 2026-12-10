@@ -82,7 +82,7 @@ def upgrade() -> None:
         )
         VALUES (
             'locations.manage_scopes',
-            'LOCATIONS',
+            'locations',
             'location_scopes',
             'manage',
             'Manage user location access scopes.',

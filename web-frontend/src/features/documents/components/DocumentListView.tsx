@@ -21,6 +21,7 @@ import {
   sortTableItems,
   type SortDirection,
 } from '@/components/ui/TablePagination';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 import type { DocumentItem } from '@/features/documents/types/document.types';
 import {
@@ -249,59 +250,63 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
 
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onView(doc)}
-                          title="Preview document"
-                          aria-label={`Preview ${doc.title}`}
-                          data-testid={`document-view-btn-${doc.id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onDownload(doc)}
-                          disabled={isDownloading}
-                          title="Download document"
-                          aria-label={`Download ${doc.title}`}
-                          data-testid={`document-download-btn-${doc.id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {isDownloading ? (
-                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                          ) : (
-                            <Download className="h-4 w-4" />
-                          )}
-                        </button>
-
-                        {hasMoreActions && (
+                        <Tooltip title="Preview document">
                           <button
                             type="button"
-                            ref={isMenuOpen ? menuButtonRef : undefined}
-                            onClick={(e) => {
-                              if (isMenuOpen) {
-                                setOpenMenu(null);
-                                return;
-                              }
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              const openUpward = rect.bottom + 96 > window.innerHeight;
-                              setOpenMenu({
-                                doc,
-                                top: openUpward ? rect.top - 4 : rect.bottom + 4,
-                                right: Math.max(8, window.innerWidth - rect.right),
-                                openUpward,
-                              });
-                            }}
-                            aria-label={`More actions for ${doc.title}`}
-                            aria-expanded={isMenuOpen}
-                            aria-haspopup="menu"
-                            data-testid={`document-menu-btn-${doc.id}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={() => onView(doc)}
+                            aria-label={`Preview ${doc.title}`}
+                            data-testid={`document-view-btn-${doc.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <MoreVertical className="h-4 w-4" />
+                            <Eye className="h-4 w-4" />
                           </button>
+                        </Tooltip>
+
+                        <Tooltip title="Download document">
+                          <button
+                            type="button"
+                            onClick={() => onDownload(doc)}
+                            disabled={isDownloading}
+                            aria-label={`Download ${doc.title}`}
+                            data-testid={`document-download-btn-${doc.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {isDownloading ? (
+                              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </button>
+                        </Tooltip>
+
+                        {hasMoreActions && (
+                          <Tooltip title="More actions">
+                            <button
+                              type="button"
+                              ref={isMenuOpen ? menuButtonRef : undefined}
+                              onClick={(e) => {
+                                if (isMenuOpen) {
+                                  setOpenMenu(null);
+                                  return;
+                                }
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const openUpward = rect.bottom + 96 > window.innerHeight;
+                                setOpenMenu({
+                                  doc,
+                                  top: openUpward ? rect.top - 4 : rect.bottom + 4,
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                  openUpward,
+                                });
+                              }}
+                              aria-label={`More actions for ${doc.title}`}
+                              aria-expanded={isMenuOpen}
+                              aria-haspopup="menu"
+                              data-testid={`document-menu-btn-${doc.id}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </button>
+                          </Tooltip>
                         )}
                       </div>
                     </td>

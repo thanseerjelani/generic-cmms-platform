@@ -147,7 +147,7 @@ export const AssetOverviewCards: React.FC<AssetOverviewCardsProps> = ({ asset })
             <div className="mt-0.5 text-sm font-medium text-foreground">
               {asset.parent ? (
                 <Link
-                  to={`/assets/${asset.parent.id}`}
+                  to={`/assets/${encodeURIComponent(asset.parent.asset_code)}`}
                   className="inline-flex items-center gap-1.5 text-primary hover:underline"
                   data-testid="detail-parent-link"
                 >

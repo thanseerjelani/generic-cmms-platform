@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { LogOut, Settings as SettingsIcon, User as UserIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 

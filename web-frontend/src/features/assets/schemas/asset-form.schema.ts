@@ -61,6 +61,9 @@ const optionalDateSchema = z.string().refine(
 export const assetFormSchema = z
   .object({
     // Basic Information
+    asset_code: z
+      .string()
+      .max(40, 'Asset Code must be 40 characters or fewer.'),
     name: z
       .string()
       .transform((v) => v.trim())
@@ -127,6 +130,7 @@ export type AssetCategoryFormValues = z.infer<typeof assetCategoryFormSchema>;
 
 export function getCreateAssetDefaultValues(): AssetFormValues {
   return {
+    asset_code: '',
     name: '',
     category_id: '',
     asset_level: 'UNASSIGNED',
@@ -174,6 +178,7 @@ function normalizeCriticality(rating: string | null): '' | CriticalityRating {
 
 export function mapAssetDetailToFormValues(asset: AssetDetail): AssetFormValues {
   return {
+    asset_code: asset.asset_code,
     name: asset.name,
     category_id: asset.category?.id ?? '',
     asset_level: normalizeAssetLevel(asset.asset_level),
@@ -224,6 +229,7 @@ function parseOptionalDate(val: string): string | null {
 
 export function buildCreateAssetPayload(values: AssetFormValues): AssetCreatePayload {
   return {
+    asset_code: cleanOptionalText(values.asset_code),
     name: values.name.trim(),
     description: cleanOptionalText(values.description),
     category_id: values.category_id || null,

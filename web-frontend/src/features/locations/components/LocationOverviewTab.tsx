@@ -128,7 +128,7 @@ export const LocationOverviewTab: React.FC<LocationOverviewTabProps> = ({
                 {parentCrumb ? (
                   <button
                     type="button"
-                    onClick={() => navigate(`/locations/${parentCrumb.id}`)}
+                    onClick={() => navigate(`/locations/${encodeURIComponent(parentCrumb.location_code)}`)}
                     className="font-medium text-primary hover:underline flex items-center gap-1.5"
                   >
                     <span>{parentCrumb.name}</span>

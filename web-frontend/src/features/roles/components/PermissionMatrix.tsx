@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   Boxes,
   Check,
@@ -160,9 +160,10 @@ export function PermissionMatrix({
   const selectedSet = useMemo(() => new Set(selectedCodes), [selectedCodes]);
 
   const moduleBuckets = useMemo<ModuleBuckets[]>(() => {
+    // Normalize casing so seed typos like LOCATIONS vs locations collapse to one row.
     const map = new Map<string, Permission[]>();
     for (const perm of permissions) {
-      const moduleKey = perm.module_code || 'GENERAL';
+      const moduleKey = (perm.module_code || 'GENERAL').toLowerCase();
       const existing = map.get(moduleKey);
       if (existing) {
         existing.push(perm);

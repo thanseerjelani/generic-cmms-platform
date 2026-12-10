@@ -22,6 +22,7 @@ import {
 import type { AssetStatus } from '@/features/assets/types/asset.types';
 import type { Floor3DStatusFilter } from '@/features/location-3d/types/location-3d.types';
 import { useUIStore } from '@/store/ui.store';
+import { isUuid } from '@/lib/utils';
 
 export const LocationFloor3DPage: React.FC = () => {
   const navigate = useNavigate();
@@ -29,7 +30,9 @@ export const LocationFloor3DPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialLocationId = routeLocationId ?? searchParams.get('locationId') ?? null;
 
-  const [focusLocationId, setFocusLocationId] = useState<string | null>(initialLocationId);
+  const [focusLocationId, setFocusLocationId] = useState<string | null>(
+    initialLocationId && isUuid(initialLocationId) ? initialLocationId : null,
+  );
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<Floor3DStatusFilter>('ALL');
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
@@ -41,7 +44,11 @@ export const LocationFloor3DPage: React.FC = () => {
     (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
 
   useEffect(() => {
-    setFocusLocationId(initialLocationId);
+    if (initialLocationId && isUuid(initialLocationId)) {
+      setFocusLocationId(initialLocationId);
+    } else if (!initialLocationId) {
+      setFocusLocationId(null);
+    }
     setActiveZoneId(null);
     setSelectedAssetId(null);
   }, [initialLocationId]);
@@ -57,6 +64,15 @@ export const LocationFloor3DPage: React.FC = () => {
     error,
     refetchAll,
   } = useLocationFloor3DData(focusLocationId);
+
+  useEffect(() => {
+    if (!initialLocationId || isUuid(initialLocationId) || locationOptions.length === 0) return;
+    const decoded = decodeURIComponent(initialLocationId).toLowerCase();
+    const matched = locationOptions.find((opt) => opt.locationCode.toLowerCase() === decoded);
+    if (matched && matched.id !== focusLocationId) {
+      setFocusLocationId(matched.id);
+    }
+  }, [initialLocationId, locationOptions, focusLocationId]);
 
   const layout = useMemo(
     () => buildGenericFloorLayout(treeData, assets, focusLocationId),
@@ -122,7 +138,10 @@ export const LocationFloor3DPage: React.FC = () => {
     setActiveZoneId(null);
     setSelectedAssetId(null);
     if (nextId) {
-      navigate(`/locations/${nextId}/3d`, { replace: true });
+      const opt = locationOptions.find((o) => o.id === nextId);
+      navigate(`/locations/${encodeURIComponent(opt?.locationCode || nextId)}/3d`, {
+        replace: true,
+      });
     } else {
       navigate('/locations/3d', { replace: true });
     }
@@ -130,7 +149,8 @@ export const LocationFloor3DPage: React.FC = () => {
 
   const handleBack = () => {
     if (focusLocationId) {
-      navigate(`/locations/${focusLocationId}`);
+      const opt = locationOptions.find((o) => o.id === focusLocationId);
+      navigate(`/locations/${encodeURIComponent(opt?.locationCode || focusLocationId)}`);
     } else {
       navigate('/locations');
     }
@@ -268,7 +288,9 @@ export const LocationFloor3DPage: React.FC = () => {
         asset={selectedAsset}
         isOpen={Boolean(selectedAsset)}
         onClose={() => setSelectedAssetId(null)}
-        onOpenAssetDetails={(assetId) => navigate(`/assets/${assetId}`)}
+        onOpenAssetDetails={(assetId) =>
+          navigate(`/assets/${encodeURIComponent(selectedAsset?.assetCode || assetId)}`)
+        }
       />
     </div>
   );

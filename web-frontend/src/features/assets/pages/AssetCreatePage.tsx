@@ -280,7 +280,7 @@ export function AssetCreatePage() {
                 variant="outline"
                 size="sm"
                 leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
-                onClick={() => navigate(`/assets/${createdAsset.id}`)}
+                onClick={() => navigate(`/assets/${encodeURIComponent(createdAsset.asset_code)}`)}
                 data-testid="post-create-view-details-btn"
               >
                 View Asset Details
@@ -292,7 +292,7 @@ export function AssetCreatePage() {
                   variant="outline"
                   size="sm"
                   leftIcon={<Pencil className="h-3.5 w-3.5" />}
-                  onClick={() => navigate(`/assets/${createdAsset.id}/edit`)}
+                  onClick={() => navigate(`/assets/${encodeURIComponent(createdAsset.asset_code)}/edit`)}
                   data-testid="post-create-edit-btn"
                 >
                   Edit Asset

@@ -5,6 +5,7 @@
 import React from 'react';
 import { Flame, ShieldAlert, Wrench } from 'lucide-react';
 import { StockStatusBadge } from '@/features/inventory/components/StockStatusBadge';
+import { parseEncodedDescription } from '@/features/inventory/schemas/inventory.schemas';
 import {
   INVENTORY_TYPE_LABELS,
   MATERIAL_TYPE_LABELS,
@@ -19,6 +20,14 @@ export interface MaterialOverviewTabProps {
 
 export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ material }) => {
   const precision = material.unit_of_measure.decimal_precision;
+  const encoded = parseEncodedDescription(material.description);
+  const materialTypeLabel =
+    material.material_type === 'OTHER' && encoded.materialTypeOther
+      ? `Other (${encoded.materialTypeOther})`
+      : MATERIAL_TYPE_LABELS[material.material_type];
+  const unitLabel = encoded.unitOther
+    ? `${encoded.unitOther} (custom)`
+    : `${material.unit_of_measure.code} (${material.unit_of_measure.name})`;
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3" data-testid="material-tab-overview">
@@ -47,9 +56,7 @@ export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ materi
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Material Type</dt>
-              <dd className="mt-0.5 text-foreground">
-                {MATERIAL_TYPE_LABELS[material.material_type]}
-              </dd>
+              <dd className="mt-0.5 text-foreground">{materialTypeLabel}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Category</dt>
@@ -57,15 +64,13 @@ export const MaterialOverviewTab: React.FC<MaterialOverviewTabProps> = ({ materi
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Base Unit of Measure</dt>
-              <dd className="mt-0.5 font-mono text-foreground">
-                {material.unit_of_measure.code} ({material.unit_of_measure.name})
-              </dd>
+              <dd className="mt-0.5 font-mono text-foreground">{unitLabel}</dd>
             </div>
-            {material.description && (
+            {encoded.description && (
               <div className="sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">Description</dt>
                 <dd className="mt-0.5 whitespace-pre-wrap text-foreground">
-                  {material.description}
+                  {encoded.description}
                 </dd>
               </div>
             )}

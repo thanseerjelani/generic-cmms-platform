@@ -50,6 +50,8 @@ import { TeamsPage } from '@/features/teams/pages/TeamsPage';
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
 import { UserImportPage } from '@/features/users/pages/UserImportPage';
 import { UsersAndInvitationsPage } from '@/features/users/pages/UsersAndInvitationsPage';
+import { VendorImportPage } from '@/features/vendors/pages/VendorImportPage';
+import { VendorsPage } from '@/features/vendors/pages/VendorsPage';
 import { AppShell } from '@/layouts/AppShell';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 
@@ -248,6 +250,16 @@ const router = createBrowserRouter([
             path: '/documents',
             element: <ProtectedRoute requiredPermission="documents.read" />,
             children: [{ index: true, element: <DocumentsPage /> }],
+          },
+          {
+            path: '/vendors',
+            element: <ProtectedRoute requiredPermission="vendors.read" />,
+            children: [{ index: true, element: <VendorsPage /> }],
+          },
+          {
+            path: '/vendors/import',
+            element: <ProtectedRoute requiredPermission="vendors.create" />,
+            children: [{ index: true, element: <VendorImportPage /> }],
           },
           {
             path: '/invitations',

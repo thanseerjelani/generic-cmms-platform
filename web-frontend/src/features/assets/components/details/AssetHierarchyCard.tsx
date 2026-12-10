@@ -129,7 +129,7 @@ export const AssetHierarchyCard: React.FC<AssetHierarchyCardProps> = ({
                       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     )}
                     <Link
-                      to={`/assets/${node.id}`}
+                      to={`/assets/${encodeURIComponent(node.asset_code)}`}
                       className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-xs font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors"
                       data-testid={`ancestry-node-${node.id}`}
                     >
@@ -185,7 +185,7 @@ export const AssetHierarchyCard: React.FC<AssetHierarchyCardProps> = ({
                       <CornerDownRight className="h-4 w-4 text-muted-foreground shrink-0" />
                       <div>
                         <Link
-                          to={`/assets/${child.id}`}
+                          to={`/assets/${encodeURIComponent(child.asset_code)}`}
                           className="font-medium text-xs text-foreground hover:text-primary hover:underline"
                           data-testid={`child-link-${child.id}`}
                         >
@@ -227,7 +227,7 @@ export const AssetHierarchyCard: React.FC<AssetHierarchyCardProps> = ({
                   >
                     <GitFork className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     <Link
-                      to={`/assets/${node.id}`}
+                      to={`/assets/${encodeURIComponent(node.asset_code)}`}
                       className="font-medium hover:text-primary hover:underline"
                     >
                       {node.name}

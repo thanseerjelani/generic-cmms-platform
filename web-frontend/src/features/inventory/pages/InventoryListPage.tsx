@@ -32,7 +32,6 @@ import {
 } from '@/features/inventory/hooks/useInventoryQueries';
 import {
   EMPTY_INVENTORY_FILTERS,
-  MATERIAL_TYPE_LABELS,
   extractInventoryApiError,
   triggerBlobDownload,
   type InventoryFilterState,
@@ -52,7 +51,7 @@ export function InventoryListPage() {
   const [filters, setFilters] = useState<InventoryFilterState>(EMPTY_INVENTORY_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [categoryModalMode, setCategoryModalMode] = useState<'create' | 'manage' | null>(null);
 
   const listParams: MaterialListParams = useMemo(() => {
     const params: MaterialListParams = { page, page_size: pageSize };
@@ -175,7 +174,7 @@ export function InventoryListPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setCategoryModalOpen(true)}
+              onClick={() => setCategoryModalMode('manage')}
               leftIcon={<FolderCog className="h-3.5 w-3.5" />}
               data-testid="inventory-manage-categories-btn"
             >
@@ -223,8 +222,8 @@ export function InventoryListPage() {
             categories={categories}
             isLoading={categoriesQuery.isLoading}
             selectedCategoryId={filters.category_id}
-            selectedMaterialType={filters.material_type}
             totalMaterialsCount={!hasActiveFilters ? totalMaterials : undefined}
+            canManageCategories={canManageCategories}
             onSelectAll={() => {
               setFilters((prev) => ({ ...prev, category_id: '', material_type: '' }));
               setPage(1);
@@ -237,14 +236,7 @@ export function InventoryListPage() {
               }));
               setPage(1);
             }}
-            onSelectMaterialType={(materialType) => {
-              setFilters((prev) => ({
-                ...prev,
-                material_type: prev.material_type === materialType ? '' : materialType,
-                category_id: '',
-              }));
-              setPage(1);
-            }}
+            onAddCategory={() => setCategoryModalMode('create')}
             onRefresh={handleRefresh}
             className="h-full"
           />
@@ -259,9 +251,7 @@ export function InventoryListPage() {
               <h3 className="truncate text-xs font-semibold text-foreground">
                 {filters.category_id
                   ? categories.find((c) => c.id === filters.category_id)?.name ?? 'Category'
-                  : filters.material_type
-                    ? MATERIAL_TYPE_LABELS[filters.material_type]
-                    : 'All Materials'}
+                  : 'All Materials'}
               </h3>
               <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
                 {totalMaterials.toLocaleString()}
@@ -326,11 +316,11 @@ export function InventoryListPage() {
                   variant="primary"
                   size="sm"
                   className="mt-4"
-                  onClick={() => setCategoryModalOpen(true)}
+                  onClick={() => setCategoryModalMode('create')}
                   leftIcon={<FolderPlus className="h-4 w-4" />}
                   data-testid="empty-create-category-btn"
                 >
-                  Manage Categories
+                  Add Category
                 </Button>
               )}
             </div>
@@ -375,7 +365,10 @@ export function InventoryListPage() {
             <>
               <MaterialListTable
                 items={materials}
-                onOpenMaterial={(id) => navigate(`/inventory/${id}`)}
+                onOpenMaterial={(id) => {
+                  const mat = materials.find((m) => m.id === id);
+                  navigate(`/inventory/${encodeURIComponent(mat?.material_code || id)}`);
+                }}
               />
 
               <InventoryPaginationBar
@@ -395,8 +388,9 @@ export function InventoryListPage() {
 
       {/* 6. Material Category Manager Modal */}
       <MaterialCategoryManagerModal
-        isOpen={categoryModalOpen}
-        onClose={() => setCategoryModalOpen(false)}
+        isOpen={categoryModalMode !== null}
+        mode={categoryModalMode ?? 'manage'}
+        onClose={() => setCategoryModalMode(null)}
         canManageCategories={canManageCategories}
       />
     </div>

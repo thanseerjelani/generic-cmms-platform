@@ -15,4 +15,5 @@ import app.modules.documents.models
 import app.modules.identity.models
 import app.modules.inventory.models
 import app.modules.locations.models
+import app.modules.vendors.models  # noqa: F401
 import app.modules.work_orders.models  # noqa: F401

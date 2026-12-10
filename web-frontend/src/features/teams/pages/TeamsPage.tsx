@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Alert } from '@/components/feedback/Alert';
 import { TextField, TextareaField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   SortableTableHeader,
   TablePagination,
@@ -386,14 +387,16 @@ export function TeamsPage() {
                         Members
                       </Button>
                       {canUpdate && (
-                        <button
-                          type="button"
-                          onClick={() => openEditTeamModal(team)}
-                          aria-label="Edit team details"
-                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
+                        <Tooltip title="Edit team">
+                          <button
+                            type="button"
+                            onClick={() => openEditTeamModal(team)}
+                            aria-label="Edit team details"
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
                       )}
                     </td>
                   </tr>
@@ -552,19 +555,21 @@ export function TeamsPage() {
                                   Set Lead
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedMemberIds((prev) => prev.filter((id) => id !== uid));
-                                  if (selectedLeadId === uid) {
-                                    setSelectedLeadId('');
-                                  }
-                                }}
-                                aria-label={`Remove ${userObj?.full_name || 'member'}`}
-                                className="rounded p-0.5 text-muted-foreground hover:text-destructive"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
+                              <Tooltip title="Remove member">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedMemberIds((prev) => prev.filter((id) => id !== uid));
+                                    if (selectedLeadId === uid) {
+                                      setSelectedLeadId('');
+                                    }
+                                  }}
+                                  aria-label={`Remove ${userObj?.full_name || 'member'}`}
+                                  className="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </Tooltip>
                             </div>
                           </div>
                         );
@@ -728,33 +733,37 @@ export function TeamsPage() {
                           <td className="px-3 py-2.5 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               {isLead ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSetLead(null)}
-                                  title="Team Lead — click to clear"
-                                  aria-label="Clear team lead"
-                                  className="rounded p-1 text-warning hover:bg-warning/10"
-                                >
-                                  <Crown className="h-3.5 w-3.5" />
-                                </button>
+                                <Tooltip title="Team Lead — click to clear">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSetLead(null)}
+                                    aria-label="Clear team lead"
+                                    className="rounded p-1 text-warning hover:bg-warning/10"
+                                  >
+                                    <Crown className="h-3.5 w-3.5" />
+                                  </button>
+                                </Tooltip>
                               ) : (
+                                <Tooltip title="Promote to Team Lead">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSetLead(member.user_id)}
+                                    className="rounded px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/10"
+                                  >
+                                    Set Lead
+                                  </button>
+                                </Tooltip>
+                              )}
+                              <Tooltip title="Remove member">
                                 <button
                                   type="button"
-                                  onClick={() => handleSetLead(member.user_id)}
-                                  title="Promote to Team Lead"
-                                  className="rounded px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/10"
+                                  onClick={() => handleRemoveMember(member.user_id)}
+                                  aria-label="Remove member"
+                                  className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 >
-                                  Set Lead
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveMember(member.user_id)}
-                                aria-label="Remove member"
-                                className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              </Tooltip>
                             </div>
                           </td>
                         )}

@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select, text
 
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.modules.assets.code_generator import generate_asset_code
 from app.modules.assets.exceptions import (
     AssetArchivedError,
@@ -432,8 +432,14 @@ class AssetService:
                 proposed_parent_id=payload.parent_asset_id,
             )
 
-        # 5. Generate Asset Code
-        asset_code = await generate_asset_code(self.repo.session)
+        # 5. Resolve user-provided Asset Code or auto-generate sequentially
+        if payload.asset_code:
+            asset_code = payload.asset_code.strip()
+            existing_code = await self.repo.get_by_code_global(asset_code)
+            if existing_code is not None:
+                raise ConflictError(f"Asset code '{asset_code}' already exists.")
+        else:
+            asset_code = await generate_asset_code(self.repo.session)
 
         # 7. Instantiate entity
         asset = Asset(

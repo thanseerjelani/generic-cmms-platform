@@ -1,4 +1,5 @@
 import apiClient from '@/lib/axios/client';
+import { isUuid } from '@/lib/utils';
 import type {
   Permission,
   Role,
@@ -19,9 +20,22 @@ export const rolesApi = {
 
   /**
    * Fetch detailed role metadata and granted permission codes.
+   * Accepts either a UUID or a human-readable role code.
    */
-  getRole: async (roleId: string): Promise<RoleDetail> => {
-    const res = await apiClient.get<RoleDetail>(`/roles/${roleId}`);
+  getRole: async (roleIdOrCode: string): Promise<RoleDetail> => {
+    let targetId = roleIdOrCode;
+    if (!isUuid(roleIdOrCode)) {
+      const decoded = decodeURIComponent(roleIdOrCode);
+      const roles = await rolesApi.listRoles();
+      const matched = roles.find(
+        (r) => r.code.toLowerCase() === decoded.toLowerCase() || r.id === decoded
+      );
+      if (!matched) {
+        throw new Error(`Role "${decoded}" not found`);
+      }
+      targetId = matched.id;
+    }
+    const res = await apiClient.get<RoleDetail>(`/roles/${targetId}`);
     return res.data;
   },
 

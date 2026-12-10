@@ -5,7 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   Archive,
   ArrowRightLeft,

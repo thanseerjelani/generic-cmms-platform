@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
 

@@ -110,7 +110,7 @@ export function RoleDetailPage() {
     setIsSaving(true);
 
     try {
-      const updated = await rolesApi.updateRole(roleId, {
+      const updated = await rolesApi.updateRole(role.id, {
         name: data.name.trim(),
         description: data.description?.trim() || null,
         permission_codes: selectedPermissions,
@@ -204,7 +204,10 @@ export function RoleDetailPage() {
                   onChange={(e) => {
                     const nextId = e.target.value;
                     if (nextId && nextId !== role.id) {
-                      navigate(`/settings/roles/${nextId}${isEditing ? '?edit=true' : ''}`);
+                      const nextRole = allRoles.find((r) => r.id === nextId);
+                      navigate(
+                        `/settings/roles/${encodeURIComponent(nextRole?.code || nextId)}${isEditing ? '?edit=true' : ''}`
+                      );
                     }
                   }}
                   className="h-9 min-w-[200px] rounded-lg border border-input bg-background pl-8 pr-8 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

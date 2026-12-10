@@ -29,6 +29,7 @@ from app.modules.locations.router import router as locations_router
 from app.modules.teams.router import router as teams_router
 from app.modules.users.internal_router import router as internal_users_router
 from app.modules.users.router import router as users_router
+from app.modules.vendors.router import router as vendors_router
 from app.modules.work_orders.internal_router import router as internal_work_orders_router
 from app.modules.work_orders.router import router as work_orders_router
 
@@ -91,6 +92,7 @@ api_router.include_router(assets_router, prefix="/api/v1")
 api_router.include_router(public_assets_router, prefix="/api/v1")
 api_router.include_router(documents_router, prefix="/api/v1")
 api_router.include_router(inventory_router, prefix="/api/v1")
+api_router.include_router(vendors_router, prefix="/api/v1")
 api_router.include_router(checklists_router, prefix="/api/v1")
 api_router.include_router(work_orders_router, prefix="/api/v1")
 

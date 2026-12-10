@@ -7,6 +7,7 @@ import { Crown, Download, Filter, Lock, Mail, Plus, RefreshCw, RotateCw, Search,
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, NameField, PhoneField, SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   SortableTableHeader,
   TablePagination,
@@ -1018,22 +1019,26 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                         <td className="px-4 py-3 text-right space-x-2">
                           {inv.status === 'PENDING' && hasPermission('users.invite') && (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => void handleResendInvitation(inv.id)}
-                                title="Resend invitation"
-                                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                              >
-                                <RotateCw className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleRevokeInvitation(inv.id)}
-                                title="Revoke invitation"
-                                className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <XCircle className="h-3.5 w-3.5" />
-                              </button>
+                              <Tooltip title="Resend invitation">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleResendInvitation(inv.id)}
+                                  aria-label="Resend invitation"
+                                  className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                >
+                                  <RotateCw className="h-3.5 w-3.5" />
+                                </button>
+                              </Tooltip>
+                              <Tooltip title="Revoke invitation">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRevokeInvitation(inv.id)}
+                                  aria-label="Revoke invitation"
+                                  className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <XCircle className="h-3.5 w-3.5" />
+                                </button>
+                              </Tooltip>
                             </>
                           )}
                         </td>

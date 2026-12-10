@@ -287,7 +287,7 @@ export const LocationTable: React.FC<LocationTableProps> = ({
                     {/* Location Code */}
                     <td className="px-3.5 py-2.5 font-mono font-semibold text-foreground whitespace-nowrap">
                       <Link
-                        to={`/locations/${location.id}`}
+                        to={`/locations/${encodeURIComponent(location.location_code)}`}
                         className="hover:text-primary hover:underline transition-colors"
                       >
                         {location.location_code}
@@ -299,7 +299,7 @@ export const LocationTable: React.FC<LocationTableProps> = ({
                       <div className="flex items-center gap-1.5">
                         <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                         <Link
-                          to={`/locations/${location.id}`}
+                          to={`/locations/${encodeURIComponent(location.location_code)}`}
                           className="truncate hover:text-primary hover:underline transition-colors"
                           title={location.name}
                         >

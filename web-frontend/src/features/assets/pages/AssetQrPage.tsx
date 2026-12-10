@@ -9,6 +9,7 @@ import { Check, Copy, Download, ExternalLink, Info, Loader2, QrCode, Search, X }
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   AssetQrCode,
   downloadQrCanvas,
@@ -293,7 +294,7 @@ export function AssetQrPage() {
                   </dl>
                   <div className="mt-3">
                     <Link
-                      to={`/assets/${selected.id}`}
+                      to={`/assets/${encodeURIComponent(selected.asset_code)}`}
                       className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                       Open asset detail
@@ -342,22 +343,45 @@ export function AssetQrPage() {
                     assetCode={selected.asset_code}
                   />
                 </div>
-                <p className="mt-3 max-w-xs break-all text-center font-mono text-[10px] text-muted-foreground">
-                  {scanUrl}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    leftIcon={
-                      copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />
-                    }
-                    onClick={handleCopy}
-                    data-testid="asset-qr-copy-url"
+                <div className="mt-4 flex max-w-full items-center justify-center gap-2">
+                  <span
+                    className="max-w-[280px] truncate font-mono text-xs text-foreground"
+                    title={scanUrl}
                   >
-                    {copied ? 'Copied' : 'Copy URL'}
-                  </Button>
+                    {scanUrl}
+                  </span>
+                  <Tooltip title={copied ? 'Copied' : 'Copy URL'}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={handleCopy}
+                      aria-label={copied ? 'Copied' : 'Copy URL'}
+                      data-testid="asset-qr-copy-url"
+                    >
+                      {copied ? (
+                        <Check className="h-4 w-4 text-success" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </Tooltip>
+                </div>
+                <div className="mt-4 flex w-full items-center gap-3 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-left">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    i
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-primary">
+                      Scan this QR code to view asset information
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Public users can see basic details. Login is required for full maintenance history.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <Button
                     type="button"
                     variant="primary"

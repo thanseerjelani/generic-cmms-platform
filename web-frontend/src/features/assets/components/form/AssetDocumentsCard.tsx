@@ -8,7 +8,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Download,
-  ExternalLink,
+  Eye,
   FileCode,
   FileSpreadsheet,
   FileText,
@@ -25,6 +25,7 @@ import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { assetsApi } from '@/features/assets/api/assets.api';
+import { AssetDocumentPreviewModal } from '@/features/assets/components/dialogs/AssetDocumentPreviewModal';
 import {
   ChooseExistingDocModal,
   DOCUMENT_CATEGORIES,
@@ -46,17 +47,18 @@ import type {
 
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
 
-function getDocumentIcon(mimeType: string) {
-  if (mimeType.startsWith('image/')) {
+function getDocumentIcon(mimeType?: string | null) {
+  const safeMime = (mimeType ?? '').toLowerCase();
+  if (safeMime.startsWith('image/')) {
     return <ImageIcon className="h-5 w-5 text-sky-500 shrink-0" />;
   }
-  if (mimeType.includes('pdf')) {
+  if (safeMime.includes('pdf')) {
     return <FileText className="h-5 w-5 text-red-500 shrink-0" />;
   }
-  if (mimeType.includes('sheet') || mimeType.includes('csv') || mimeType.includes('excel')) {
+  if (safeMime.includes('sheet') || safeMime.includes('csv') || safeMime.includes('excel')) {
     return <FileSpreadsheet className="h-5 w-5 text-emerald-500 shrink-0" />;
   }
-  if (mimeType.includes('json') || mimeType.includes('xml')) {
+  if (safeMime.includes('json') || safeMime.includes('xml')) {
     return <FileCode className="h-5 w-5 text-amber-500 shrink-0" />;
   }
   return <Paperclip className="h-5 w-5 text-muted-foreground shrink-0" />;
@@ -87,8 +89,26 @@ export const AssetDocumentsCard: React.FC<AssetDocumentsCardProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [chooseExistingOpen, setChooseExistingOpen] = useState(false);
+  const [docToPreview, setDocToPreview] = useState<AssetAttachment | null>(null);
   const [docToDetach, setDocToDetach] = useState<AssetAttachment | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const handleDownloadDocument = async (doc: AssetAttachment) => {
+    if (!assetId) return;
+    try {
+      const blob = await assetsApi.getAssetDocumentContentBlob(assetId, doc.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.file_name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(`Failed to download ${doc.file_name}.`);
+    }
+  };
 
   const isEditMode = mode === 'edit' && Boolean(assetId);
 
@@ -434,7 +454,6 @@ export const AssetDocumentsCard: React.FC<AssetDocumentsCardProps> = ({
           {!isLoading && !isError && documents.length > 0 && (
             <div className="divide-y divide-border rounded-lg border border-border bg-card">
               {documents.map((doc) => {
-                const downloadUrl = assetsApi.getAssetDocumentContentUrl(assetId!, doc.id);
                 return (
                   <div
                     key={doc.id}
@@ -464,28 +483,27 @@ export const AssetDocumentsCard: React.FC<AssetDocumentsCardProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                      <a
-                        href={downloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => setDocToPreview(doc)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-border bg-background hover:bg-muted text-foreground transition-colors"
                         data-testid={`preview-doc-btn-${doc.id}`}
-                        title="Preview in new tab"
+                        title="Preview document"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                         <span>View</span>
-                      </a>
+                      </button>
 
-                      <a
-                        href={downloadUrl}
-                        download={doc.file_name}
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadDocument(doc)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-border bg-background hover:bg-muted text-foreground transition-colors"
                         data-testid={`download-doc-btn-${doc.id}`}
                         title="Download file"
                       >
                         <Download className="h-3.5 w-3.5 text-muted-foreground" />
                         <span>Download</span>
-                      </a>
+                      </button>
 
                       {canManageDocs && (
                         <Button
@@ -505,6 +523,15 @@ export const AssetDocumentsCard: React.FC<AssetDocumentsCardProps> = ({
                 );
               })}
             </div>
+          )}
+
+          {assetId && (
+            <AssetDocumentPreviewModal
+              assetId={assetId}
+              attachment={docToPreview}
+              onClose={() => setDocToPreview(null)}
+              onDownload={(doc) => void handleDownloadDocument(doc)}
+            />
           )}
 
           {/* Detach Confirmation Dialog */}

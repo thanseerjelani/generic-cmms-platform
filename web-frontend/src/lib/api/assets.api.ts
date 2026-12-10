@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from '@/lib/axios/client';
+import { isUuid } from '@/lib/utils';
 import { extractContentDispositionFilename } from '@/features/assets/utils/asset-export-import.utils';
 import type {
   AssetAttachment,
@@ -61,11 +62,26 @@ export const assetsApi = {
   },
 
   /**
-   * Retrieve complete Asset details.
+   * Retrieve complete Asset details by UUID or asset_code.
    * GET /api/v1/assets/{asset_id}
    */
-  getAsset: async (assetId: string, signal?: AbortSignal): Promise<AssetDetail> => {
-    const res = await apiClient.get<AssetDetail>(`/assets/${assetId}`, { signal });
+  getAsset: async (assetIdOrCode: string, signal?: AbortSignal): Promise<AssetDetail> => {
+    let targetId = assetIdOrCode;
+    if (!isUuid(assetIdOrCode)) {
+      const decoded = decodeURIComponent(assetIdOrCode);
+      const list = await assetsApi.listAssets(
+        { search: decoded, include_archived: true, page_size: 50 },
+        signal
+      );
+      const matched = list.items.find(
+        (item) => item.asset_code.toLowerCase() === decoded.toLowerCase() || item.id === decoded
+      );
+      if (!matched) {
+        throw new Error(`Asset "${decoded}" not found`);
+      }
+      targetId = matched.id;
+    }
+    const res = await apiClient.get<AssetDetail>(`/assets/${targetId}`, { signal });
     return res.data;
   },
 
@@ -317,6 +333,24 @@ export const assetsApi = {
    */
   getAssetDocumentContentUrl: (assetId: string, attachmentId: string): string => {
     return `/api/v1/assets/${assetId}/documents/${attachmentId}/content`;
+  },
+
+  /**
+   * Fetch attachment content as an authenticated Blob for in-app preview or download.
+   */
+  getAssetDocumentContentBlob: async (
+    assetId: string,
+    attachmentId: string,
+    signal?: AbortSignal
+  ): Promise<Blob> => {
+    const res = await apiClient.get<Blob>(
+      `/assets/${assetId}/documents/${attachmentId}/content`,
+      {
+        responseType: 'blob',
+        signal,
+      }
+    );
+    return res.data;
   },
 
   // ── Export & Bulk Upload (AM-4D) ─────────────────────────────────────────

@@ -53,28 +53,28 @@ export function AssetDetailPage() {
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const detailQuery = useAssetDetailQuery(assetId);
-  const hierarchyQuery = useAssetHierarchyQuery(assetId, Boolean(detailQuery.data));
-  const statusHistoryQuery = useAssetStatusHistoryQuery(assetId, Boolean(detailQuery.data));
+  const asset = detailQuery.data;
+  const resolvedAssetId = asset?.id;
+  const hierarchyQuery = useAssetHierarchyQuery(resolvedAssetId, Boolean(resolvedAssetId));
+  const statusHistoryQuery = useAssetStatusHistoryQuery(resolvedAssetId, Boolean(resolvedAssetId));
 
   const changeStatusMutation = useChangeAssetStatusMutation();
   const archiveMutation = useArchiveAssetMutation();
 
-  const asset = detailQuery.data;
-
   const handleChangeStatusSubmit = async (newStatus: AssetStatus, reason: string | null) => {
-    if (!assetId) return;
+    if (!resolvedAssetId) return;
     await changeStatusMutation.mutateAsync({
-      assetId,
+      assetId: resolvedAssetId,
       payload: { new_status: newStatus, reason },
     });
     toast.success(`Operational status transitioned to ${newStatus}.`);
   };
 
   const handleConfirmArchive = async () => {
-    if (!assetId || !asset) return;
+    if (!resolvedAssetId || !asset) return;
     setArchiveError(null);
     try {
-      await archiveMutation.mutateAsync(assetId);
+      await archiveMutation.mutateAsync(resolvedAssetId);
       toast.success(`Asset ${asset.asset_code} archived successfully.`);
       setArchiveDialogOpen(false);
     } catch (err) {
@@ -147,7 +147,7 @@ export function AssetDetailPage() {
           <AssetDetailHeader
             asset={asset}
             canUpdateAsset={canUpdateAsset}
-            onEdit={() => navigate(`/assets/${asset.id}/edit`)}
+            onEdit={() => navigate(`/assets/${encodeURIComponent(asset.asset_code)}/edit`)}
             onChangeStatus={() => setChangeStatusOpen(true)}
             onArchive={() => {
               setArchiveError(null);

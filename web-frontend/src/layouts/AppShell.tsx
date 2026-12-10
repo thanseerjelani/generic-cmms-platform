@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Tooltip } from 'antd';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 

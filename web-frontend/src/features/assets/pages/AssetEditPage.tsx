@@ -28,24 +28,25 @@ export function AssetEditPage() {
   const navigate = useNavigate();
 
   const detailQuery = useAssetDetailQuery(assetId);
-  const hierarchyQuery = useAssetHierarchyQuery(assetId, Boolean(detailQuery.data));
+  const resolvedAssetId = detailQuery.data?.id;
+  const hierarchyQuery = useAssetHierarchyQuery(resolvedAssetId, Boolean(resolvedAssetId));
   const saveMutation = useSaveAssetEditMutation();
 
   const disallowedParentIds = useMemo(() => {
     const ids = new Set<string>();
-    if (assetId) ids.add(assetId);
+    if (resolvedAssetId) ids.add(resolvedAssetId);
     for (const node of hierarchyQuery.data?.descendants ?? []) {
       ids.add(node.id);
     }
     return ids;
-  }, [assetId, hierarchyQuery.data?.descendants]);
+  }, [resolvedAssetId, hierarchyQuery.data?.descendants]);
 
   const handleSaveSubmit = async (values: AssetFormValues) => {
-    if (!detailQuery.data || !assetId) return;
+    if (!detailQuery.data || !resolvedAssetId) return;
 
     const operations = buildEditAssetOperations(values, detailQuery.data);
     try {
-      const result = await saveMutation.mutateAsync({ assetId, operations });
+      const result = await saveMutation.mutateAsync({ assetId: resolvedAssetId, operations });
       if (result.didMutate) {
         toast.success(`Saved changes to ${result.asset.asset_code}.`);
       } else {
