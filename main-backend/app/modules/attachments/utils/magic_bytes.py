@@ -12,7 +12,17 @@ from pathlib import Path
 
 from app.core.exceptions import ValidationError
 
-ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".docx", ".xlsx"}
+ALLOWED_EXTENSIONS = {
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".docx",
+    ".xlsx",
+    ".mp4",
+    ".mov",
+    ".webm",
+}
 
 MIME_TYPE_MAP = {
     ".pdf": "application/pdf",
@@ -21,6 +31,9 @@ MIME_TYPE_MAP = {
     ".jpeg": "image/jpeg",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
 }
 
 # Signatures for simple binary formats
@@ -30,6 +43,8 @@ JPEG_MAGIC = b"\xff\xd8\xff"
 ZIP_MAGIC = b"PK\x03\x04"
 EXE_MAGIC = b"MZ"
 ELF_MAGIC = b"\x7fELF"
+FTYP_MAGIC = b"ftyp"
+EBML_MAGIC = b"\x1a\x45\xdf\xa3"
 
 
 DEFAULT_MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024
@@ -138,6 +153,21 @@ def validate_file_content(
 
         except zipfile.BadZipFile as exc:
             raise ValidationError(f"Invalid or corrupted {ext.upper()} zip archive.") from exc
+
+    elif ext in (".mp4", ".mov"):
+        if len(data) < 12 or data[4:8] != FTYP_MAGIC:
+            raise ValidationError(
+                f"File content does not match {ext.upper()} format. "
+                "Missing ISO BMFF 'ftyp' signature."
+            )
+        verified_mime = MIME_TYPE_MAP[ext]
+
+    elif ext == ".webm":
+        if not data.startswith(EBML_MAGIC) or b"webm" not in data[:64].lower():
+            raise ValidationError(
+                "File content does not match WebM format. Invalid EBML/WebM signature."
+            )
+        verified_mime = "video/webm"
 
     else:
         raise ValidationError(f"Unsupported file type '{ext}'.")

@@ -1,2 +1,1 @@
-// Public exports for the preventive-maintenance feature, added as needed.
-export {};
+export { PmAssignmentsPage } from './pages/PmAssignmentsPage';

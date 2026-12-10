@@ -19,6 +19,8 @@ from app.database.session import DbSession
 from app.modules.access_control.router import router as access_control_router
 from app.modules.assets.public_router import router as public_assets_router
 from app.modules.assets.router import router as assets_router
+from app.modules.checklists.internal_pm_router import router as internal_pm_router
+from app.modules.checklists.router import router as checklists_router
 from app.modules.documents.router import router as documents_router
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.shifts_router import router as shifts_router
@@ -27,6 +29,8 @@ from app.modules.locations.router import router as locations_router
 from app.modules.teams.router import router as teams_router
 from app.modules.users.internal_router import router as internal_users_router
 from app.modules.users.router import router as users_router
+from app.modules.work_orders.internal_router import router as internal_work_orders_router
+from app.modules.work_orders.router import router as work_orders_router
 
 logger = structlog.get_logger(__name__)
 
@@ -87,7 +91,15 @@ api_router.include_router(assets_router, prefix="/api/v1")
 api_router.include_router(public_assets_router, prefix="/api/v1")
 api_router.include_router(documents_router, prefix="/api/v1")
 api_router.include_router(inventory_router, prefix="/api/v1")
+api_router.include_router(checklists_router, prefix="/api/v1")
+api_router.include_router(work_orders_router, prefix="/api/v1")
 
 # ── Internal service-to-service routers (excluded from public OpenAPI schema) ──
 
 api_router.include_router(internal_users_router, prefix="/internal", include_in_schema=False)
+api_router.include_router(internal_pm_router, prefix="/internal", include_in_schema=False)
+api_router.include_router(
+    internal_work_orders_router,
+    prefix="/internal",
+    include_in_schema=False,
+)

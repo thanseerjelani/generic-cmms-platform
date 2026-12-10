@@ -97,4 +97,24 @@ describe('Navigation Registry & Role Taxonomies', () => {
     const groups = getVisibleNavigation([], () => false, { showPlannedModules: false });
     expect(groups.map((g) => g.group)).toEqual(['DASHBOARD']);
   });
+
+  it('places Submission History under Preventive Maintenance and not under Work Orders', () => {
+    const perms = [
+      'checklists.templates.view',
+      'pm.occurrences.view',
+      'work_orders.read',
+    ];
+    const groups = getVisibleNavigation(['TECHNICIAN'], (p) => perms.includes(p), {
+      showPlannedModules: false,
+    });
+    const pmRoot = groups.find((g) => g.group === 'PREVENTIVE MAINTENANCE')?.items[0];
+    expect(pmRoot?.children?.map((c) => c.path)).toEqual([
+      '/pm/checklists',
+      '/pm/assignments',
+      '/pm/submissions',
+    ]);
+
+    const woRoot = groups.find((g) => g.group === 'CORE OPERATIONS')?.items[0];
+    expect(woRoot?.children?.map((c) => c.path)).toEqual(['/work-orders']);
+  });
 });

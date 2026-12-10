@@ -24,6 +24,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -874,12 +875,13 @@ async def test_migration_0026_downgrade_and_reupgrade_preserves_prior_stages() -
         assert "inventory_transactions" in tables
 
     command.upgrade(alembic_cfg, "head")
+    expected_head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
 
     async with sf() as session:
         rev = (
             await session.execute(text("SELECT version_num FROM public.alembic_version;"))
         ).scalar_one()
-        assert rev == "0028"
+        assert rev == expected_head
         tables = [
             r[0]
             for r in (

@@ -34,6 +34,33 @@ export function resolvePageTitle(pathname: string): string {
   if (normalized === '/locations/3d' || /^\/locations\/[^/]+\/3d$/.test(normalized)) {
     return '3D Location Floor';
   }
+  if (normalized === '/pm/checklists') {
+    return 'Checklist Library';
+  }
+  if (normalized === '/pm/checklists/new') {
+    return 'Create Checklist Template';
+  }
+  if (/^\/pm\/checklists\/[^/]+\/versions\/[^/]+\/edit$/.test(normalized)) {
+    return 'Draft Checklist Builder';
+  }
+  if (/^\/pm\/checklists\/[^/]+\/versions\/[^/]+\/preview$/.test(normalized)) {
+    return 'Checklist Preview';
+  }
+  if (/^\/pm\/checklists\/[^/]+\/compare$/.test(normalized)) {
+    return 'Compare Checklist Versions';
+  }
+  if (/^\/pm\/checklists\/[^/]+$/.test(normalized)) {
+    return 'Checklist Template';
+  }
+  if (normalized === '/pm/submissions' || normalized === '/work-orders/submissions') {
+    return 'Submission History';
+  }
+  if (/^\/work-orders\/[^/]+\/execute$/.test(normalized)) {
+    return 'Execute Work Order';
+  }
+  if (/^\/work-orders\/[^/]+$/.test(normalized)) {
+    return 'Work Order Details';
+  }
 
   const flattenNav = (items: typeof NAVIGATION_REGISTRY) => {
     const flat: typeof NAVIGATION_REGISTRY = [];

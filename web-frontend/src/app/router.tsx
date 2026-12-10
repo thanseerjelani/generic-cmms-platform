@@ -15,6 +15,14 @@ import { OrganizationSetupPage } from '@/features/auth/pages/OrganizationSetupPa
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { SetupResumePage } from '@/features/auth/pages/SetupResumePage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
+import { ChecklistLibraryPage } from '@/features/checklists';
+import { PmAssignmentsPage } from '@/features/preventive-maintenance';
+import {
+  SubmissionHistoryPage,
+  WorkOrderDetailPage,
+  WorkOrderExecutionPage,
+  WorkOrdersPage,
+} from '@/features/work-orders';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { DocumentsPage } from '@/features/documents/pages/DocumentsPage';
 import { AccessDeniedPage } from '@/features/foundation/pages/AccessDeniedPage';
@@ -143,6 +151,31 @@ const router = createBrowserRouter([
             path: '/assets/:assetId',
             element: <ProtectedRoute requiredPermission="assets.read" />,
             children: [{ index: true, element: <AssetDetailPage /> }],
+          },
+          {
+            path: '/pm/checklists',
+            element: <ProtectedRoute requiredPermission="checklists.templates.view" />,
+            children: [{ index: true, element: <ChecklistLibraryPage /> }],
+          },
+          {
+            path: '/pm/assignments',
+            element: <ProtectedRoute requiredPermission="pm.occurrences.view" />,
+            children: [{ index: true, element: <PmAssignmentsPage /> }],
+          },
+          {
+            path: '/pm/submissions',
+            element: <ProtectedRoute requiredPermission="work_orders.read" />,
+            children: [{ index: true, element: <SubmissionHistoryPage /> }],
+          },
+          {
+            path: '/work-orders',
+            element: <ProtectedRoute requiredPermission="work_orders.read" />,
+            children: [
+              { index: true, element: <WorkOrdersPage /> },
+              { path: 'submissions', element: <Navigate to="/pm/submissions" replace /> },
+              { path: ':workOrderId', element: <WorkOrderDetailPage /> },
+              { path: ':workOrderId/execute', element: <WorkOrderExecutionPage /> },
+            ],
           },
           {
             path: '/inventory',

@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 
+import { queryClient } from '@/app/query-client';
 import type { CurrentUser } from '@/types/api';
 
 interface AuthState {
@@ -38,6 +39,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
 
   setSession: (user, accessToken, permissions = []) => {
+    const prevUserId = get().user?.id;
+    if (prevUserId && prevUserId !== user.id) {
+      queryClient.clear();
+    }
     set({
       user,
       accessToken,
@@ -70,6 +75,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   clearSession: () => {
+    queryClient.clear();
     set({
       user: null,
       accessToken: null,

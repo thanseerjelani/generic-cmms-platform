@@ -9,23 +9,40 @@ include = ["app*", "migrations*"]
 
 [project]
 name = "pm_scheduler"
-version = "0.1.0"
-description = "CMMS PM Scheduler scaffold"
+version = "0.2.0"
+description = "MaintOps Preventive Maintenance Scheduler Service"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pydantic-settings",
-    "SQLAlchemy>=2.0",
+    "SQLAlchemy[asyncio]>=2.0",
     "psycopg[binary]",
     "alembic",
+    "httpx",
+    "aio-pika>=9.4",
+    "structlog",
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx", "ruff", "mypy"]
+dev = ["pytest", "pytest-asyncio", "anyio", "httpx", "ruff", "mypy"]
 
 [tool.ruff]
 line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unused_ignores = true
+ignore_missing_imports = false
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
