@@ -26,4 +26,4 @@ class PmBase(DeclarativeBase):
     tables are created inside the ``pm`` PostgreSQL schema.
     """
 
-    metadata = MetaData(naming_convention=NAMING_CONVENTION)  # type: ignore[assignment]
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)

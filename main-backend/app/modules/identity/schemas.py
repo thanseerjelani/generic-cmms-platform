@@ -255,6 +255,7 @@ class OrgSettingsOut(BaseModel):
     working_days: list[int]
     default_work_order_priority: str
     require_work_order_approval: bool
+    require_work_order_verification: bool
     settings_json: dict[str, Any]
 
 
@@ -324,4 +325,5 @@ class OrgSettingsUpdateRequest(BaseModel):
     working_days: list[int] | None = None
     default_work_order_priority: str | None = None
     require_work_order_approval: bool | None = None
+    require_work_order_verification: bool | None = None
     settings_json: dict[str, Any] | None = None

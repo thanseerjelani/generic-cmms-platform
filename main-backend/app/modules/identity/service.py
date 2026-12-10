@@ -254,6 +254,17 @@ class IdentityService:
         category_service = CategoryService(CategoryRepository(self.repo.session))
         await category_service.provision_system_categories(org.id)
 
+        # 2c. Provision default activity-based PM checklists (9 checklists, 119 checkpoints)
+        from app.modules.checklists.services.provisioning_service import (
+            ChecklistProvisioningService,
+        )
+
+        checklist_provisioning = ChecklistProvisioningService(self.repo.session)
+        await checklist_provisioning.provision_default_checklists(
+            org.id,
+            actor_user_id=initial_admin.id,
+        )
+
         # 3. Associate and activate initial admin user
         initial_admin.organization_id = org.id
         initial_admin.status = "ACTIVE"
