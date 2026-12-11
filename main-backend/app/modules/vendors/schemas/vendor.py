@@ -34,8 +34,8 @@ class VendorCreateRequest(BaseModel):
     address: str = Field(..., min_length=1, max_length=500)
     city: str = Field(..., min_length=1, max_length=120)
     state: str = Field(..., min_length=1, max_length=120)
-    country: str = Field(..., min_length=1, max_length=120)
-    postal_code: str = Field(..., min_length=1, max_length=40)
+    country: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=40)
 
     @field_validator(
         "name",
@@ -44,14 +44,12 @@ class VendorCreateRequest(BaseModel):
         "address",
         "city",
         "state",
-        "country",
-        "postal_code",
     )
     @classmethod
     def validate_required_text(cls, v: str) -> str:
         return _strip_required(v)
 
-    @field_validator("vendor_code", "website")
+    @field_validator("vendor_code", "website", "country", "postal_code")
     @classmethod
     def validate_optional_text(cls, v: str | None) -> str | None:
         return _strip_optional(v)
@@ -69,20 +67,17 @@ class VendorUpdateRequest(BaseModel):
     address: str | None = Field(default=None, min_length=1, max_length=500)
     city: str | None = Field(default=None, min_length=1, max_length=120)
     state: str | None = Field(default=None, min_length=1, max_length=120)
-    country: str | None = Field(default=None, min_length=1, max_length=120)
-    postal_code: str | None = Field(default=None, min_length=1, max_length=40)
+    country: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=40)
     is_active: bool | None = None
 
     @field_validator(
-        "vendor_code",
         "name",
         "contact_person",
         "phone",
         "address",
         "city",
         "state",
-        "country",
-        "postal_code",
     )
     @classmethod
     def validate_non_blank_if_set(cls, v: str | None) -> str | None:
@@ -90,9 +85,9 @@ class VendorUpdateRequest(BaseModel):
             return None
         return _strip_required(v)
 
-    @field_validator("website")
+    @field_validator("vendor_code", "website", "country", "postal_code")
     @classmethod
-    def validate_optional_website(cls, v: str | None) -> str | None:
+    def validate_optional_fields(cls, v: str | None) -> str | None:
         return _strip_optional(v)
 
 
@@ -112,8 +107,8 @@ class VendorOut(BaseModel):
     address: str
     city: str
     state: str
-    country: str
-    postal_code: str
+    country: str = ""
+    postal_code: str = ""
     is_active: bool
     created_at: datetime
     updated_at: datetime

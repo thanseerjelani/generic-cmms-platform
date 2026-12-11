@@ -160,12 +160,7 @@ export const LocationFloor3DPage: React.FC = () => {
   };
 
   const handleBack = () => {
-    if (focusLocationId) {
-      const opt = locationOptions.find((o) => o.id === focusLocationId);
-      navigate(`/locations/${encodeURIComponent(opt?.locationCode || focusLocationId)}`);
-    } else {
-      navigate('/locations');
-    }
+    navigate('/locations');
   };
 
   const handleSelectAsset = useCallback((assetId: string) => {

@@ -117,4 +117,27 @@ describe('Navigation Registry & Role Taxonomies', () => {
     const woRoot = groups.find((g) => g.group === 'CORE OPERATIONS')?.items[0];
     expect(woRoot?.children?.map((c) => c.path)).toEqual(['/work-orders']);
   });
+
+  it('shows Admin the same PM trio: Checklist, Assignments, Submission History', () => {
+    const perms = [
+      'checklists.templates.view',
+      'pm.assignments.view',
+      'pm.occurrences.view',
+      'work_orders.read',
+      'assets.read',
+      'documents.read',
+    ];
+    const groups = getVisibleNavigation(['ADMIN'], (p) => perms.includes(p), {
+      showPlannedModules: true,
+    });
+    const pmRoot = groups.find((g) => g.group === 'PREVENTIVE MAINTENANCE')?.items[0];
+    expect(pmRoot?.children?.map((c) => c.title)).toEqual([
+      'Checklist',
+      'PM Assignments',
+      'Submission History',
+    ]);
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    expect(comingSoon?.items.map((i) => i.title) ?? []).not.toContain('Submission History');
+    expect(comingSoon?.items.map((i) => i.title) ?? []).not.toContain('PM Assignments');
+  });
 });

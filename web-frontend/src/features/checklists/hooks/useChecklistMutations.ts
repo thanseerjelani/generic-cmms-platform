@@ -240,7 +240,7 @@ export function useRetireChecklistMutation() {
       void queryClient.invalidateQueries({ queryKey: checklistKeys.lists() });
       queryClient.setQueryData(checklistKeys.detail(retired.id), retired);
       toast.success(
-        `"${retired.name}" has been retired. Historical versions remain readable.`,
+        `"${retired.name}" has been retired. Switch to the Retired filter to restore it back.`,
         'Checklist Retired'
       );
     },
@@ -248,6 +248,28 @@ export function useRetireChecklistMutation() {
       toast.error(
         extractChecklistApiError(error, 'Could not retire checklist.'),
         'Retire Failed'
+      );
+    },
+  });
+}
+
+export function useRestoreChecklistMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (checklistId: string) => checklistsApi.restoreChecklist(checklistId),
+    onSuccess: (restored) => {
+      void queryClient.invalidateQueries({ queryKey: checklistKeys.lists() });
+      queryClient.setQueryData(checklistKeys.detail(restored.id), restored);
+      toast.success(
+        `"${restored.name}" has been restored and is active again.`,
+        'Checklist Restored'
+      );
+    },
+    onError: (error) => {
+      toast.error(
+        extractChecklistApiError(error, 'Could not restore checklist.'),
+        'Restore Failed'
       );
     },
   });

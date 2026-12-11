@@ -49,6 +49,11 @@ export interface LocationPickerProps {
   allowedStatuses?: LocationStatus[];
   /** If true, permits selecting locations of any status (ACTIVE, INACTIVE, ARCHIVED). Defaults to false. */
   allowAnyStatus?: boolean;
+  /**
+   * If true, only leaf locations (no child locations) can be selected.
+   * Parent/root nodes remain visible for navigation but are not selectable.
+   */
+  leafOnly?: boolean;
   title?: string;
 }
 
@@ -99,6 +104,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   allowRootSelection = false,
   allowedStatuses,
   allowAnyStatus = false,
+  leafOnly = false,
   title = 'Select Parent Location',
 }) => {
   const { data: treeData, isLoading } = useLocationTreeQuery({
@@ -195,6 +201,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   // 1. Status eligibility (must match allowedStatuses or allowAnyStatus)
   // 2. Must not be in disallowedLocationIds (self or descendant)
   // 3. Must match permitted parent types (if allowedParentTypeIds is provided)
+  // 4. Optionally must be a leaf (no child locations) when leafOnly is set
   const isNodeSelectable = useCallback(
     (node?: LocationTreeNode | null): { selectable: boolean; reason?: string } => {
       if (!node) {
@@ -219,9 +226,15 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
           reason: `Incompatible parent type (${node.type_name})`,
         };
       }
+      if (leafOnly && node.has_children) {
+        return {
+          selectable: false,
+          reason: 'Assets can only be linked to leaf locations (no child locations)',
+        };
+      }
       return { selectable: true };
     },
-    [allowAnyStatus, allowedStatuses, allowedParentTypeIds, disallowedSet],
+    [allowAnyStatus, allowedStatuses, allowedParentTypeIds, disallowedSet, leafOnly],
   );
 
   const handleConfirm = () => {
@@ -259,6 +272,9 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
     const isExpanded = (expandedIds.has(node.id) || Boolean(searchTerm.trim())) && hasLoadedChildren;
     const isSelected = tempSelectedId === node.id;
     const { selectable, reason } = isNodeSelectable(node);
+    const isLeafOnlyBlocked = Boolean(leafOnly && node.has_children && !selectable);
+    // Non-leaf parents stay fully visible so users can expand/navigate the tree.
+    const looksDisabled = !selectable && !isLeafOnlyBlocked;
 
     return (
       <li
@@ -273,17 +289,31 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
           onClick={() => {
             if (selectable) {
               setTempSelectedId(node.id);
+              return;
+            }
+            // Parent/non-leaf: expand/collapse instead of looking "broken"
+            if (hasLoadedChildren) {
+              setExpandedIds((prev) => {
+                const next = new Set(prev);
+                if (next.has(node.id)) next.delete(node.id);
+                else next.add(node.id);
+                return next;
+              });
             }
           }}
           style={{ paddingLeft: `${Math.max(0.5, depth * 1.1 + 0.5)}rem` }}
           className={`flex items-center gap-1.5 py-1.5 px-2 rounded-md text-xs transition-colors ${
             isSelected
               ? 'bg-primary/10 text-primary font-medium'
-              : selectable
-                ? 'hover:bg-muted/60 text-foreground cursor-pointer'
-                : 'opacity-50 cursor-not-allowed text-muted-foreground'
+              : looksDisabled
+                ? 'opacity-50 cursor-not-allowed text-muted-foreground'
+                : 'hover:bg-muted/60 text-foreground cursor-pointer'
           }`}
-          title={reason || undefined}
+          title={
+            isLeafOnlyBlocked
+              ? 'Expand to choose a leaf location (assets cannot be linked here)'
+              : reason || undefined
+          }
         >
           {/* Chevron or spacer */}
           {hasLoadedChildren ? (
@@ -348,11 +378,18 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             </span>
           )}
 
-          {/* Ineligible reason pill */}
-          {!selectable && reason && (
-            <span className="rounded bg-destructive/10 text-destructive text-[9px] px-1 py-0.2 shrink-0 font-mono">
-              {reason}
+          {/* Ineligible reason — keep subtle for leaf-only parents; show alert only for hard blocks */}
+          {isLeafOnlyBlocked ? (
+            <span className="shrink-0 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
+              Expand
             </span>
+          ) : (
+            !selectable &&
+            reason && (
+              <span className="shrink-0 rounded bg-destructive/10 px-1 py-0.2 font-mono text-[9px] text-destructive">
+                {reason}
+              </span>
+            )
           )}
         </div>
 

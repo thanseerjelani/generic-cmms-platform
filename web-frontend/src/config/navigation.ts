@@ -3,7 +3,6 @@ import {
   Activity,
   Barcode,
   Building2,
-  Calendar,
   CalendarDays,
   CheckSquare,
   ClipboardCheck,
@@ -303,26 +302,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'planned',
     badge: 'M14',
     roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-
-  // M16: PM Schedule Management (Assignments & Submission History pending Stages B/C & Phase 6B)
-  {
-    id: 'planned-pm-assignments',
-    title: 'PM Assignments',
-    icon: Calendar,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: '6A-B',
-    roles: ['ADMIN', 'MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-  {
-    id: 'planned-pm-submission-history',
-    title: 'Submission History',
-    icon: ClipboardCheck,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: '6B',
-    roles: ['ADMIN', 'MANAGER', 'SUPERVISOR'],
   },
 
   // Optimization & Telemetry

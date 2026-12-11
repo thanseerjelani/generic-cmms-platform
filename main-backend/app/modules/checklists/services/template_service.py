@@ -2657,6 +2657,87 @@ class ChecklistTemplateService:
             template_id=template.id,
         )
 
+    async def restore_template(
+        self,
+        *,
+        organization_id: UUID,
+        actor_user_id: UUID,
+        template_id: UUID,
+    ) -> ChecklistTemplateDetailOut:
+        """Restore a retired checklist template and re-activate its latest published version."""
+        template = await self.template_repo.get_template_by_id(
+            organization_id,
+            template_id,
+            with_versions=True,
+        )
+        if template is None:
+            raise ChecklistTemplateNotFoundError(
+                f"Checklist template '{template_id}' was not found."
+            )
+        if template.is_active:
+            raise ChecklistTemplateLifecycleError("Checklist template is already active.")
+
+        now_utc = datetime.now(timezone.utc)
+        retired_versions = [
+            version
+            for version in template.versions
+            if version.state == TemplateVersionState.RETIRED.value
+        ]
+        published_candidates = [
+            version for version in retired_versions if version.published_at is not None
+        ]
+        draft_candidates = [
+            version for version in retired_versions if version.published_at is None
+        ]
+
+        restored_published_version_id: str | None = None
+        restored_draft_version_id: str | None = None
+
+        if published_candidates:
+            latest_published = max(
+                published_candidates, key=lambda version: version.version_number
+            )
+            latest_published.state = TemplateVersionState.PUBLISHED.value
+            latest_published.retired_at = None
+            latest_published.retired_by_user_id = None
+            latest_published.updated_by_user_id = actor_user_id
+            latest_published.updated_at = now_utc
+            template.current_published_version_id = latest_published.id
+            restored_published_version_id = str(latest_published.id)
+
+        if draft_candidates:
+            latest_draft = max(draft_candidates, key=lambda version: version.version_number)
+            latest_draft.state = TemplateVersionState.DRAFT.value
+            latest_draft.retired_at = None
+            latest_draft.retired_by_user_id = None
+            latest_draft.updated_by_user_id = actor_user_id
+            latest_draft.updated_at = now_utc
+            restored_draft_version_id = str(latest_draft.id)
+
+        template.is_active = True
+        template.retired_at = None
+        template.retired_by_user_id = None
+        template.updated_by_user_id = actor_user_id
+        template.updated_at = now_utc
+
+        self._record_audit(
+            actor_user_id=actor_user_id,
+            organization_id=organization_id,
+            event_code="checklists.template.restored",
+            target_type="checklist_template",
+            target_id=template.id,
+            metadata={
+                "template_code": template.template_code,
+                "restored_published_version_id": restored_published_version_id,
+                "restored_draft_version_id": restored_draft_version_id,
+            },
+        )
+        await self.session.commit()
+        return await self.get_template_detail(
+            organization_id=organization_id,
+            template_id=template.id,
+        )
+
     # ── F. Compare Two Versions ───────────────────────────────────────────────
 
     async def compare_versions(

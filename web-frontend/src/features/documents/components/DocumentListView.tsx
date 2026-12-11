@@ -130,8 +130,8 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-border bg-card font-mono text-[11px] font-semibold text-muted-foreground uppercase">
               <tr>
-                <th className="px-4 py-3 bg-card">Sl No</th>
-                <th className="px-4 py-3 bg-card">
+                <th className="w-14 whitespace-nowrap px-4 py-3 bg-card">Sl No</th>
+                <th className="min-w-[12rem] px-4 py-3 bg-card">
                   <SortableTableHeader
                     label="Document"
                     active={sortField === 'title'}
@@ -139,7 +139,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                     onSort={() => handleSort('title')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="whitespace-nowrap px-4 py-3 bg-card">
                   <SortableTableHeader
                     label="Doc Type"
                     active={sortField === 'document_type'}
@@ -147,7 +147,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                     onSort={() => handleSort('document_type')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="min-w-[10rem] px-4 py-3 bg-card">
                   <SortableTableHeader
                     label="Related Assets"
                     active={sortField === 'related_assets'}
@@ -155,7 +155,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                     onSort={() => handleSort('related_assets')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="whitespace-nowrap px-4 py-3 bg-card">
                   <SortableTableHeader
                     label="Assigned To"
                     active={sortField === 'assigned_user_name'}
@@ -163,7 +163,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                     onSort={() => handleSort('assigned_user_name')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="whitespace-nowrap px-4 py-3 bg-card">
                   <SortableTableHeader
                     label="Uploaded"
                     active={sortField === 'created_at'}
@@ -171,7 +171,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                     onSort={() => handleSort('created_at')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card text-right">Actions</th>
+                <th className="w-px whitespace-nowrap px-4 py-3 bg-card text-left">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -248,13 +248,13 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <Tooltip title="Preview document">
+                    <td className="w-px whitespace-nowrap px-4 py-3 text-left">
+                      <div className="inline-flex items-center justify-start gap-1.5">
+                        <Tooltip title="View document">
                           <button
                             type="button"
                             onClick={() => onView(doc)}
-                            aria-label={`Preview ${doc.title}`}
+                            aria-label={`View ${doc.title}`}
                             data-testid={`document-view-btn-${doc.id}`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >

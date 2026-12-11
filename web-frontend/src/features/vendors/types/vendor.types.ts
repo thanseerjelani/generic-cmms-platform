@@ -27,8 +27,8 @@ export interface VendorCreatePayload {
   address: string;
   city: string;
   state: string;
-  country: string;
-  postal_code: string;
+  country?: string;
+  postal_code?: string;
 }
 
 export interface VendorUpdatePayload extends Partial<VendorCreatePayload> {

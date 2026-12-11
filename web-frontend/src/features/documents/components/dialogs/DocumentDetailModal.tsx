@@ -1,29 +1,15 @@
 /**
- * DocumentDetailModal — Displays inline document preview (for PDF, images, text/JSON/CSV),
- * complete metadata, tags, related assets, assigned team member, and download/edit actions.
+ * DocumentDetailModal — Inline document preview with download / close actions.
  */
 
 import React, { useEffect, useState } from 'react';
-import {
-  Building2,
-  Calendar,
-  Download,
-  Edit3,
-  FileText,
-  HardDrive,
-  Tag,
-  User,
-  Users,
-  X,
-} from 'lucide-react';
+import { Download, FileText, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { DocumentItem } from '@/features/documents/types/document.types';
 import {
   extractApiErrorMessage,
-  formatDocumentDate,
-  formatFileSize,
   getDocumentTypeBadgeClasses,
 } from '@/features/documents/utils/document.utils';
 import { documentsApi } from '@/lib/api/documents.api';
@@ -41,10 +27,8 @@ const FRAME_PREVIEW_TYPES = new Set(['PDF', 'TXT', 'JSON', 'CSV']);
 
 export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   document,
-  canUpdate,
   onClose,
   onDownload,
-  onEdit,
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -101,19 +85,19 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     <Modal
       isOpen={document !== null}
       onClose={onClose}
-      className="max-w-3xl"
+      className="max-w-4xl flex flex-col max-h-[90vh]"
       data-testid="document-detail-modal"
     >
       {document && (
-        <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="flex shrink-0 items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-info/20 bg-info/10 text-info">
                 <FileText className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold text-foreground break-words">
+                  <h2 className="break-words text-base font-semibold text-foreground">
                     {document.title}
                   </h2>
                   <span
@@ -139,10 +123,9 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
             </button>
           </div>
 
-          {/* Inline Preview Area */}
           <div
             data-testid="document-preview-area"
-            className="overflow-hidden rounded-lg border border-border bg-muted/30"
+            className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-muted/30"
           >
             {!canInlinePreview ? (
               <div className="flex flex-col items-center justify-center px-6 py-8 text-center">
@@ -164,126 +147,26 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                 <p>{previewError}</p>
               </div>
             ) : previewUrl && isImagePreview ? (
-              <div className="flex max-h-96 items-center justify-center bg-background/50 p-3">
+              <div className="flex max-h-[68vh] items-center justify-center bg-background/50 p-3">
                 <img
                   src={previewUrl}
                   alt={document.title}
-                  className="max-h-88 max-w-full rounded object-contain"
+                  className="max-h-[64vh] max-w-full rounded object-contain"
                 />
               </div>
             ) : previewUrl && isFramePreview ? (
               <iframe
                 src={previewUrl}
                 title={`Preview of ${document.title}`}
-                className="h-96 w-full border-0 bg-white"
+                className="h-[68vh] w-full border-0 bg-white"
               />
             ) : null}
           </div>
 
-          {document.description && (
-            <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-foreground">
-              {document.description}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <div className="space-y-1 rounded-md border border-border p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <HardDrive className="h-3.5 w-3.5" />
-                File Size
-              </div>
-              <div className="font-mono font-medium tabular-nums text-foreground">
-                {formatFileSize(document.file_size_bytes)}
-              </div>
-            </div>
-
-            <div className="space-y-1 rounded-md border border-border p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Calendar className="h-3.5 w-3.5" />
-                Uploaded
-              </div>
-              <div className="font-mono font-medium tabular-nums text-foreground">
-                {formatDocumentDate(document.created_at)}
-              </div>
-            </div>
-
-            <div className="space-y-1 rounded-md border border-border p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <User className="h-3.5 w-3.5" />
-                Uploaded By
-              </div>
-              <div className="font-medium text-foreground">
-                {document.uploaded_by_name || 'System'}
-              </div>
-            </div>
-
-            <div className="space-y-1 rounded-md border border-border p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Users className="h-3.5 w-3.5" />
-                Assigned To
-              </div>
-              <div className="font-medium text-foreground">
-                {document.assigned_user_name || 'Unassigned'}
-              </div>
-            </div>
-          </div>
-
-          {document.related_assets.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                Related Assets
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {document.related_assets.map((asset) => (
-                  <span
-                    key={asset.id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs text-foreground"
-                  >
-                    <span className="font-medium">{asset.name}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      {asset.asset_code}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {document.tags.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <Tag className="h-3.5 w-3.5 text-muted-foreground" />
-                Tags/Metadata
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {document.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
-            {canUpdate && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                leftIcon={<Edit3 className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  onClose();
-                  onEdit(document);
-                }}
-              >
-                Edit
-              </Button>
-            )}
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border pt-3">
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>
+              Close
+            </Button>
             <Button
               type="button"
               variant="primary"

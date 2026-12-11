@@ -21,11 +21,11 @@ export default defineConfig({
     // Browser -> Vite Proxy (:3000) -> Nginx Gateway (127.0.0.1:8080) -> Services
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8080',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
       '/health': {
-        target: 'http://127.0.0.1:8080',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

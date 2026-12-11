@@ -25,6 +25,7 @@ import {
 import { Tooltip } from '@/components/ui/Tooltip';
 import { VendorFormModal } from '@/features/vendors/components/VendorFormModal';
 import {
+  useBulkCreateVendorsMutation,
   useCreateVendorMutation,
   useDeleteVendorMutation,
   useUpdateVendorMutation,
@@ -36,13 +37,18 @@ import { confirmAction } from '@/store/confirm.store';
 import { toast } from '@/store/toast.store';
 
 type VendorSortKey =
-  | 'vendor_code'
   | 'name'
   | 'contact_person'
   | 'email'
   | 'phone'
   | 'city'
   | 'is_active';
+
+function getApiErrorMessage(err: unknown, fallback: string): string {
+  const data = (err as { response?: { data?: { message?: string; detail?: string } } })?.response
+    ?.data;
+  return data?.message || data?.detail || fallback;
+}
 
 export function VendorsPage() {
   const navigate = useNavigate();
@@ -72,6 +78,7 @@ export function VendorsPage() {
 
   const vendorsQuery = useVendorsQuery(queryFilters);
   const createMutation = useCreateVendorMutation();
+  const bulkCreateMutation = useBulkCreateVendorsMutation();
   const updateMutation = useUpdateVendorMutation();
   const deleteMutation = useDeleteVendorMutation();
 
@@ -80,12 +87,11 @@ export function VendorsPage() {
   const sortedVendors = useMemo(
     () =>
       sortTableItems(vendors, sortKey, sortDirection, {
-        vendor_code: (v) => v.vendor_code,
         name: (v) => v.name,
         contact_person: (v) => v.contact_person,
         email: (v) => v.email,
         phone: (v) => v.phone,
-        city: (v) => `${v.city}, ${v.country}`,
+        city: (v) => [v.city, v.country].filter(Boolean).join(', '),
         is_active: (v) => (v.is_active ? 1 : 0),
       }),
     [vendors, sortKey, sortDirection]
@@ -118,29 +124,42 @@ export function VendorsPage() {
     setModalOpen(true);
   };
 
-  const handleFormSubmit = async (payload: VendorCreatePayload) => {
+  const handleFormSubmit = async (payload: VendorCreatePayload | VendorCreatePayload[]) => {
     try {
       if (editingVendor) {
-        await updateMutation.mutateAsync({ vendorId: editingVendor.id, payload });
-        toast.success(`Vendor "${payload.name}" updated successfully.`);
+        const single = Array.isArray(payload) ? payload[0] : payload;
+        if (!single) return;
+        await updateMutation.mutateAsync({ vendorId: editingVendor.id, payload: single });
+        toast.success(`Vendor "${single.name}" updated successfully.`);
       } else {
-        await createMutation.mutateAsync(payload);
-        toast.success(`Vendor "${payload.name}" added successfully.`);
+        const rows = Array.isArray(payload) ? payload : [payload];
+        if (rows.length === 1) {
+          await createMutation.mutateAsync(rows[0]!);
+          toast.success(`Vendor "${rows[0]!.name}" added successfully.`);
+        } else {
+          const res = await bulkCreateMutation.mutateAsync(rows);
+          if (res.failed_count > 0) {
+            const firstError = res.errors[0]?.error ?? 'Some vendors failed to create.';
+            toast.error(
+              `Created ${res.created_count}, failed ${res.failed_count}. ${firstError}`,
+            );
+            if (res.created_count === 0) return;
+          } else {
+            toast.success(`${res.created_count} vendors added successfully.`);
+          }
+        }
       }
       setModalOpen(false);
       setEditingVendor(null);
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Failed to save vendor.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Failed to save vendor.'));
     }
   };
 
   const handleDelete = async (vendor: Vendor) => {
-    const confirmed = await confirmAction({
+    const { confirmed } = await confirmAction({
       title: 'Delete Vendor',
-      message: `Are you sure you want to delete "${vendor.name}" (${vendor.vendor_code})? This action cannot be undone.`,
+      message: `Are you sure you want to delete "${vendor.name}"? This action cannot be undone.`,
       confirmText: 'Delete',
       variant: 'destructive',
     });
@@ -167,7 +186,7 @@ export function VendorsPage() {
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search vendors by name, code, contact, email..."
+              placeholder="Search vendors by name, contact, email..."
               aria-label="Search vendors"
               className="h-9 w-full rounded-md border border-border bg-background pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             />
@@ -236,54 +255,60 @@ export function VendorsPage() {
       {/* Table Card with sticky header + internal scroll + docked pagination */}
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
         <div className="max-h-[calc(100vh-260px)] overflow-auto">
-          <table className="w-full min-w-[920px] border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <table className="w-full text-left text-xs sticky-header">
+            <thead className="sticky top-0 z-10 border-b border-border bg-card font-mono text-[11px] font-semibold uppercase text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 w-14">Sl. No</th>
-                <SortableTableHeader
-                  label="Code"
-                  active={sortKey === 'vendor_code'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('vendor_code')}
-                />
-                <SortableTableHeader
-                  label="Vendor Name"
-                  active={sortKey === 'name'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('name')}
-                />
-                <SortableTableHeader
-                  label="Contact Person"
-                  active={sortKey === 'contact_person'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('contact_person')}
-                />
-                <SortableTableHeader
-                  label="Email"
-                  active={sortKey === 'email'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('email')}
-                />
-                <SortableTableHeader
-                  label="Phone"
-                  active={sortKey === 'phone'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('phone')}
-                />
-                <SortableTableHeader
-                  label="Location"
-                  active={sortKey === 'city'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('city')}
-                />
-                <SortableTableHeader
-                  label="Status"
-                  active={sortKey === 'is_active'}
-                  direction={sortDirection}
-                  onSort={() => handleSort('is_active')}
-                />
+                <th className="w-14 px-4 py-3 bg-card">Sl. No</th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Vendor Name"
+                    active={sortKey === 'name'}
+                    direction={sortDirection}
+                    onSort={() => handleSort('name')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Contact Person"
+                    active={sortKey === 'contact_person'}
+                    direction={sortDirection}
+                    onSort={() => handleSort('contact_person')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Email"
+                    active={sortKey === 'email'}
+                    direction={sortDirection}
+                    onSort={() => handleSort('email')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Phone"
+                    active={sortKey === 'phone'}
+                    direction={sortDirection}
+                    onSort={() => handleSort('phone')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Location"
+                    active={sortKey === 'city'}
+                    direction={sortDirection}
+                    onSort={() => handleSort('city')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Status"
+                    active={sortKey === 'is_active'}
+                    direction={sortDirection}
+                    onSort={() => handleSort('is_active')}
+                  />
+                </th>
                 {(canUpdate || canDelete) && (
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="w-px whitespace-nowrap px-4 py-3 bg-card text-right">Actions</th>
                 )}
               </tr>
             </thead>
@@ -291,7 +316,7 @@ export function VendorsPage() {
               {vendorsQuery.isLoading ? (
                 <tr>
                   <td
-                    colSpan={canUpdate || canDelete ? 9 : 8}
+                    colSpan={canUpdate || canDelete ? 8 : 7}
                     className="px-4 py-12 text-center text-muted-foreground"
                   >
                     Loading vendors...
@@ -300,7 +325,7 @@ export function VendorsPage() {
               ) : paginatedVendors.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canUpdate || canDelete ? 9 : 8}
+                    colSpan={canUpdate || canDelete ? 8 : 7}
                     className="px-4 py-12 text-center text-muted-foreground"
                   >
                     <Building2 className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
@@ -320,9 +345,6 @@ export function VendorsPage() {
                   >
                     <td className="px-4 py-3 font-mono text-muted-foreground tabular-nums">
                       {(safePage - 1) * pageSize + index + 1}
-                    </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-primary whitespace-nowrap">
-                      {vendor.vendor_code}
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-foreground">{vendor.name}</div>
@@ -353,12 +375,20 @@ export function VendorsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <Tooltip
-                        title={`${vendor.address}, ${vendor.city}, ${vendor.state}, ${vendor.country} - ${vendor.postal_code}`}
+                        title={[
+                          vendor.address,
+                          vendor.city,
+                          vendor.state,
+                          vendor.country,
+                          vendor.postal_code,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
                       >
                         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                           <MapPin className="h-3.5 w-3.5 shrink-0" />
                           <span>
-                            {vendor.city}, {vendor.country}
+                            {[vendor.city, vendor.country].filter(Boolean).join(', ') || '—'}
                           </span>
                         </span>
                       </Tooltip>
@@ -375,7 +405,7 @@ export function VendorsPage() {
                       </span>
                     </td>
                     {(canUpdate || canDelete) && (
-                      <td className="px-4 py-3 text-right">
+                      <td className="w-px whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
                           {canUpdate && (
                             <Tooltip title="Edit vendor">
@@ -383,7 +413,7 @@ export function VendorsPage() {
                                 type="button"
                                 onClick={() => handleOpenEdit(vendor)}
                                 aria-label={`Edit ${vendor.name}`}
-                                className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <Edit2 className="h-3.5 w-3.5" />
                               </button>
@@ -395,7 +425,7 @@ export function VendorsPage() {
                                 type="button"
                                 onClick={() => void handleDelete(vendor)}
                                 aria-label={`Delete ${vendor.name}`}
-                                className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -430,7 +460,11 @@ export function VendorsPage() {
           setEditingVendor(null);
         }}
         vendor={editingVendor}
-        isSubmitting={createMutation.isPending || updateMutation.isPending}
+        isSubmitting={
+          createMutation.isPending ||
+          bulkCreateMutation.isPending ||
+          updateMutation.isPending
+        }
         onSubmit={handleFormSubmit}
       />
     </div>
