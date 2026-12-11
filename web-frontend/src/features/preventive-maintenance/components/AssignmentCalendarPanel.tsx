@@ -139,7 +139,7 @@ export function AssignmentCalendarPanel({
   const dayItems = itemsByDate.get(selectedDateKey) ?? [];
 
   return (
-    <section className="rounded-lg border border-border bg-card shadow-card flex flex-col">
+    <section className="rounded-lg border border-border bg-card shadow-card flex flex-col xl:h-full xl:overflow-hidden">
       {/* Header controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
@@ -258,7 +258,7 @@ export function AssignmentCalendarPanel({
       </div>
 
       {/* Calendar Body */}
-      <div className="p-3">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3">
         {isLoading ? (
           <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">
             Loading persisted PM calendar...

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OperatorDashboardSection } from '@/features/dashboard/components/OperatorDashboardSection';
+import { OverdueWorkOrdersModal } from '@/features/work-orders/components/dialogs/OverdueWorkOrdersModal';
 import { WorkOrderActionBar } from '@/features/work-orders/components/WorkOrderActionBar';
 import { WorkOrderExecutionPage } from '@/features/work-orders/pages/WorkOrderExecutionPage';
 import type { WorkOrderDetail } from '@/features/work-orders/types/workOrder.types';
@@ -256,6 +257,14 @@ describe('Stage 5.3 — Technician Dashboard & Work Order Execution Frontend', (
 
   it('renders Technician Dashboard with Direct & Team assignments, filters, and Start/Continue actions', () => {
     renderUi(<OperatorDashboardSection canViewTeams />);
+    expect(mockListQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statuses: ['IN_PROGRESS'],
+        sort_by: 'created_at',
+        sort_dir: 'desc',
+      }),
+      true
+    );
     expect(screen.getByText('WO-000101')).toBeInTheDocument();
     expect(screen.getByText('WO-000102')).toBeInTheDocument();
     expect(screen.getByText('Direct')).toBeInTheDocument();
@@ -266,7 +275,7 @@ describe('Stage 5.3 — Technician Dashboard & Work Order Execution Frontend', (
     fireEvent.change(screen.getByLabelText('Filter queue by assignment type'), {
       target: { value: 'TEAM' },
     });
-    expect(mockListQuery).toHaveBeenLastCalledWith(
+    expect(mockListQuery).toHaveBeenCalledWith(
       expect.objectContaining({ assignee_type: 'TEAM' }),
       true
     );
@@ -414,5 +423,39 @@ describe('Stage 5.3 — Technician Dashboard & Work Order Execution Frontend', (
     expect(screen.queryByRole('button', { name: /Start Work/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /View/i })).toBeInTheDocument();
     expect(screen.getByText(/Approval Needed/i)).toBeInTheDocument();
+  });
+
+  it('pops OverdueWorkOrdersModal for Technician with overdue Work Orders and hides for Assigners', () => {
+    window.sessionStorage.clear();
+    mockPerms = ['work_orders.read', 'work_orders.start', 'work_orders.complete'];
+    mockListQuery.mockReturnValue({
+      data: {
+        items: [
+          {
+            ...sampleExecution.work_order,
+            id: 'wo-overdue-1',
+            work_order_number: 'WO-000999',
+            title: 'Overdue Pump Inspection',
+            status: 'ASSIGNED',
+            due_at: '2020-01-01T00:00:00Z',
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    const { unmount } = renderUi(<OverdueWorkOrdersModal />);
+    expect(screen.getByTestId('overdue-work-orders-modal')).toBeInTheDocument();
+    expect(screen.getByText('Overdue Work Orders (1)')).toBeInTheDocument();
+    expect(screen.getByText('WO-000999')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open/i })).toBeInTheDocument();
+    unmount();
+
+    // Manager/Supervisor with work_orders.assign should NOT see the technician login modal
+    mockPerms = ['work_orders.read', 'work_orders.start', 'work_orders.assign'];
+    renderUi(<OverdueWorkOrdersModal />);
+    expect(screen.queryByTestId('overdue-work-orders-modal')).not.toBeInTheDocument();
   });
 });

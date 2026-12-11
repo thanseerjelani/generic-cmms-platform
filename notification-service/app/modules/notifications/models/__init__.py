@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -318,4 +319,75 @@ class NotificationDeliveryAttempt(Base):
     # Relationships
     job: Mapped[NotificationJob] = relationship(
         back_populates="delivery_attempts",
+    )
+
+
+class InAppNotification(Base):
+    """Persistent per-user in-app notification feed item."""
+
+    __tablename__ = "in_app_notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('WORK_ORDER', 'PM_ASSIGNMENT', 'INVENTORY', 'SYSTEM')",
+            name="ck_in_app_notifications_category",
+        ),
+        UniqueConstraint(
+            "inbox_event_id",
+            "recipient_user_id",
+            name="uq_in_app_notifications_event_recipient",
+        ),
+        Index(
+            "idx_in_app_notifications_recipient_created",
+            "recipient_user_id",
+            "created_at",
+        ),
+        Index(
+            "idx_in_app_notifications_recipient_unread",
+            "recipient_user_id",
+            "is_read",
+            "created_at",
+        ),
+        {"schema": "notifications"},
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    inbox_event_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("notifications.inbox_events.event_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    organization_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    recipient_user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    entity_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    action_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    actor_user_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    actor_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    is_read: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("now()"),
     )

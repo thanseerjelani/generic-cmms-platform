@@ -38,6 +38,7 @@ vi.mock('@/store/auth.store', () => ({
 vi.mock('@/features/work-orders/hooks/useWorkOrderQueries', () => ({
   useWorkOrdersListQuery: (...args: unknown[]) => mockUseWorkOrdersListQuery(...args),
   useWorkOrderDetailQuery: (...args: unknown[]) => mockUseWorkOrderDetailQuery(...args),
+  useWorkOrderExecutionQuery: () => ({ data: undefined, isLoading: false, isError: false }),
 }));
 
 vi.mock('@/features/work-orders/hooks/useWorkOrderMutations', () => ({
@@ -326,7 +327,13 @@ describe('Stage S6 — Work Orders Register & PM Planner Corrections', () => {
   it('renders WorkOrdersPage with tabs, row data, and switches statuses filter on Active/Completed/History tabs', () => {
     renderWithProviders(<WorkOrdersPage />);
     expect(screen.getByRole('tab', { name: 'All Work Orders' })).toBeInTheDocument();
+    expect(screen.getByTestId('work-orders-list-view')).toBeInTheDocument();
     expect(screen.getByText('WO-000001')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Grid' }));
+    expect(screen.getByTestId('work-orders-grid-view')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByTestId('work-orders-list-view')).toBeInTheDocument();
     expect(screen.getAllByText(/CNC Mill 01/i).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Active' }));

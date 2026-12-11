@@ -10,7 +10,9 @@ export function useWorkOrdersListQuery(params: WorkOrderListParams, enabled = tr
     queryKey: workOrdersKeys.list(params),
     queryFn: ({ signal }) => workOrdersApi.list(params, signal),
     enabled,
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -31,7 +33,9 @@ export function useWorkOrderDetailQuery(workOrderId: string | null | undefined, 
     queryKey: workOrdersKeys.detail(workOrderId ?? ''),
     queryFn: ({ signal }) => workOrdersApi.getById(workOrderId!, signal),
     enabled: Boolean(workOrderId) && enabled,
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -41,5 +45,7 @@ export function useWorkOrderExecutionQuery(workOrderId: string | null | undefine
     queryFn: ({ signal }) => workOrdersApi.getExecution(workOrderId!, signal),
     enabled: Boolean(workOrderId) && enabled,
     staleTime: 15_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
   });
 }

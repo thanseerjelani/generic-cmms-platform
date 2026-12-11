@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Layers, Wrench } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Layers, Paperclip, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -7,11 +7,19 @@ import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 
+import { workOrdersApi } from '../api/workOrders.api';
+import { EvidenceAttachmentList } from '../components/EvidenceAttachmentList';
+import { EvidencePreviewModal } from '../components/EvidencePreviewModal';
 import { WorkOrderActionBar } from '../components/WorkOrderActionBar';
 import { WorkOrderChecklistSnapshotPanel } from '../components/WorkOrderChecklistSnapshotPanel';
 import { WorkOrderLifecycleTimeline } from '../components/WorkOrderLifecycleTimeline';
 import { WorkOrderStatusBadge } from '../components/WorkOrderStatusBadge';
-import { useWorkOrderDetailQuery } from '../hooks/useWorkOrderQueries';
+import {
+  useWorkOrderDetailQuery,
+  useWorkOrderExecutionQuery,
+} from '../hooks/useWorkOrderQueries';
+import type { WorkOrderCheckpointEvidence } from '../types/execution.types';
+import { triggerEvidenceDownload } from '../utils/evidenceMedia';
 import {
   formatDateTime,
   formatSourceLabel,
@@ -25,11 +33,33 @@ export function WorkOrderDetailPage() {
 
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
+  const [previewEvidenceId, setPreviewEvidenceId] = useState<string | null>(null);
+  const [downloadingEvidenceId, setDownloadingEvidenceId] = useState<string | null>(null);
 
   const detailQuery = useWorkOrderDetailQuery(workOrderId);
   const wo = detailQuery.data;
+  const canRead = permissions.includes('work_orders.read');
+  const executionQuery = useWorkOrderExecutionQuery(
+    workOrderId,
+    Boolean(wo?.checklist) && canRead
+  );
+  const uploadedEvidence = executionQuery.data?.evidence ?? [];
   const errorStatus = (detailQuery.error as { response?: { status?: number } } | null)?.response
     ?.status;
+
+  const handleDownloadEvidence = async (ev: WorkOrderCheckpointEvidence) => {
+    if (!wo) return;
+    setActionErr(null);
+    setDownloadingEvidenceId(ev.id);
+    try {
+      const blob = await workOrdersApi.downloadExecutionEvidence(wo.id, ev.id);
+      triggerEvidenceDownload(blob, ev.file_name);
+    } catch {
+      setActionErr(`Unable to download "${ev.file_name}".`);
+    } finally {
+      setDownloadingEvidenceId(null);
+    }
+  };
 
   if (detailQuery.isLoading) {
     return (
@@ -208,11 +238,48 @@ export function WorkOrderDetailPage() {
         )}
       </section>
 
+      {/* Uploaded Execution Evidence Gallery (In-App View + Download) */}
+      {uploadedEvidence.length > 0 && (
+        <section className="rounded-lg border border-border bg-card shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Paperclip className="h-4 w-4 text-primary" />
+              <h2 className="font-display text-sm font-semibold text-foreground">
+                Uploaded Execution Evidence
+              </h2>
+              <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground tabular-nums">
+                {uploadedEvidence.length} file{uploadedEvidence.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              Click any item to view inside the app or download the original
+            </span>
+          </div>
+          <div className="p-4">
+            <EvidenceAttachmentList
+              evidence={uploadedEvidence}
+              onView={(ev) => setPreviewEvidenceId(ev.id)}
+              onDownload={(ev) => void handleDownloadEvidence(ev)}
+              downloadingId={downloadingEvidenceId}
+              layout="gallery"
+            />
+          </div>
+        </section>
+      )}
+
       {/* Checklist & Checkpoint Snapshot (Read-Only) */}
       <WorkOrderChecklistSnapshotPanel checklist={wo.checklist} />
 
       {/* Persisted Core Lifecycle History */}
       <WorkOrderLifecycleTimeline history={wo.status_history} />
+
+      <EvidencePreviewModal
+        workOrderId={wo.id}
+        items={uploadedEvidence}
+        activeEvidenceId={previewEvidenceId}
+        onSelectEvidence={setPreviewEvidenceId}
+        onClose={() => setPreviewEvidenceId(null)}
+      />
     </div>
   );
 }

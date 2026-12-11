@@ -164,10 +164,14 @@ export const workOrdersApi = {
     return res.data;
   },
 
-  downloadExecutionEvidence: async (workOrderId: string, evidenceId: string): Promise<Blob> => {
+  downloadExecutionEvidence: async (
+    workOrderId: string,
+    evidenceId: string,
+    signal?: AbortSignal
+  ): Promise<Blob> => {
     const res = await apiClient.get<Blob>(
       `/work-orders/${workOrderId}/execution/evidence/${evidenceId}/download`,
-      { responseType: 'blob' }
+      { responseType: 'blob', signal }
     );
     return res.data;
   },

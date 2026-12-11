@@ -785,9 +785,29 @@ async def test_work_order_lifecycle_verification_policy_and_internal_lookup(
         types_by_wo: dict[str, list[str]] = {}
         for ev in events:
             types_by_wo.setdefault(ev.aggregate_id, []).append(ev.event_type)
-        assert types_by_wo[wo1_id] == ["work_order.pm_created.v1", "work_order.pm_closed.v1"]
-        assert types_by_wo[wo2_id] == ["work_order.pm_created.v1", "work_order.pm_verified.v1"]
-        assert types_by_wo[wo3_id] == ["work_order.pm_created.v1", "work_order.pm_cancelled.v1"]
+        assert [t for t in types_by_wo[wo1_id] if t.startswith("work_order.pm_")] == [
+            "work_order.pm_created.v1",
+            "work_order.pm_closed.v1",
+        ]
+        assert {
+            "work_order.assigned.v1",
+            "work_order.approved.v1",
+            "work_order.started.v1",
+            "work_order.held.v1",
+            "work_order.resumed.v1",
+            "work_order.completed.v1",
+            "work_order.closed.v1",
+        }.issubset(set(types_by_wo[wo1_id]))
+        assert [t for t in types_by_wo[wo2_id] if t.startswith("work_order.pm_")] == [
+            "work_order.pm_created.v1",
+            "work_order.pm_verified.v1",
+        ]
+        assert "work_order.verified.v1" in types_by_wo[wo2_id]
+        assert [t for t in types_by_wo[wo3_id] if t.startswith("work_order.pm_")] == [
+            "work_order.pm_created.v1",
+            "work_order.pm_cancelled.v1",
+        ]
+        assert "work_order.cancelled.v1" in types_by_wo[wo3_id]
 
     # Unauthorized internal lookup key rejected
     bad_lookup = await real_db_client.post(
@@ -863,7 +883,7 @@ async def test_core_migration_0034_roundtrip_and_metadata_parity(
         with sync_engine.connect() as conn:
             assert (
                 conn.execute(text("SELECT version_num FROM public.alembic_version;")).scalar_one()
-                == "0035"
+                == "0043"
             )
             p4_tables = {
                 "work_orders",

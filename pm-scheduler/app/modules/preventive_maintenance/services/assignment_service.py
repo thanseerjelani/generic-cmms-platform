@@ -1640,6 +1640,65 @@ class PmAssignmentService:
         batch.updated_by_user_id = actor_id
         batch.updated_at = now_utc
 
+        recipient_ids: list[str] = []
+        try:
+            recipients_res = await self.core_client.resolve_notification_recipients(
+                organization_id=org_id,
+                assignee_type=batch.assignee_type,
+                assignee_user_id=batch.assignee_user_id,
+                assignee_team_id=batch.assignee_team_id,
+                exclude_user_id=actor_id,
+            )
+            recipient_ids = [str(uid) for uid in recipients_res.recipient_user_ids]
+        except Exception as exc:
+            logger.warning(
+                "Failed to resolve PM assignment notification recipients",
+                batch_id=str(batch.id),
+                error=type(exc).__name__,
+            )
+
+        if recipient_ids and valid_count > 0:
+            from app.modules.preventive_maintenance.models.occurrence import PmOutboxEvent
+
+            active_asset_names = [
+                ba.asset_name_snapshot or str(ba.asset_id)
+                for ba in batch.batch_assets
+                if ba.activation_status == BatchAssetActivationStatus.ACTIVE.value
+            ]
+            enabled_cp_count = len(batch.checkpoint_rules)
+            self.session.add(
+                PmOutboxEvent(
+                    organization_id=org_id,
+                    event_type="pm.assignment.activated.v1",
+                    event_version=1,
+                    aggregate_type="pm_assignment_batch",
+                    aggregate_id=str(batch.id),
+                    idempotency_key=f"pm.assignment.activated.v1:{batch.id}:{now_utc.isoformat()}",
+                    payload={
+                        "organization_id": str(org_id),
+                        "batch_id": str(batch.id),
+                        "batch_code": batch.batch_code,
+                        "batch_name": batch.name,
+                        "actor_user_id": str(actor_id),
+                        "actor_name": auth.user_full_name or "Planner",
+                        "assignee_type": batch.assignee_type,
+                        "assignee_user_id": (
+                            str(batch.assignee_user_id) if batch.assignee_user_id else None
+                        ),
+                        "assignee_team_id": (
+                            str(batch.assignee_team_id) if batch.assignee_team_id else None
+                        ),
+                        "assignee_name": batch.assignee_name_snapshot,
+                        "asset_count": len(active_asset_names),
+                        "asset_names": active_asset_names[:10],
+                        "checkpoint_count": max(enabled_cp_count, 1),
+                        "recipient_user_ids": recipient_ids,
+                        "activated_at": now_utc.isoformat(),
+                    },
+                    status="PENDING",
+                )
+            )
+
         await self.session.commit()
         loaded = await self.repo.get_batch_by_id(org_id, batch.id, with_children=True)
         if loaded is None:

@@ -114,14 +114,17 @@ export function PmAssignmentsPage() {
     [windowRange, assetFilter, checklistFilter, cadenceFilter]
   );
 
-  const todayParams = useMemo(
-    () => ({
+  const todayParams = useMemo(() => {
+    const dayStart = new Date(`${selectedDateKey}T00:00:00`);
+    const dayEnd = new Date(`${selectedDateKey}T23:59:59.999`);
+    return {
       asset_id: assetFilter || undefined,
       checklist_template_id: checklistFilter || undefined,
       interval_unit: cadenceFilter === 'ALL' ? undefined : cadenceFilter,
-    }),
-    [assetFilter, checklistFilter, cadenceFilter]
-  );
+      from_at: Number.isNaN(dayStart.getTime()) ? undefined : dayStart.toISOString(),
+      to_at: Number.isNaN(dayEnd.getTime()) ? undefined : dayEnd.toISOString(),
+    };
+  }, [selectedDateKey, assetFilter, checklistFilter, cadenceFilter]);
 
   const calendarQuery = usePmCalendarQuery(calendarParams);
   const todayQuery = usePmTodaySummaryQuery(todayParams);
@@ -191,17 +194,17 @@ export function PmAssignmentsPage() {
     <div className="space-y-4">
       {/* Header Filter & Action Bar */}
       <div className="rounded-lg border border-border bg-card p-3 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">Machine:</span>
               <select
                 aria-label="Filter by machine"
                 value={assetFilter}
                 onChange={(e) => setAssetFilter(e.target.value)}
-                className="h-9 min-w-[180px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+                className="h-9 min-w-[155px] max-w-[200px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
               >
-                <option value="">All machines (optional)</option>
+                <option value="">All machines</option>
                 {(assetsQuery.data?.items ?? []).map((asset) => (
                   <option key={asset.id} value={asset.id}>
                     {asset.name} ({asset.asset_code})
@@ -214,7 +217,7 @@ export function PmAssignmentsPage() {
               aria-label="Filter by checklist"
               value={checklistFilter}
               onChange={(e) => setChecklistFilter(e.target.value)}
-              className="h-9 min-w-[180px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+              className="h-9 min-w-[150px] max-w-[190px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
             >
               <option value="">All checklists</option>
               {(catalogQuery.data ?? []).map((cat) => (
@@ -243,7 +246,7 @@ export function PmAssignmentsPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 xl:ml-auto">
             <Button
               type="button"
               variant="outline"
@@ -305,8 +308,8 @@ export function PmAssignmentsPage() {
       )}
 
       {/* Main Split View: Calendar (left) + Today Assigned Checkpoints (right) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="xl:col-span-8">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:h-[calc(100vh-14rem)] xl:min-h-[560px] xl:items-stretch">
+        <div className="xl:col-span-8 xl:h-full xl:overflow-hidden">
           <AssignmentCalendarPanel
             viewMode={viewMode}
             onViewModeChange={setViewMode}
@@ -324,12 +327,14 @@ export function PmAssignmentsPage() {
           />
         </div>
 
-        <div className="xl:col-span-4">
+        <div className="xl:col-span-4 xl:h-full xl:overflow-hidden">
           <TodayAssignedCheckpointsPanel
             machineCount={todayQuery.data?.machine_count ?? 0}
             totalCheckpointCount={todayQuery.data?.total_checkpoint_count ?? 0}
             machines={todayQuery.data?.machines ?? []}
             isLoading={todayQuery.isLoading}
+            selectedDateKey={selectedDateKey}
+            canOpenWorkOrder={canReadWorkOrders}
           />
         </div>
       </div>

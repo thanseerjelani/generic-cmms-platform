@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from app.api.router import router as health_router
 from app.core.config import get_notification_settings
 from app.database.session import dispose_engine, get_async_engine
+from app.modules.notifications.router import router as notifications_router
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(health_router)
+    app.include_router(notifications_router)
     return app
 
 

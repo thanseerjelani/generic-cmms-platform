@@ -221,8 +221,18 @@ describe('SubmissionHistoryPage', () => {
     expect(screen.getByText('No')).toBeInTheDocument();
     expect(screen.getByText('E-stop sticky')).toBeInTheDocument();
 
-    // Download evidence
-    fireEvent.click(screen.getByRole('button', { name: /estop\.png/i }));
+    // In-app preview evidence
+    fireEvent.click(screen.getByRole('button', { name: 'Preview estop.png' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('evidence-preview-modal')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByAltText('estop.png')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Close evidence preview' }));
+
+    // Download evidence directly
+    fireEvent.click(screen.getByRole('button', { name: 'Download estop.png' }));
     await waitFor(() => {
       expect(mockDownloadEvidence).toHaveBeenCalledWith('wo-1', 'ev-1');
     });

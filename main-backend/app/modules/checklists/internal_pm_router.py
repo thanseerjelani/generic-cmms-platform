@@ -917,3 +917,43 @@ async def resolve_pm_asset_locations(
         asset_locations=resolved_items,
         matching_location_ids=matching_locations,
     )
+
+
+class PmNotificationRecipientsRequest(BaseModel):
+    """Internal request to resolve governance + assignee notification recipients."""
+
+    organization_id: UUID
+    assignee_type: str | None = None
+    assignee_user_id: UUID | None = None
+    assignee_team_id: UUID | None = None
+    exclude_user_id: UUID | None = None
+
+
+class PmNotificationRecipientsResponse(BaseModel):
+    """Resolved deduplicated recipient user IDs for PM notifications."""
+
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+
+
+@router.post(
+    "/notification-recipients",
+    response_model=PmNotificationRecipientsResponse,
+    summary="Resolve organization governance and assignee recipients for PM notifications (internal)",
+)
+async def resolve_pm_notification_recipients(
+    payload: PmNotificationRecipientsRequest,
+    db: DbSession,
+) -> PmNotificationRecipientsResponse:
+    """Return active ADMIN, MANAGER, SUPERVISOR + assigned Technician/Team user IDs."""
+    from app.modules.users.recipient_resolver import resolve_notification_recipients
+
+    recipients = await resolve_notification_recipients(
+        db,
+        payload.organization_id,
+        include_governance=True,
+        assignee_type=payload.assignee_type,
+        assignee_user_id=payload.assignee_user_id,
+        assignee_team_id=payload.assignee_team_id,
+        exclude_user_id=payload.exclude_user_id,
+    )
+    return PmNotificationRecipientsResponse(recipient_user_ids=recipients)

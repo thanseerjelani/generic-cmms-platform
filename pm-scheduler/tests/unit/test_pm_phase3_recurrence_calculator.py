@@ -171,8 +171,8 @@ def test_dst_spring_forward_fall_back_and_local_wall_clock_dg3() -> None:
 def test_asia_kolkata_midnight_and_first_due_modes_dg1() -> None:
     activated = datetime(2026, 12, 15, 10, 15, 30, tzinfo=timezone.utc)
 
-    # INTERVAL_AFTER_EFFECTIVE anchors effective_start_date at 00:00:00 in Asia/Kolkata (+05:30)
-    # 2026-12-15 00:00 IST + 7 DAYS = 2026-12-22 00:00 IST = 2026-12-21 18:30:00Z
+    # First due anchors effective_start_date at 00:00:00 in Asia/Kolkata (+05:30)
+    # 2026-12-15 00:00 IST = 2026-12-14 18:30:00Z (independent of interval)
     due_ist = compute_first_due_at(
         effective_start_date=date(2026, 12, 15),
         activated_at_utc=activated,
@@ -181,20 +181,20 @@ def test_asia_kolkata_midnight_and_first_due_modes_dg1() -> None:
         interval_unit=IntervalUnit.DAY,
         tz_name="Asia/Kolkata",
     )
-    assert due_ist == datetime(2026, 12, 21, 18, 30, 0, tzinfo=timezone.utc)
+    assert due_ist == datetime(2026, 12, 14, 18, 30, 0, tzinfo=timezone.utc)
 
-    # IMMEDIATE returns exact activated_at_utc (never local midnight)
+    # Same effective_start_date anchor applies regardless of legacy first_due_mode value
     due_imm = compute_first_due_at(
         effective_start_date=date(2026, 12, 15),
         activated_at_utc=activated,
         first_due_mode=FirstDueMode.IMMEDIATE,
-        interval_value=7,
+        interval_value=1,
         interval_unit=IntervalUnit.DAY,
         tz_name="Asia/Kolkata",
     )
-    assert due_imm == activated
+    assert due_imm == datetime(2026, 12, 14, 18, 30, 0, tzinfo=timezone.utc)
 
-    # Midnight date-boundary rollover across America/New_York (-05:00 in winter)
+    # Midnight date-boundary anchor across America/New_York (-05:00 in winter)
     due_ny = compute_first_due_at(
         effective_start_date=date(2026, 12, 15),
         activated_at_utc=activated,
@@ -203,8 +203,8 @@ def test_asia_kolkata_midnight_and_first_due_modes_dg1() -> None:
         interval_unit=IntervalUnit.MONTH,
         tz_name="America/New_York",
     )
-    # 2027-01-15 00:00 EST = 2027-01-15 05:00:00Z
-    assert due_ny == datetime(2027, 1, 15, 5, 0, 0, tzinfo=timezone.utc)
+    # 2026-12-15 00:00 EST = 2026-12-15 05:00:00Z
+    assert due_ny == datetime(2026, 12, 15, 5, 0, 0, tzinfo=timezone.utc)
 
 
 def test_rolling_completion_delayed_completion_and_timezone_invariance() -> None:

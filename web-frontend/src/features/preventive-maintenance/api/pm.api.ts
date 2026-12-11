@@ -125,6 +125,8 @@ export const pmApi = {
       asset_id?: string;
       checklist_template_id?: string;
       interval_unit?: PmIntervalUnit;
+      from_at?: string;
+      to_at?: string;
     } = {},
     signal?: AbortSignal
   ): Promise<PmTodaySummaryResponse> {

@@ -412,9 +412,9 @@ function filterVisibleItem(
 export function getVisibleNavigation(
   userRoles: string[] = [],
   hasPermission: (perm: string) => boolean,
-  config: NavigationConfig = { showPlannedModules: true },
+  config: NavigationConfig = { showPlannedModules: false },
 ): NavigationGroup[] {
-  const showPlanned = config.showPlannedModules ?? true;
+  const showPlanned = config.showPlannedModules ?? false;
   const visibleItems: NavigationItem[] = [];
   const seenIds = new Set<string>();
 

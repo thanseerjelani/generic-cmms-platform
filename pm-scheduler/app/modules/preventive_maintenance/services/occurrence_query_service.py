@@ -535,6 +535,8 @@ class PmOccurrenceQueryService:
                             video_evidence_policy=EvidencePolicy(r.video_evidence_policy),
                             document_evidence_policy=EvidencePolicy(r.document_evidence_policy),
                             rule_due_at=r.rule_due_at,
+                            work_order_id=occ.work_order_id,
+                            occurrence_status=occ.status,
                         )
                         for r in sorted_rules
                     ],
@@ -720,10 +722,11 @@ class PmOccurrenceQueryService:
             page=1,
             page_size=200,
         )
+        include_completed = from_at is not None or to_at is not None
         by_asset: dict[UUID, TodayAssignedMachineSummaryOut] = {}
         seen_rule_ids: dict[UUID, set[UUID]] = defaultdict(set)
         for item in cal.items:
-            if item.due_state == CalendarDueState.COMPLETED:
+            if not include_completed and item.due_state == CalendarDueState.COMPLETED:
                 continue
             bucket = by_asset.get(item.asset_id)
             if bucket is None:

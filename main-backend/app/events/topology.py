@@ -36,6 +36,17 @@ NOTIFICATION_ROUTING_KEYS: tuple[str, ...] = (
     "user.invited.v2",
     "user.welcome.v2",
     "organization.setup_completed.v2",
+    "work_order.assigned.v1",
+    "work_order.approved.v1",
+    "work_order.started.v1",
+    "work_order.held.v1",
+    "work_order.resumed.v1",
+    "work_order.completed.v1",
+    "work_order.verified.v1",
+    "work_order.closed.v1",
+    "work_order.cancelled.v1",
+    "work_order.overdue.v1",
+    "pm.assignment.activated.v1",
 )
 
 CORE_WORK_ORDER_COMMAND_ROUTING_KEYS: tuple[str, ...] = (

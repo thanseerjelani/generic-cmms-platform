@@ -1,13 +1,15 @@
 import { useState, type ChangeEvent } from 'react';
-import { Camera, Download, FileText, Trash2, Upload, Video } from 'lucide-react';
+import { Camera, FileText, Upload, Video } from 'lucide-react';
 
-import { Button } from '@/components/ui/Button';
 import { workOrdersApi } from '../api/workOrders.api';
 import {
   useDeleteExecutionEvidenceMutation,
   useUploadExecutionEvidenceMutation,
 } from '../hooks/useWorkOrderMutations';
 import type { WorkOrderCheckpointEvidence, WorkOrderEvidenceType } from '../types/execution.types';
+import { triggerEvidenceDownload } from '../utils/evidenceMedia';
+import { EvidenceAttachmentList } from './EvidenceAttachmentList';
+import { EvidencePreviewModal } from './EvidencePreviewModal';
 
 const MAX_EVIDENCE_BYTES = 20 * 1024 * 1024; // 20 MB backend FileManagementService limit
 
@@ -50,6 +52,7 @@ export function CheckpointEvidenceUploader({
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [previewEvidenceId, setPreviewEvidenceId] = useState<string | null>(null);
 
   const policyEntries: {
     type: WorkOrderEvidenceType;
@@ -115,14 +118,7 @@ export function CheckpointEvidenceUploader({
     try {
       setDownloadingId(item.id);
       const blob = await workOrdersApi.downloadExecutionEvidence(workOrderId, item.id);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = item.file_name;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      triggerEvidenceDownload(blob, item.file_name);
     } catch {
       setErrorMsg('Unable to download evidence file.');
     } finally {
@@ -187,51 +183,25 @@ export function CheckpointEvidenceUploader({
       )}
 
       {evidence.length > 0 && (
-        <div className="space-y-1.5">
-          {evidence.map((ev) => (
-            <div
-              key={ev.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-card px-2.5 py-1.5 text-xs"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
-                  {ev.evidence_type}
-                </span>
-                <span className="truncate font-medium text-foreground">{ev.file_name}</span>
-                <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-                  {(ev.file_size_bytes / 1024).toFixed(1)} KB
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  isLoading={downloadingId === ev.id}
-                  onClick={() => void handleDownload(ev)}
-                  className="h-7 px-2 text-[11px]"
-                >
-                  <Download className="mr-1 h-3 w-3" />
-                  Download
-                </Button>
-                {isEditable && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={deleteMutation.isPending}
-                    onClick={() => void deleteMutation.mutateAsync(ev.id)}
-                    aria-label={`Remove ${ev.file_name}`}
-                    className="h-7 px-2 text-[11px] text-destructive hover:bg-destructive/10"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <EvidenceAttachmentList
+          evidence={evidence}
+          onView={(ev) => setPreviewEvidenceId(ev.id)}
+          onDownload={(ev) => void handleDownload(ev)}
+          downloadingId={downloadingId}
+          isEditable={isEditable}
+          isDeleting={deleteMutation.isPending}
+          onDelete={(evidenceId) => void deleteMutation.mutateAsync(evidenceId)}
+          layout="compact"
+        />
       )}
+
+      <EvidencePreviewModal
+        workOrderId={workOrderId}
+        items={evidence}
+        activeEvidenceId={previewEvidenceId}
+        onSelectEvidence={setPreviewEvidenceId}
+        onClose={() => setPreviewEvidenceId(null)}
+      />
     </div>
   );
 }

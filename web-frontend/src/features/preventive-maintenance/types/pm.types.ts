@@ -269,6 +269,8 @@ export interface CalendarCheckpointPreview {
   video_evidence_policy: PmEvidencePolicy;
   document_evidence_policy: PmEvidencePolicy;
   rule_due_at: string;
+  work_order_id?: string | null;
+  occurrence_status?: string | null;
 }
 
 export interface PmCalendarItem {

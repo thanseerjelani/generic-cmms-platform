@@ -137,6 +137,12 @@ class CorePmWorkOrderLookupResult(BaseModel):
     qualifying_milestone_reached: Literal["NONE", "VERIFIED", "CLOSED"] = "NONE"
 
 
+class CoreNotificationRecipientsResult(BaseModel):
+    """Resolved governance + assignee recipients returned by Core."""
+
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+
+
 def _raise_if_unauthorized(auth: CoreAuthContext) -> None:
     if auth.authorized and auth.user_id is not None and auth.organization_id is not None:
         return
@@ -309,3 +315,26 @@ class CoreDomainClient:
             user_authorization=None,
         )
         return CorePmWorkOrderLookupResult.model_validate(raw)
+
+    async def resolve_notification_recipients(
+        self,
+        *,
+        organization_id: UUID,
+        assignee_type: str | None = None,
+        assignee_user_id: UUID | None = None,
+        assignee_team_id: UUID | None = None,
+        exclude_user_id: UUID | None = None,
+    ) -> CoreNotificationRecipientsResult:
+        """Resolve active ADMIN, MANAGER, SUPERVISOR + assignee recipients from Core."""
+        raw = await self._post(
+            "/internal/pm/notification-recipients",
+            json_body={
+                "organization_id": str(organization_id),
+                "assignee_type": assignee_type,
+                "assignee_user_id": str(assignee_user_id) if assignee_user_id else None,
+                "assignee_team_id": str(assignee_team_id) if assignee_team_id else None,
+                "exclude_user_id": str(exclude_user_id) if exclude_user_id else None,
+            },
+            user_authorization=None,
+        )
+        return CoreNotificationRecipientsResult.model_validate(raw)

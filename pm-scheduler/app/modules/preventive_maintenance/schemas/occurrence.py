@@ -63,6 +63,8 @@ class OccurrenceCheckpointRuleOut(BaseModel):
     video_evidence_policy: EvidencePolicy
     document_evidence_policy: EvidencePolicy
     rule_due_at: datetime
+    work_order_id: UUID | None = None
+    occurrence_status: str | None = None
     is_open: bool
     created_at: datetime
 
@@ -153,6 +155,8 @@ class CalendarCheckpointPreviewOut(BaseModel):
     video_evidence_policy: EvidencePolicy
     document_evidence_policy: EvidencePolicy
     rule_due_at: datetime
+    work_order_id: UUID | None = None
+    occurrence_status: str | None = None
 
 
 class PmCalendarItemOut(BaseModel):

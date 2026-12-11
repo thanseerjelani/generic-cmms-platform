@@ -1,10 +1,6 @@
 import {
   ClipboardCheck,
-  Download,
   ExternalLink,
-  FileText,
-  Film,
-  Image as ImageIcon,
   RefreshCw,
   Search,
   X,
@@ -25,6 +21,8 @@ import {
 import { useAuthStore } from '@/store/auth.store';
 
 import { workOrdersApi } from '../api/workOrders.api';
+import { EvidenceAttachmentList } from '../components/EvidenceAttachmentList';
+import { EvidencePreviewModal } from '../components/EvidencePreviewModal';
 import { WorkOrderStatusBadge } from '../components/WorkOrderStatusBadge';
 import {
   useWorkOrderExecutionQuery,
@@ -37,15 +35,10 @@ import type {
   WorkOrderSubmissionSummary,
 } from '../types/execution.types';
 import type { WorkOrderCheckpointSnapshot } from '../types/workOrder.types';
+import { triggerEvidenceDownload } from '../utils/evidenceMedia';
 import { formatDateTime, formatSourceLabel } from '../utils/workOrderStatus';
 
 const SUBMISSION_STATUS_OPTIONS = ['COMPLETED', 'VERIFIED', 'CLOSED'] as const;
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function formatResponseValue(
   rule: WorkOrderCheckpointSnapshot,
@@ -63,12 +56,6 @@ function formatResponseValue(
       : 'Not answered';
   }
   return resp.text_value && resp.text_value.trim() ? resp.text_value : 'Not answered';
-}
-
-function EvidenceTypeIcon({ type }: { type: WorkOrderCheckpointEvidence['evidence_type'] }) {
-  if (type === 'PHOTO') return <ImageIcon className="h-3.5 w-3.5 text-info" />;
-  if (type === 'VIDEO') return <Film className="h-3.5 w-3.5 text-warning" />;
-  return <FileText className="h-3.5 w-3.5 text-primary" />;
 }
 
 export function SubmissionHistoryPage() {
@@ -92,6 +79,7 @@ export function SubmissionHistoryPage() {
     useState<WorkOrderSubmissionSummary | null>(null);
   const [downloadingEvidenceId, setDownloadingEvidenceId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [previewEvidenceId, setPreviewEvidenceId] = useState<string | null>(null);
 
   const hasScopedView =
     permissions.includes('work_orders.view_scoped') ||
@@ -175,14 +163,7 @@ export function SubmissionHistoryPage() {
     setDownloadingEvidenceId(ev.id);
     try {
       const blob = await workOrdersApi.downloadExecutionEvidence(ev.work_order_id, ev.id);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = ev.file_name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      triggerEvidenceDownload(blob, ev.file_name);
     } catch {
       setDownloadError(`Unable to download "${ev.file_name}". Please verify your permissions.`);
     } finally {
@@ -686,25 +667,14 @@ export function SubmissionHistoryPage() {
                           )}
 
                           {evidence.length > 0 && (
-                            <div className="flex flex-wrap gap-2 pt-1">
-                              {evidence.map((ev) => (
-                                <Button
-                                  key={ev.id}
-                                  variant="outline"
-                                  size="sm"
-                                  isLoading={downloadingEvidenceId === ev.id}
-                                  onClick={() => void handleDownloadEvidence(ev)}
-                                >
-                                  <EvidenceTypeIcon type={ev.evidence_type} />
-                                  <span className="ml-1.5 max-w-[180px] truncate">
-                                    {ev.file_name}
-                                  </span>
-                                  <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">
-                                    ({formatBytes(ev.file_size_bytes)})
-                                  </span>
-                                  <Download className="h-3.5 w-3.5 ml-1.5" />
-                                </Button>
-                              ))}
+                            <div className="pt-1">
+                              <EvidenceAttachmentList
+                                evidence={evidence}
+                                onView={(ev) => setPreviewEvidenceId(ev.id)}
+                                onDownload={(ev) => void handleDownloadEvidence(ev)}
+                                downloadingId={downloadingEvidenceId}
+                                layout="compact"
+                              />
                             </div>
                           )}
                         </div>
@@ -735,6 +705,16 @@ export function SubmissionHistoryPage() {
           </div>
         )}
       </Modal>
+
+      {selectedSubmission && detailData && (
+        <EvidencePreviewModal
+          workOrderId={selectedSubmission.work_order_id}
+          items={detailData.evidence}
+          activeEvidenceId={previewEvidenceId}
+          onSelectEvidence={setPreviewEvidenceId}
+          onClose={() => setPreviewEvidenceId(null)}
+        />
+      )}
     </div>
   );
 }

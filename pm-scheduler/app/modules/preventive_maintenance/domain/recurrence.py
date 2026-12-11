@@ -188,16 +188,16 @@ def compute_first_due_at(
     *,
     frequency_type: FrequencyType | str = FrequencyType.TIME_BASED,
 ) -> datetime:
-    """Compute initial ``first_due_at`` UTC instant according to approved DG-1 policy.
+    """Compute initial ``first_due_at`` UTC instant anchored to ``effective_start_date``.
 
-    - ``INTERVAL_AFTER_EFFECTIVE``: anchors ``effective_start_date`` at local ``00:00:00``
-      in ``tz_name``, applies the interval using local calendar arithmetic, and returns UTC.
-    - ``IMMEDIATE``: returns the exact UTC ``activated_at_utc`` instant (never local midnight).
+    All active checkpoint rules start on ``effective_start_date`` at local
+    ``00:00:00`` in ``tz_name`` (converted to UTC). If ``effective_start_date``
+    is today or in the past, the rule is immediately eligible upon activation.
     """
     if isinstance(effective_start_date, datetime) or not isinstance(effective_start_date, date):
         raise RecurrenceCalculationError("effective_start_date must be a calendar date.")
-    activated_norm = _require_aware_utc(activated_at_utc, "activated_at_utc")
-    unit = _validate_frequency_and_interval(
+    _require_aware_utc(activated_at_utc, "activated_at_utc")
+    _validate_frequency_and_interval(
         frequency_type=frequency_type,
         interval_value=interval_value,
         interval_unit=interval_unit,
@@ -205,23 +205,18 @@ def compute_first_due_at(
     tz = validate_iana_timezone(tz_name)
 
     try:
-        mode = (
-            first_due_mode
-            if isinstance(first_due_mode, FirstDueMode)
-            else FirstDueMode(str(first_due_mode))
-        )
+        if isinstance(first_due_mode, FirstDueMode):
+            _ = first_due_mode
+        else:
+            FirstDueMode(str(first_due_mode))
     except ValueError as exc:
         raise RecurrenceCalculationError(
             f"Unsupported first_due_mode '{first_due_mode}'. "
             "Allowed: INTERVAL_AFTER_EFFECTIVE, IMMEDIATE."
         ) from exc
 
-    if mode == FirstDueMode.IMMEDIATE:
-        return activated_norm
-
     anchor_naive = datetime.combine(effective_start_date, time(0, 0, 0))
-    anchor_utc = _resolve_local_wall_to_utc(anchor_naive, tz)
-    return _add_calendar_steps_unbounded(anchor_utc, interval_value, unit, tz)
+    return _resolve_local_wall_to_utc(anchor_naive, tz)
 
 
 def compute_next_due_from_completion(
