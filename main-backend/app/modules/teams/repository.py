@@ -8,7 +8,13 @@ from uuid import UUID
 
 from sqlalchemy import func, or_, select, update
 
-from app.modules.identity.models import AuditLog, Team, TeamMembership, User
+from app.modules.identity.models import (
+    AuditLog,
+    Team,
+    TeamExternalMember,
+    TeamMembership,
+    User,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,14 +67,26 @@ class TeamRepository:
             .group_by(TeamMembership.team_id)
             .subquery()
         )
+        ext_count_subq = (
+            select(
+                TeamExternalMember.team_id,
+                func.count(TeamExternalMember.id).label("ext_count"),
+            )
+            .group_by(TeamExternalMember.team_id)
+            .subquery()
+        )
 
         stmt = (
             select(
                 Team,
-                func.coalesce(member_count_subq.c.member_count, 0).label("member_count"),
+                (
+                    func.coalesce(member_count_subq.c.member_count, 0)
+                    + func.coalesce(ext_count_subq.c.ext_count, 0)
+                ).label("member_count"),
                 User.full_name.label("lead_name"),
             )
             .outerjoin(member_count_subq, Team.id == member_count_subq.c.team_id)
+            .outerjoin(ext_count_subq, Team.id == ext_count_subq.c.team_id)
             .outerjoin(User, Team.team_lead_user_id == User.id)
             .where(Team.organization_id == organization_id)
         )
@@ -96,6 +114,7 @@ class TeamRepository:
         team_code: str,
         name: str,
         description: str | None = None,
+        team_type: str = "INTERNAL",
         status: str = "ACTIVE",
     ) -> Team:
         """Create and persist a new team entity."""
@@ -104,6 +123,7 @@ class TeamRepository:
             team_code=team_code,
             name=name,
             description=description,
+            team_type=team_type,
             status=status,
         )
         self.session.add(team)
@@ -183,6 +203,45 @@ class TeamRepository:
             .values(membership_role="MEMBER")
         )
         await self.session.execute(stmt)
+
+    async def get_external_members(self, team_id: UUID) -> list[TeamExternalMember]:
+        """Fetch all external members of an EXTERNAL team."""
+        stmt = (
+            select(TeamExternalMember)
+            .where(TeamExternalMember.team_id == team_id)
+            .order_by(TeamExternalMember.created_at.asc())
+        )
+        res = await self.session.execute(stmt)
+        return list(res.scalars().all())
+
+    async def add_external_member(
+        self,
+        team_id: UUID,
+        full_name: str,
+        role_label: str = "MEMBER",
+    ) -> TeamExternalMember:
+        """Add an external (non-login) member to an EXTERNAL team."""
+        member = TeamExternalMember(
+            team_id=team_id,
+            full_name=full_name,
+            role_label=role_label,
+        )
+        self.session.add(member)
+        await self.session.flush()
+        return member
+
+    async def remove_external_member(self, team_id: UUID, member_id: UUID) -> bool:
+        """Remove an external member from an EXTERNAL team."""
+        stmt = select(TeamExternalMember).where(
+            TeamExternalMember.team_id == team_id,
+            TeamExternalMember.id == member_id,
+        )
+        member = (await self.session.execute(stmt)).scalar_one_or_none()
+        if member is not None:
+            await self.session.delete(member)
+            await self.session.flush()
+            return True
+        return False
 
     async def get_user_in_organization(self, user_id: UUID, organization_id: UUID) -> User | None:
         """Fetch user by ID ensuring matching organization."""

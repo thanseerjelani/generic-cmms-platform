@@ -61,6 +61,8 @@ export interface SubmissionHistoryMatrixProps {
    * Used with active-from logic so Not submitted starts only after assignment.
    */
   dueDateKeysByAsset?: Map<string, Set<string>>;
+  /** Organization working days (ISO weekdays 1=Mon..7=Sun). Defaults to Mon-Fri. */
+  workingDays?: number[];
   /**
    * Technician: Conforming / Non-conforming only (no partial / breakdown).
    * Admin: full compliance legend.
@@ -269,7 +271,7 @@ function AssetFilterDropdown({
           <div
             ref={menuRef}
             data-testid="asset-filter-menu"
-            className="fixed z-[1000] overflow-hidden rounded-md border border-border bg-card shadow-lg"
+            className="fixed z-[1000] overflow-hidden rounded-md border border-border bg-card shadow-lg origin-top animate-dropdown-in"
             style={{
               top: menuPos.top,
               left: menuPos.left,
@@ -394,6 +396,7 @@ export function SubmissionHistoryMatrix({
   machines,
   submissions,
   dueDateKeysByAsset,
+  workingDays,
   technicianMode = false,
   conformityByWorkOrderId,
   isLoading = false,
@@ -404,6 +407,15 @@ export function SubmissionHistoryMatrix({
 }: SubmissionHistoryMatrixProps) {
   const now = useMemo(() => new Date(), []);
   const todayKey = toDateKey(now);
+  const workingDaysSet = useMemo(
+    () => new Set(workingDays && workingDays.length > 0 ? workingDays : [1, 2, 3, 4, 5]),
+    [workingDays]
+  );
+  const isOffDay = (dateKey: string): boolean => {
+    const d = parseDateKey(dateKey);
+    const isoWeekday = d.getDay() === 0 ? 7 : d.getDay();
+    return !workingDaysSet.has(isoWeekday);
+  };
   const indexed = indexSubmissionsByAssetDay(submissions);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const monthAnchorRefs = useRef<Record<number, HTMLTableCellElement | null>>({});
@@ -502,6 +514,9 @@ export function SubmissionHistoryMatrix({
 
   const resolveCell = (machine: SubmissionMachineRow, dateKey: string) => {
     const list = indexed.get(cellKey(machine.assetId, dateKey)) ?? [];
+    if (isOffDay(dateKey) && list.length === 0) {
+      return { status: 'open' as const, submissions: list };
+    }
     const dueKeys = dueDateKeysByAsset?.get(machine.assetId);
     const dueOnDay = Boolean(dueKeys?.has(dateKey));
     const activeFrom = activeFromByAsset.get(machine.assetId);
@@ -534,6 +549,7 @@ export function SubmissionHistoryMatrix({
       return YEAR_MONTH_COLORS[month] ?? '#1e3a8a';
     }
     if (dateKey === todayKey) return '#172554';
+    if (isOffDay(dateKey)) return '#475569';
     return '#1e3a8a';
   };
 
@@ -793,15 +809,20 @@ export function SubmissionHistoryMatrix({
                   </td>
                   {dayKeys.map((dateKey) => {
                     const cell = resolveCell(machine, dateKey);
+                    const offDay = isOffDay(dateKey);
                     const clickable = cell.status !== 'open';
-                    const label = statusLabel(cell.status, technicianMode);
+                    const label =
+                      offDay && cell.status === 'open'
+                        ? 'Non-working day (off)'
+                        : statusLabel(cell.status, technicianMode);
                     const isToday = dateKey === todayKey;
                     return (
                       <td
                         key={dateKey}
                         data-today={isToday ? 'true' : undefined}
+                        data-off-day={offDay ? 'true' : undefined}
                         className={`border border-slate-200 p-0 text-center align-middle ${
-                          isToday ? 'bg-sky-100' : ''
+                          isToday ? 'bg-sky-100' : offDay ? 'bg-slate-100/80' : ''
                         }`}
                       >
                         <Tooltip title={label}>

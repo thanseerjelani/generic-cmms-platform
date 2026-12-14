@@ -177,7 +177,7 @@ export const AssetSummaryCards: React.FC<AssetSummaryCardsProps> = ({
               role="dialog"
               aria-label="Select cards to display"
               data-testid="summary-cards-selector-popover"
-              className="absolute right-0 top-full z-30 mt-2 w-72 animate-fade-in-fast rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-card-elevated"
+              className="absolute right-0 top-full z-30 mt-2 w-72 origin-top-right animate-dropdown-in rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-card-elevated"
             >
               <div className="mb-1 border-b border-border px-2 py-1.5 text-xs font-semibold text-foreground">
                 Select cards to display

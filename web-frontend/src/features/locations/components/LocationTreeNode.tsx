@@ -386,7 +386,7 @@ export const LocationTreeNode: React.FC<LocationTreeNodeProps> = ({
               left: menuPos.left,
               transform: menuPos.openUpward ? 'translateY(-100%)' : undefined,
             }}
-            className="z-50 w-48 animate-fade-in-fast rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-card-elevated"
+            className="z-50 w-48 origin-top animate-dropdown-in rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-card-elevated"
           >
             {allowedChildTypes.map((childType) => (
               <button

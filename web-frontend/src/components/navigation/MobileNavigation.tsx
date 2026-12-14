@@ -28,7 +28,7 @@ export function MobileNavigation({
     <div className="fixed inset-0 z-50 flex lg:hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-background/80 backdrop-blur-md transition-opacity"
+        className="fixed inset-0 bg-background/80 backdrop-blur-md animate-backdrop-in"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -36,7 +36,7 @@ export function MobileNavigation({
       {/* Drawer */}
       <div
         id="mobile-navigation-drawer"
-        className="relative flex w-80 max-w-[85vw] flex-col bg-sidebar-bg border-r border-sidebar-border p-4 z-10 shadow-2xl animate-in slide-in-from-left duration-200"
+        className="relative flex w-80 max-w-[85vw] flex-col bg-sidebar-bg border-r border-sidebar-border p-4 z-10 shadow-2xl animate-drawer-in-left"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-sidebar-border">

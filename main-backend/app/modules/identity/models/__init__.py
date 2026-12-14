@@ -450,6 +450,10 @@ class Team(Base):
             "status IN ('ACTIVE', 'INACTIVE', 'ARCHIVED')",
             name="teams_status_ck",
         ),
+        CheckConstraint(
+            "team_type IN ('INTERNAL', 'EXTERNAL')",
+            name="teams_team_type_ck",
+        ),
         UniqueConstraint("organization_id", "team_code", name="teams_org_code_uq"),
         UniqueConstraint("organization_id", "name", name="teams_org_name_uq"),
         {"schema": "core"},
@@ -467,6 +471,12 @@ class Team(Base):
     team_code: Mapped[str] = mapped_column(String(40), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    team_type: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="INTERNAL",
+        server_default=text("'INTERNAL'"),
+    )
     team_lead_user_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("core.users.id", ondelete="SET NULL"),
         nullable=True,
@@ -519,6 +529,43 @@ class TeamMembership(Base):
         server_default=text("'MEMBER'"),
     )
     joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("now()"),
+    )
+
+
+class TeamExternalMember(Base):
+    """External (non-login) member entry belonging to an EXTERNAL maintenance team."""
+
+    __tablename__ = "team_external_members"
+    __table_args__ = (
+        CheckConstraint(
+            "role_label IN ('LEAD', 'SUPERVISOR', 'MEMBER')",
+            name="team_external_members_role_ck",
+        ),
+        {"schema": "core"},
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    team_id: Mapped[UUID] = mapped_column(
+        ForeignKey("core.teams.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    role_label: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        default="MEMBER",
+        server_default=text("'MEMBER'"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(timezone.utc),

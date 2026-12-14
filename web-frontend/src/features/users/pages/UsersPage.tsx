@@ -7,6 +7,7 @@ import { Crown, Download, Filter, Lock, Mail, Plus, RefreshCw, RotateCw, Search,
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, NameField, PhoneField, SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { Tooltip } from '@/components/ui/Tooltip';
 import {
   SortableTableHeader,
@@ -517,7 +518,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
             <div
               role="dialog"
               aria-label="Select cards to display"
-              className="absolute right-0 top-full z-30 mt-2 w-72 animate-fade-in-fast rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-card-elevated"
+              className="absolute right-0 top-full z-30 mt-2 w-72 origin-top-right animate-dropdown-in rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-card-elevated"
             >
               <div className="mb-1 border-b border-border px-2 py-1.5 text-xs font-semibold text-foreground">
                 Select cards to display
@@ -1069,13 +1070,13 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
       </div>
 
       {/* ── User Details & RBAC Management Modal ────────────────────────────── */}
-      {userModalOpen && selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-            onClick={() => setUserModalOpen(false)}
-          />
-          <div className="relative w-full max-w-xl rounded-lg border border-border bg-card p-6 shadow-xl z-10 space-y-6 max-h-[90vh] overflow-y-auto">
+      <Modal
+        isOpen={userModalOpen && Boolean(selectedUser)}
+        onClose={() => setUserModalOpen(false)}
+        className="max-w-xl w-full max-h-[90vh] overflow-y-auto space-y-6"
+      >
+        {selectedUser && (
+          <>
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h2 className="font-display text-base font-bold text-foreground">
@@ -1385,18 +1386,16 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 Close
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
 
       {/* ── Invite User Modal ───────────────────────────────────────────────────── */}
-      {inviteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-            onClick={() => setInviteModalOpen(false)}
-          />
-          <div className="relative w-full sm:max-w-lg rounded-t-2xl sm:rounded-lg border border-border bg-card shadow-xl z-10 flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
+      <Modal
+        isOpen={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
+        className="sm:max-w-lg w-full p-0 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh] space-y-0"
+      >
             <div className="flex items-center justify-between border-b border-border px-5 py-4 shrink-0">
               <h2 className="font-display text-base font-bold text-foreground">
                 Invite User to CMMS
@@ -1524,9 +1523,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 Send Invitation
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       <UserExportModal
         isOpen={exportModalOpen}

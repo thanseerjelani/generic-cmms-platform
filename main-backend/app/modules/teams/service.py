@@ -12,6 +12,7 @@ from app.modules.teams.repository import TeamRepository
 from app.modules.teams.schemas import (
     TeamCreateRequest,
     TeamDetailOut,
+    TeamExternalMemberOut,
     TeamLeadSetRequest,
     TeamMemberAddRequest,
     TeamMemberOut,
@@ -49,7 +50,7 @@ class TeamService:
         return bool(perms & self._ORG_WIDE_TEAM_PERMISSIONS)
 
     async def create_team(self, actor: User, req: TeamCreateRequest) -> TeamDetailOut:
-        """Create a new team within the caller's organization with optional initial members and lead."""
+        """Create a new team within the org with optional initial members and lead."""
         org_id = actor.organization_id
         if org_id is None:
             raise ValidationError(
@@ -68,16 +69,29 @@ class TeamService:
         # Validate caller authorization for initial member and lead assignment:
         # Creating an empty team requires 'teams.create' (verified at route dependency).
         # Supplying initial members or a team lead requires 'teams.manage_members'.
-        has_initial_members = bool(req.member_user_ids and len(req.member_user_ids) > 0)
+        has_internal_members = bool(req.member_user_ids and len(req.member_user_ids) > 0)
+        has_external_members = bool(req.external_members and len(req.external_members) > 0)
         has_lead = req.lead_user_id is not None
-        if has_initial_members or has_lead:
+
+        if req.team_type == "EXTERNAL":
+            if has_internal_members or has_lead:
+                raise ValidationError(
+                    "External teams cannot reference internal organization user IDs."
+                )
+        elif has_external_members:
+            raise ValidationError(
+                "Internal teams cannot include external non-login members."
+            )
+
+        if has_internal_members or has_external_members or has_lead:
             effective_perms = await self.ac_repo.get_effective_permissions(actor.id)
             if "teams.manage_members" not in effective_perms:
                 raise PermissionDeniedError(
-                    "User lacks required permission: 'teams.manage_members' for initial member or lead assignment."
+                    "User lacks required permission: 'teams.manage_members' for member "
+                    "or lead assignment."
                 )
 
-        # Validate initial members and lead if provided
+        # Validate initial internal members and lead if provided
         member_ids: list[UUID] = req.member_user_ids or []
         if len(member_ids) != len(set(member_ids)):
             raise ValidationError("Duplicate member user IDs specified in team creation.")
@@ -91,7 +105,8 @@ class TeamService:
                 raise NotFoundError(f"User '{uid}' not found in this organization.")
             if user.status != "ACTIVE":
                 raise ValidationError(
-                    f"Only ACTIVE users can be added to teams (user '{user.full_name}' is '{user.status}')."
+                    f"Only ACTIVE users can be added to teams "
+                    f"(user '{user.full_name}' is '{user.status}')."
                 )
 
         team = await self.repo.create_team(
@@ -99,19 +114,28 @@ class TeamService:
             team_code=req.team_code,
             name=req.name,
             description=req.description,
+            team_type=req.team_type,
             status=req.status,
         )
 
-        for uid in member_ids:
-            role = "LEAD" if uid == req.lead_user_id else "MEMBER"
-            await self.repo.add_team_membership(
-                team_id=team.id,
-                user_id=uid,
-                membership_role=role,
-            )
+        if req.team_type == "EXTERNAL":
+            for ext in req.external_members or []:
+                await self.repo.add_external_member(
+                    team_id=team.id,
+                    full_name=ext.full_name,
+                    role_label=ext.role_label,
+                )
+        else:
+            for uid in member_ids:
+                role = "LEAD" if uid == req.lead_user_id else "MEMBER"
+                await self.repo.add_team_membership(
+                    team_id=team.id,
+                    user_id=uid,
+                    membership_role=role,
+                )
 
-        if req.lead_user_id is not None:
-            await self.repo.update_team(team, team_lead_user_id=req.lead_user_id)
+            if req.lead_user_id is not None:
+                await self.repo.update_team(team, team_lead_user_id=req.lead_user_id)
 
         await self.repo.record_audit_log(
             event_code="TEAM_CREATED",
@@ -121,7 +145,12 @@ class TeamService:
             metadata={
                 "team_code": team.team_code,
                 "name": team.name,
-                "member_count": len(member_ids),
+                "team_type": team.team_type,
+                "member_count": (
+                    len(req.external_members or [])
+                    if req.team_type == "EXTERNAL"
+                    else len(member_ids)
+                ),
                 "lead_user_id": str(req.lead_user_id) if req.lead_user_id else None,
             },
         )
@@ -160,6 +189,7 @@ class TeamService:
                 team_code=team.team_code,
                 name=team.name,
                 description=team.description,
+                team_type=team.team_type,
                 team_lead_user_id=team.team_lead_user_id,
                 team_lead_name=lead_name,
                 status=team.status,
@@ -181,23 +211,38 @@ class TeamService:
             if membership is None:
                 raise NotFoundError("Team not found in this organization.")
 
-        memberships = await self.repo.get_team_memberships_with_users(team.id)
-
         lead_name = None
-        member_outs = []
-        for mem, u in memberships:
-            if team.team_lead_user_id == u.id:
-                lead_name = u.full_name
-            member_outs.append(
-                TeamMemberOut(
-                    user_id=u.id,
-                    user_code=u.user_code,
-                    full_name=u.full_name,
-                    email=u.email,
-                    membership_role=mem.membership_role,
-                    joined_at=mem.joined_at,
+        member_outs: list[TeamMemberOut] = []
+        ext_outs: list[TeamExternalMemberOut] = []
+
+        if team.team_type == "EXTERNAL":
+            ext_rows = await self.repo.get_external_members(team.id)
+            for ext in ext_rows:
+                if ext.role_label == "LEAD" and lead_name is None:
+                    lead_name = ext.full_name
+                ext_outs.append(
+                    TeamExternalMemberOut(
+                        id=ext.id,
+                        full_name=ext.full_name,
+                        role_label=ext.role_label,
+                        created_at=ext.created_at,
+                    )
                 )
-            )
+        else:
+            memberships = await self.repo.get_team_memberships_with_users(team.id)
+            for mem, u in memberships:
+                if team.team_lead_user_id == u.id:
+                    lead_name = u.full_name
+                member_outs.append(
+                    TeamMemberOut(
+                        user_id=u.id,
+                        user_code=u.user_code,
+                        full_name=u.full_name,
+                        email=u.email,
+                        membership_role=mem.membership_role,
+                        joined_at=mem.joined_at,
+                    )
+                )
 
         return TeamDetailOut(
             id=team.id,
@@ -205,13 +250,15 @@ class TeamService:
             team_code=team.team_code,
             name=team.name,
             description=team.description,
+            team_type=team.team_type,
             team_lead_user_id=team.team_lead_user_id,
             team_lead_name=lead_name,
             status=team.status,
-            member_count=len(member_outs),
+            member_count=len(ext_outs) if team.team_type == "EXTERNAL" else len(member_outs),
             created_at=team.created_at,
             updated_at=team.updated_at,
             members=member_outs,
+            external_members=ext_outs,
         )
 
     async def update_team(
@@ -266,10 +313,36 @@ class TeamService:
     async def add_member(
         self, actor: User, team_id: UUID, req: TeamMemberAddRequest
     ) -> TeamDetailOut:
-        """Add a member to the team and synchronize lead role if specified."""
+        """Add an internal user or external member name to the team."""
         team = await self.repo.get_team_by_id(team_id, organization_id=actor.organization_id)
         if team is None:
             raise NotFoundError("Team not found in this organization.")
+
+        if team.team_type == "EXTERNAL":
+            if req.full_name is None or req.user_id is not None:
+                raise ValidationError(
+                    "External teams require a member full_name and cannot add internal user IDs."
+                )
+            ext = await self.repo.add_external_member(
+                team_id=team.id,
+                full_name=req.full_name,
+                role_label=req.membership_role,
+            )
+            await self.repo.record_audit_log(
+                event_code="TEAM_MEMBER_ADDED",
+                actor_user_id=actor.id,
+                target_type="team",
+                target_id=team.id,
+                metadata={
+                    "external_member_id": str(ext.id),
+                    "full_name": ext.full_name,
+                    "membership_role": req.membership_role,
+                },
+            )
+            return await self.get_team_detail(actor, team.id)
+
+        if req.user_id is None:
+            raise ValidationError("Internal teams require a valid user_id.")
 
         # User must exist, belong to same org, and be ACTIVE
         user = await self.repo.get_user_in_organization(req.user_id, actor.organization_id)
@@ -307,10 +380,23 @@ class TeamService:
         return await self.get_team_detail(actor, team.id)
 
     async def remove_member(self, actor: User, team_id: UUID, user_id: UUID) -> dict[str, str]:
-        """Remove a member from the team, synchronizing lead designation if applicable."""
+        """Remove an internal user or external member from the team."""
         team = await self.repo.get_team_by_id(team_id, organization_id=actor.organization_id)
         if team is None:
             raise NotFoundError("Team not found in this organization.")
+
+        if team.team_type == "EXTERNAL":
+            removed_ext = await self.repo.remove_external_member(team.id, user_id)
+            if not removed_ext:
+                raise NotFoundError("External member not found in this team.")
+            await self.repo.record_audit_log(
+                event_code="TEAM_MEMBER_REMOVED",
+                actor_user_id=actor.id,
+                target_type="team",
+                target_id=team.id,
+                metadata={"external_member_id": str(user_id)},
+            )
+            return {"status": "removed"}
 
         removed = await self.repo.remove_team_membership(team.id, user_id)
         if not removed:
@@ -337,6 +423,10 @@ class TeamService:
         team = await self.repo.get_team_by_id(team_id, organization_id=actor.organization_id)
         if team is None:
             raise NotFoundError("Team not found in this organization.")
+        if team.team_type == "EXTERNAL":
+            raise ValidationError(
+                "External teams do not have internal user leads; set a member's role instead."
+            )
 
         # Always clear any previous LEAD role in team_memberships
         await self.repo.clear_previous_lead_role(team.id)

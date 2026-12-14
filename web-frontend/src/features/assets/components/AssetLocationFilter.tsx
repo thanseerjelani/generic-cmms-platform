@@ -235,7 +235,7 @@ export const AssetLocationFilter: React.FC<AssetLocationFilterProps> = ({
           role="dialog"
           aria-label="Select Physical Location Scope"
           data-testid="location-filter-popover"
-          className="absolute right-0 top-full z-40 mt-2 w-80 animate-fade-in-fast rounded-lg border border-border bg-popover text-popover-foreground shadow-card-elevated sm:w-96"
+          className="absolute right-0 top-full z-40 mt-2 w-80 origin-top-right animate-dropdown-in rounded-lg border border-border bg-popover text-popover-foreground shadow-card-elevated sm:w-96"
         >
           <div className="space-y-2 border-b border-border p-3">
             <div className="flex items-center justify-between">

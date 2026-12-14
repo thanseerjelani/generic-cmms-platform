@@ -591,7 +591,7 @@ export function PermissionMatrix({
               left: Math.max(12, advancedMenu.left),
               transform: advancedMenu.openUpward ? 'translateY(-100%)' : undefined,
             }}
-            className="z-50 w-72 animate-fade-in-fast rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-card-elevated"
+            className="z-50 w-72 origin-top animate-dropdown-in rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-card-elevated"
           >
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-2">
               <div className="text-xs font-semibold text-foreground">

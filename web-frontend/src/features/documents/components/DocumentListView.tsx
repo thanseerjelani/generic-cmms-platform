@@ -351,7 +351,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
               right: openMenu.right,
               transform: openMenu.openUpward ? 'translateY(-100%)' : undefined,
             }}
-            className="z-50 w-44 animate-fade-in-fast rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-card-elevated"
+            className="z-50 w-44 origin-top animate-dropdown-in rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-card-elevated"
           >
             {canUpdate && (
               <button

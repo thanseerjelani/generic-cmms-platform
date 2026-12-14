@@ -8,6 +8,7 @@ import { SubmissionHistoryPage } from '@/features/work-orders/pages/SubmissionHi
 const mockListSubmissions = vi.fn();
 const mockGetExecution = vi.fn();
 const mockExecutionQuery = vi.fn();
+const mockCalendarArgs = vi.fn();
 let mockCalendarItems: Array<Record<string, unknown>> = [];
 
 let mockPerms = [
@@ -202,13 +203,16 @@ vi.mock('@/features/preventive-maintenance/hooks/usePmQueries', () => ({
     isFetching: false,
     refetch: vi.fn(),
   }),
-  usePmCalendarQuery: () => ({
-    data: { items: mockCalendarItems, total: mockCalendarItems.length },
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    refetch: vi.fn(),
-  }),
+  usePmCalendarQuery: (params: unknown) => {
+    mockCalendarArgs(params);
+    return {
+      data: { items: mockCalendarItems, total: mockCalendarItems.length },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+  },
 }));
 
 function renderPage() {
@@ -384,5 +388,130 @@ describe('SubmissionHistoryPage', () => {
     expect(screen.getByText('proof.jpg')).toBeInTheDocument();
     expect(screen.queryByText('Download')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /View proof.jpg/i })).toBeInTheDocument();
+  });
+
+  it('keeps team calendar rows for technicians without passing assignee_user_id and does not mark team-completed days non-conforming', async () => {
+    mockRoles = ['TECHNICIAN'];
+    mockPerms = ['work_orders.read', 'pm.assignments.view', 'pm.occurrences.view'];
+    mockListSubmissions.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 200,
+    });
+    mockCalendarItems = [
+      {
+        asset_id: 'asset-2',
+        due_at: '2026-12-10T08:00:00Z',
+        asset_code_snapshot: 'MILL-02',
+        asset_name_snapshot: 'Vertical Mill',
+        assignee_type: 'TEAM',
+        assignee_user_id: null,
+        assignee_team_id: 'team-1',
+        occurrence_status: 'COMPLETED',
+      },
+    ];
+    renderPage();
+
+    expect(await screen.findByText('Vertical Mill')).toBeInTheDocument();
+    expect(mockCalendarArgs).toHaveBeenCalled();
+    const lastParams = mockCalendarArgs.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(lastParams.assignee_user_id).toBeUndefined();
+
+    const cell = await screen.findByRole('button', {
+      name: /Vertical Mill on 2026-12-10: Future \/ day still open/i,
+    });
+    expect(cell).toBeInTheDocument();
+  });
+
+  it('uses backend is_conforming flag (zero N+1 getExecution calls) and renders multiple submissions in detail modal', async () => {
+    const secondSubmission = {
+      ...sampleSubmissionRow,
+      work_order_id: 'wo-2',
+      work_order_number: 'WO-000202',
+      title: 'Manual Inspection — CNC Lathe',
+      is_conforming: false,
+    };
+    mockListSubmissions.mockResolvedValue({
+      items: [{ ...sampleSubmissionRow, is_conforming: true }, secondSubmission],
+      total: 2,
+      page: 1,
+      page_size: 200,
+    });
+    const secondDetail = {
+      ...sampleExecutionDetail,
+      work_order: {
+        ...sampleExecutionDetail.work_order,
+        id: 'wo-2',
+        work_order_number: 'WO-000202',
+        checklist: {
+          ...sampleExecutionDetail.work_order.checklist,
+          template_name_snapshot: 'Safety Guard Check',
+          checklist_sources_snapshot: [
+            {
+              checklist_template_id: 'tpl-2',
+              checklist_template_version_id: 'ver-2',
+              checklist_template_code: 'CL-02',
+              checklist_template_name: 'Safety Guard Check',
+              checklist_version_number: 1,
+              display_order: 1,
+            },
+          ],
+          checkpoint_rules_snapshot: [
+            {
+              checklist_template_id: 'tpl-2',
+              checklist_template_version_id: 'ver-2',
+              template_checkpoint_id: 'cp-2',
+              checkpoint_code: 'SG-01',
+              prompt: 'Verify safety guard interlock',
+              response_type: 'BOOLEAN',
+              is_required: false,
+              expected_value: 'Yes',
+              display_order: 1,
+              photo_evidence_policy: 'DISABLED',
+              video_evidence_policy: 'DISABLED',
+              document_evidence_policy: 'DISABLED',
+            },
+          ],
+        },
+      },
+      responses: [
+        {
+          ...sampleExecutionDetail.responses[0],
+          work_order_id: 'wo-2',
+          checklist_template_id: 'tpl-2',
+          checklist_template_version_id: 'ver-2',
+          template_checkpoint_id: 'cp-2',
+          checkpoint_code_snapshot: 'SG-01',
+          boolean_value: false,
+        },
+      ],
+      evidence: [],
+    };
+    mockGetExecution.mockResolvedValue(secondDetail);
+
+    renderPage();
+
+    const partialCell = await screen.findByRole('button', {
+      name: /CNC Lathe on 2026-12-10: Partial/i,
+    });
+    expect(mockGetExecution).not.toHaveBeenCalled();
+
+    fireEvent.click(partialCell);
+    expect(await screen.findByText('Check emergency stop button')).toBeInTheDocument();
+    expect(await screen.findByText('Verify safety guard interlock')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Showing combined checkpoints from 2 submitted work orders: WO-000201, WO-000202/i)
+    ).toBeInTheDocument();
+  });
+
+  it('respects organization working_days by marking weekend/off-days as non-working instead of Not submitted', async () => {
+    renderPage();
+
+    const offDayBtn = await screen.findByRole('button', {
+      name: /CNC Lathe on 2026-12-05: Non-working day \(off\)/i,
+    });
+    expect(offDayBtn).toBeDisabled();
+    expect(offDayBtn.closest('td')).toHaveAttribute('data-off-day', 'true');
   });
 });
