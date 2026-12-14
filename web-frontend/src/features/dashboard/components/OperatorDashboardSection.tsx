@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarClock,
+  CheckCircle2,
   ClipboardList,
   Play,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Search,
@@ -27,6 +30,7 @@ import type {
 import { formatDateTime, getPriorityBadgeClass } from '@/features/work-orders/utils/workOrderStatus';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
+import { useTechnicianSummaryCounts } from '../hooks/useDashboardData';
 
 interface OperatorDashboardProps {
   canViewTeams: boolean;
@@ -49,6 +53,8 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const { hasPermission } = useAuthStore();
   const canReadWorkOrders = hasPermission('work_orders.read');
   const canStartWork = hasPermission('work_orders.start');
+  const canReadAssets = hasPermission('assets.read');
+  const canViewPm = hasPermission('pm.occurrences.view');
 
   const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('ALL');
   const [searchInput, setSearchInput] = useState('');
@@ -59,7 +65,12 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingWoId, setPendingWoId] = useState<string | null>(null);
 
-  const overdueCutoffIso = useMemo(() => new Date().toISOString(), []);
+  const todayStartMs = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return start.getTime();
+  }, []);
+  const overdueCutoffIso = useMemo(() => new Date(todayStartMs - 1).toISOString(), [todayStartMs]);
   const activeTabDef = QUEUE_TABS.find((t) => t.id === queueTab);
 
   const queryParams = useMemo<WorkOrderListParams>(
@@ -86,10 +97,12 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
     ]
   );
 
+  const summaryQuery = useTechnicianSummaryCounts(overdueCutoffIso, canReadWorkOrders);
   const queueQuery = useWorkOrdersListQuery(queryParams, canReadWorkOrders);
   const actionMutation = useWorkOrderActionMutation();
 
   const items = queueQuery.data?.items ?? [];
+  const summary = summaryQuery.data ?? { ready: 0, inProgress: 0, overdue: 0, completed: 0 };
 
   const total = queueQuery.data?.total ?? 0;
   const errorStatus = (queueQuery.error as { response?: { status?: number } } | null)?.response
@@ -98,7 +111,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const isOverdue = (wo: WorkOrderSummary): boolean => {
     if (!wo.due_at) return false;
     if (['COMPLETED', 'VERIFIED', 'CLOSED', 'CANCELLED'].includes(wo.status)) return false;
-    return new Date(wo.due_at).getTime() < Date.now();
+    return new Date(wo.due_at).getTime() < todayStartMs;
   };
 
   const handlePrimaryAction = async (wo: WorkOrderSummary) => {
@@ -195,7 +208,23 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canViewPm && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/pm/assignments">
+                <CalendarClock className="mr-1.5 h-3.5 w-3.5 text-info" />
+                PM Schedule
+              </Link>
+            </Button>
+          )}
+          {canReadAssets && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/assets/qr">
+                <QrCode className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                Asset QR
+              </Link>
+            </Button>
+          )}
           {canViewTeams && (
             <Button variant="outline" size="sm" asChild>
               <Link to="/teams">
@@ -208,7 +237,10 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => void queueQuery.refetch()}
+            onClick={() => {
+              void queueQuery.refetch();
+              void summaryQuery.refetch();
+            }}
             disabled={queueQuery.isFetching || !canReadWorkOrders}
           >
             <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', queueQuery.isFetching && 'animate-spin')} />
@@ -223,6 +255,116 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
         </Alert>
       ) : (
         <>
+          {/* Technician KPI Summary Strip */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('READY');
+                setPage(1);
+              }}
+              className={cn(
+                'flex items-start justify-between gap-3 rounded-lg border bg-card p-4 text-left shadow-card transition-all hover:border-primary/40',
+                queueTab === 'READY' ? 'border-primary ring-1 ring-primary/30' : 'border-border'
+              )}
+            >
+              <div>
+                <div className="text-xs font-medium text-foreground">Ready to Start</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
+                  {summary.ready}
+                </div>
+                <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-info">
+                  OPEN / ASSIGNED
+                </div>
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-info/20 bg-info/10 text-info">
+                <ClipboardList className="h-4 w-4" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('IN_PROGRESS');
+                setPage(1);
+              }}
+              className={cn(
+                'flex items-start justify-between gap-3 rounded-lg border bg-card p-4 text-left shadow-card transition-all hover:border-primary/40',
+                queueTab === 'IN_PROGRESS' ? 'border-primary ring-1 ring-primary/30' : 'border-border'
+              )}
+            >
+              <div>
+                <div className="text-xs font-medium text-foreground">In Progress</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
+                  {summary.inProgress}
+                </div>
+                <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+                  ACTIVE TASK
+                </div>
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+                <Play className="h-4 w-4" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('OVERDUE');
+                setPage(1);
+              }}
+              className={cn(
+                'flex items-start justify-between gap-3 rounded-lg border bg-card p-4 text-left shadow-card transition-all hover:border-destructive/50',
+                queueTab === 'OVERDUE'
+                  ? 'border-destructive ring-1 ring-destructive/30'
+                  : 'border-border'
+              )}
+            >
+              <div>
+                <div className="text-xs font-medium text-foreground">Overdue Tasks</div>
+                <div
+                  className={cn(
+                    'mt-1.5 font-mono text-2xl font-bold tabular-nums',
+                    summary.overdue > 0 ? 'text-destructive' : 'text-foreground'
+                  )}
+                >
+                  {summary.overdue}
+                </div>
+                <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-destructive">
+                  NEEDS ATTENTION
+                </div>
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-destructive/20 bg-destructive/10 text-destructive">
+                <AlertTriangle className="h-4 w-4" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('COMPLETED');
+                setPage(1);
+              }}
+              className={cn(
+                'flex items-start justify-between gap-3 rounded-lg border bg-card p-4 text-left shadow-card transition-all hover:border-success/50',
+                queueTab === 'COMPLETED' ? 'border-success ring-1 ring-success/30' : 'border-border'
+              )}
+            >
+              <div>
+                <div className="text-xs font-medium text-foreground">Completed</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
+                  {summary.completed}
+                </div>
+                <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-success">
+                  FINISHED
+                </div>
+              </div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-success/20 bg-success/10 text-success">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+            </button>
+          </div>
+
           {/* Queue Tabs + Total Badge */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 shadow-card">
             <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Technician queue views">

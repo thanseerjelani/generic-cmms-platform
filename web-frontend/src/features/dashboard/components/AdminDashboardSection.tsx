@@ -1,155 +1,235 @@
-import { ArrowUpRight, Clock, KeyRound, Shield, UserCheck, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  Building2,
+  CalendarClock,
+  CheckSquare,
+  ClipboardCheck,
+  ClipboardList,
+  FileText,
+  KeyRound,
+  MapPin,
+  Package,
+  UserPlus,
+  Users,
+  Wrench,
+} from 'lucide-react';
 
-import { Button } from '@/components/ui/Button';
+import { useAdminGovernanceData, useOperationsDashboardData } from '../hooks/useDashboardData';
+import type { OverviewCardGroup } from './GroupedOverviewSection';
+import { GroupedOverviewSection } from './GroupedOverviewSection';
+import { OperationalBreakdownPanel } from './OperationalBreakdownPanel';
+import { ModuleDonutRow, OperationsHighlightRow } from './OperationsVisualSections';
 
-interface AdminDashboardProps {
-  usersCount: number;
-  teamsCount: number;
-  shiftsCount: number;
-  isLoading: boolean;
-  canInvite: boolean;
-}
+export function AdminDashboardSection() {
+  const ops = useOperationsDashboardData({
+    includeAssets: true,
+    includeInventory: true,
+    includePm: true,
+  });
+  const org = useAdminGovernanceData(true);
 
-export function AdminDashboardSection({
-  usersCount,
-  teamsCount,
-  shiftsCount,
-  isLoading,
-  canInvite,
-}: AdminDashboardProps) {
+  const wo = ops.workOrders;
+  const assetSummary = ops.assetSummary;
+  const invSummary = ops.inventorySummary;
+
+  const groups: OverviewCardGroup[] = [
+    {
+      id: 'work-pm',
+      label: 'Work Orders & Preventive Maintenance',
+      shortLabel: 'Work & PM',
+      cards: [
+        {
+          id: 'active-wo',
+          title: 'Active Work Orders',
+          value: wo.activeTotal,
+          categoryLabel: 'WORK ORDER',
+          icon: ClipboardList,
+          to: '/work-orders',
+          tone: 'primary',
+          isLoading: ops.isLoading,
+          visible: ops.canReadWorkOrders,
+        },
+        {
+          id: 'overdue-wo',
+          title: 'Overdue Work Orders',
+          value: wo.overdue,
+          categoryLabel: 'WORK ORDER',
+          icon: AlertTriangle,
+          to: '/work-orders',
+          tone: wo.overdue > 0 ? 'destructive' : 'success',
+          isLoading: ops.isLoading,
+          visible: ops.canReadWorkOrders,
+        },
+        {
+          id: 'pending-verify',
+          title: 'Needs Verification',
+          value: wo.pendingVerification,
+          categoryLabel: 'WORK ORDER',
+          icon: ClipboardCheck,
+          to: '/work-orders?status=COMPLETED',
+          tone: 'success',
+          isLoading: ops.isLoading,
+          visible: ops.canReadWorkOrders,
+        },
+        {
+          id: 'pm-plans',
+          title: 'Active PM Plans',
+          value: ops.pmActiveBatchesCount,
+          categoryLabel: 'PREVENTIVE',
+          icon: CalendarClock,
+          to: '/pm/assignments',
+          tone: 'info',
+          isLoading: ops.isLoading,
+          visible: ops.canReadPm,
+        },
+        {
+          id: 'checklists',
+          title: 'Checklists',
+          value: ops.checklistsTotal,
+          categoryLabel: 'CHECKLIST',
+          icon: CheckSquare,
+          to: '/pm/checklists',
+          tone: 'primary',
+          isLoading: ops.isLoading,
+          visible: ops.canReadChecklists,
+        },
+      ],
+    },
+    {
+      id: 'assets-resources',
+      label: 'Assets, Inventory & Resources',
+      shortLabel: 'Assets & Supply',
+      cards: [
+        {
+          id: 'total-assets',
+          title: 'Total Assets',
+          value: assetSummary?.total_assets ?? 0,
+          categoryLabel: 'ASSET',
+          icon: Wrench,
+          to: '/assets',
+          tone: 'info',
+          isLoading: ops.isLoading && !assetSummary,
+          visible: ops.canReadAssets,
+        },
+        {
+          id: 'maint-assets',
+          title: 'Under Maintenance',
+          value: assetSummary?.under_maintenance_assets ?? 0,
+          categoryLabel: 'ASSET',
+          icon: Wrench,
+          to: '/assets?status=UNDER_MAINTENANCE',
+          tone: 'warning',
+          isLoading: ops.isLoading && !assetSummary,
+          visible: ops.canReadAssets,
+        },
+        {
+          id: 'materials',
+          title: 'Materials',
+          value: invSummary?.total_materials ?? 0,
+          categoryLabel: 'INVENTORY',
+          icon: Package,
+          to: '/inventory',
+          tone: 'warning',
+          isLoading: ops.isLoading && !invSummary,
+          visible: ops.canReadInventory,
+        },
+        {
+          id: 'vendors',
+          title: 'Vendors',
+          value: org.vendorsCount,
+          categoryLabel: 'VENDOR',
+          icon: Building2,
+          to: '/vendors',
+          tone: 'primary',
+          isLoading: org.isLoading,
+          visible: org.canReadVendors,
+        },
+        {
+          id: 'documents',
+          title: 'Documents',
+          value: org.documentsSummary?.total_documents ?? 0,
+          categoryLabel: 'DOCUMENT',
+          icon: FileText,
+          to: '/documents',
+          tone: 'info',
+          isLoading: org.isLoading,
+          visible: org.canReadDocuments,
+        },
+      ],
+    },
+    {
+      id: 'org-access',
+      label: 'Organization & Access',
+      shortLabel: 'Organization',
+      cards: [
+        {
+          id: 'users',
+          title: 'User Accounts',
+          value: org.usersTotal,
+          categoryLabel: 'ORGANIZATION',
+          icon: Users,
+          to: '/users',
+          tone: 'primary',
+          isLoading: org.isLoading,
+          visible: org.canReadUsers,
+        },
+        {
+          id: 'pending-invites',
+          title: 'Pending Invites',
+          value: org.pendingInvitesCount,
+          categoryLabel: 'ONBOARDING',
+          icon: UserPlus,
+          to: '/users?tab=invitations',
+          tone: 'warning',
+          isLoading: org.isLoading,
+          visible: org.canInviteUsers,
+        },
+        {
+          id: 'teams',
+          title: 'Teams',
+          value: org.teamsCount,
+          categoryLabel: 'ORGANIZATION',
+          icon: Users,
+          to: '/teams',
+          tone: 'info',
+          isLoading: org.isLoading,
+          visible: org.canReadTeams,
+        },
+        {
+          id: 'locations',
+          title: 'Locations',
+          value: org.locationsTotal,
+          categoryLabel: 'LOCATION',
+          icon: MapPin,
+          to: '/locations',
+          tone: 'success',
+          isLoading: org.isLoading,
+          visible: org.canReadLocations,
+        },
+        {
+          id: 'roles',
+          title: 'Roles',
+          value: org.rolesCount,
+          categoryLabel: 'ACCESS CONTROL',
+          icon: KeyRound,
+          to: '/settings/roles',
+          tone: 'neutral',
+          isLoading: org.isLoading,
+          visible: org.canReadRoles,
+        },
+      ],
+    },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-border/70 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/25">
-            <Shield className="h-4 w-4" />
-          </div>
-          <h2 className="font-display text-sm font-bold tracking-tight text-foreground uppercase">
-            System &amp; Organization Governance
-          </h2>
-        </div>
-        <span className="rounded-full bg-primary/10 border border-primary/25 px-2.5 py-0.5 font-mono text-[10px] font-bold text-primary uppercase tracking-wider">
-          Admin Console
-        </span>
-      </div>
+    <section aria-label="Admin Operations Overview" className="space-y-6">
+      <OperationsHighlightRow ops={ops} org={org} variant="admin" />
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        {/* Metric 1 */}
-        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total User Accounts
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 group-hover:scale-110 transition-transform">
-              <Users className="h-4.5 w-4.5" />
-            </div>
-          </div>
-          <div className="font-display text-3xl font-extrabold text-foreground tracking-tight">
-            {isLoading ? (
-              <span className="inline-block h-8 w-12 rounded bg-muted animate-pulse" />
-            ) : (
-              usersCount
-            )}
-          </div>
-          <div className="flex items-center justify-between pt-1 border-t border-border/40">
-            <p className="text-[11px] text-muted-foreground">Provisioned employees &amp; admins</p>
-            <Link to="/users" className="text-primary hover:text-primary/80 transition-colors">
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
+      <GroupedOverviewSection title="Maintenance & System Overview" groups={groups} />
 
-        {/* Metric 2 */}
-        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Operational Teams
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent border border-accent/20 group-hover:scale-110 transition-transform">
-              <Users className="h-4.5 w-4.5" />
-            </div>
-          </div>
-          <div className="font-display text-3xl font-extrabold text-foreground tracking-tight">
-            {isLoading ? (
-              <span className="inline-block h-8 w-12 rounded bg-muted animate-pulse" />
-            ) : (
-              teamsCount
-            )}
-          </div>
-          <div className="flex items-center justify-between pt-1 border-t border-border/40">
-            <p className="text-[11px] text-muted-foreground">Active maintenance teams</p>
-            <Link to="/teams" className="text-accent hover:text-accent/80 transition-colors">
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
+      <ModuleDonutRow ops={ops} includeAssets includeInventory />
 
-        {/* Metric 3 */}
-        <div className="relative group overflow-hidden rounded-lg border border-border bg-card p-6 space-y-3 shadow-card hover:shadow-card-hover transition-all">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Configured Shifts
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning/10 text-warning border border-warning/20 group-hover:scale-110 transition-transform">
-              <Clock className="h-4.5 w-4.5" />
-            </div>
-          </div>
-          <div className="font-display text-3xl font-extrabold text-foreground tracking-tight">
-            {isLoading ? (
-              <span className="inline-block h-8 w-12 rounded bg-muted animate-pulse" />
-            ) : (
-              shiftsCount
-            )}
-          </div>
-          <div className="flex items-center justify-between pt-1 border-t border-border/40">
-            <p className="text-[11px] text-muted-foreground">Global operating shift windows</p>
-            <Link to="/settings?tab=profile" className="text-warning hover:text-warning/80 transition-colors">
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Admin Action Shortcuts */}
-      <div className="rounded-lg border border-border bg-card p-6 space-y-4 shadow-card">
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Governance &amp; Access Controls
-          </div>
-          <span className="text-[11px] font-mono text-muted-foreground">Direct Shortcuts</span>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          {canInvite && (
-            <Button variant="primary" size="sm" asChild className="rounded-md shadow-glow-sm">
-            <Link to="/users?tab=invitations">
-              <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-              Invite Employee
-            </Link>
-            </Button>
-          )}
-          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/users">
-              <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
-              User Directory
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/teams">
-              <Users className="mr-1.5 h-3.5 w-3.5 text-accent" />
-              Teams &amp; Members
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild className="rounded-md hover:shadow-card-hover">
-            <Link to="/settings">
-              <KeyRound className="mr-1.5 h-3.5 w-3.5" />
-              Platform Settings
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </div>
+      {(ops.canReadWorkOrders || ops.canReadAssets) && <OperationalBreakdownPanel ops={ops} />}
+    </section>
   );
 }
