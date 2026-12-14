@@ -328,7 +328,15 @@ describe('Stage S6 — Work Orders Register & PM Planner Corrections', () => {
     renderWithProviders(<WorkOrdersPage />);
     expect(screen.getByRole('tab', { name: 'All Work Orders' })).toBeInTheDocument();
     expect(screen.getByTestId('work-orders-list-view')).toBeInTheDocument();
+    expect(screen.getByTestId('work-orders-table-scroll')).toBeInTheDocument();
+    expect(screen.getByTestId('work-orders-pagination')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Work Order' })).toBeInTheDocument();
     expect(screen.getByText('WO-000001')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+    expect(mockUseWorkOrdersListQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort_by: 'title', sort_dir: 'asc', page: 1 }),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Grid' }));
     expect(screen.getByTestId('work-orders-grid-view')).toBeInTheDocument();

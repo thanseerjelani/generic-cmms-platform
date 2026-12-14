@@ -1,6 +1,7 @@
 export interface InventoryToolTab {
   id: string;
   label: string;
+  count?: number;
 }
 
 export function InventoryToolTabs({
@@ -28,7 +29,17 @@ export function InventoryToolTabs({
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            {tab.label}
+            <span className="inline-flex items-center gap-1.5">
+              {tab.label}
+              {tab.count ? (
+                <span
+                  className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white"
+                  data-testid={`inventory-tab-count-${tab.id}`}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </span>
           </button>
         );
       })}

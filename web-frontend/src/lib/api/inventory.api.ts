@@ -410,10 +410,19 @@ export const inventoryApi = {
     return res.data;
   },
 
-  async returnStockRequest(requestId: string, quantity?: number): Promise<StockRequest> {
+  async returnStockRequest(
+    requestId: string,
+    payload: { quantity: number; remarks?: string | null }
+  ): Promise<StockRequest> {
     const res = await apiClient.post<StockRequest>(`/inventory/requests/${requestId}/return`, {
-      quantity: quantity ?? null,
+      quantity: payload.quantity,
+      remarks: payload.remarks ?? null,
     });
+    return res.data;
+  },
+
+  async collectStockRequest(requestId: string): Promise<StockRequest> {
+    const res = await apiClient.post<StockRequest>(`/inventory/requests/${requestId}/collect`);
     return res.data;
   },
 };

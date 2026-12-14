@@ -51,6 +51,11 @@ class StockRequestService:
             return req.quantity
         return Decimal("0")
 
+    @staticmethod
+    def _pending_return(req: StockRequest) -> Decimal:
+        pending = (req.returned_quantity or Decimal("0")) - (req.collected_quantity or Decimal("0"))
+        return pending if pending > 0 else Decimal("0")
+
     async def _can_review(self, actor: User) -> bool:
         perms = await self.ac_repo.get_effective_permissions(actor.id)
         return INVENTORY_REQUESTS_REVIEW in perms
@@ -73,13 +78,22 @@ class StockRequestService:
             requested_by_name=_display_name(req.requested_by),
             quantity=req.quantity,
             returned_quantity=req.returned_quantity,
+            collected_quantity=req.collected_quantity,
+            pending_return_quantity=self._pending_return(req),
             remaining_quantity=self._remaining(req),
             status=req.status,  # type: ignore[arg-type]
             reviewed_by_user_id=req.reviewed_by_user_id,
             reviewed_by_name=_display_name(req.reviewed_by) if req.reviewed_by else None,
             review_note=req.review_note,
+            return_note=req.return_note,
+            returned_by_user_id=req.returned_by_user_id,
+            returned_by_name=_display_name(req.returned_by) if req.returned_by else None,
+            collected_by_user_id=req.collected_by_user_id,
+            collected_by_name=_display_name(req.collected_by) if req.collected_by else None,
             created_at=req.created_at,
             reviewed_at=req.reviewed_at,
+            returned_at=req.returned_at,
+            collected_at=req.collected_at,
             available_quantity=on_hand,
         )
 
@@ -88,6 +102,8 @@ class StockRequestService:
             selectinload(StockRequest.material).selectinload(Material.stock_balance),
             selectinload(StockRequest.requested_by),
             selectinload(StockRequest.reviewed_by),
+            selectinload(StockRequest.returned_by),
+            selectinload(StockRequest.collected_by),
         )
 
     async def _load(
@@ -275,25 +291,44 @@ class StockRequestService:
         if quantity <= 0 or quantity > remaining:
             raise ValidationError("Return quantity exceeds the remaining collected quantity.")
 
-        returned_after = (req.returned_quantity or Decimal("0")) + quantity
+        req.returned_quantity = (req.returned_quantity or Decimal("0")) + quantity
+        req.return_note = payload.remarks
+        req.returned_by_user_id = actor.id
+        req.returned_at = datetime.now(timezone.utc)
+        await self.session.commit()
+        loaded = await self._load(req.id, org_id)
+        return self._to_out(loaded)
+
+    async def collect_request(self, actor: User, request_id: UUID) -> StockRequestOut:
+        org_id = actor.organization_id
+        if org_id is None:
+            raise ValidationError("User is not associated with an organization.")
+        req = await self._load(request_id, org_id, for_update=True)
+        pending = self._pending_return(req)
+        if pending <= 0:
+            raise ConflictError("No returned quantity is waiting for collection.")
+        if req.status not in {"APPROVED", "RETURNED"}:
+            raise ConflictError("Only returned tools can be collected.")
+
+        collected_after = (req.collected_quantity or Decimal("0")) + pending
         await self.stock_service.return_stock(
             org_id,
             actor.id,
             StockReturnRequest(
                 material_id=req.material_id,
-                quantity=quantity,
-                reason=f"Returned inventory request {req.id}",
+                quantity=pending,
+                reason=f"Collected inventory request {req.id}",
                 reference_text=str(req.id),
-                idempotency_key=f"stock-request-return-{req.id}-{returned_after}",
+                idempotency_key=f"stock-request-collect-{req.id}-{collected_after}",
             ),
         )
         req = await self._load(request_id, org_id, for_update=True)
-        if req.status == "RETURNED":
+        if self._pending_return(req) <= 0 and (req.collected_quantity or Decimal("0")) >= collected_after:
             return self._to_out(req)
-        if req.status != "APPROVED":
-            raise ConflictError("Only accepted requests can be returned.")
-        req.returned_quantity = returned_after
-        if req.returned_quantity >= req.quantity:
+        req.collected_quantity = collected_after
+        req.collected_by_user_id = actor.id
+        req.collected_at = datetime.now(timezone.utc)
+        if req.collected_quantity >= req.quantity:
             req.status = "RETURNED"
         await self.session.commit()
         loaded = await self._load(req.id, org_id)

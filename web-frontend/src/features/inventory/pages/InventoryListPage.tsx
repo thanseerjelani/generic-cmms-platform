@@ -22,7 +22,6 @@ import { Button } from '@/components/ui/Button';
 import { MaterialCategoryManagerModal } from '@/features/inventory/components/dialogs/MaterialCategoryManagerModal';
 import { InventoryCategoryTree } from '@/features/inventory/components/InventoryCategoryTree';
 import {
-  InventoryPaginationBar,
   MaterialListTable,
 } from '@/features/inventory/components/MaterialListTable';
 import { InventoryToolTabs } from '@/features/inventory/components/InventoryToolTabs';
@@ -30,6 +29,7 @@ import { RequestedToolsReviewTab } from '@/features/inventory/components/Request
 import { TechnicianInventoryPage } from '@/features/inventory/pages/TechnicianInventoryPage';
 import {
   useApproveStockRequestMutation,
+  useCollectStockRequestMutation,
   useExportMaterialsMutation,
   useRejectStockRequestMutation,
 } from '@/features/inventory/hooks/useInventoryMutations';
@@ -97,6 +97,7 @@ function AdminInventoryListPage() {
   const requestedToolsQuery = useStockRequestsQuery({ page_size: 200 }, canReviewRequests);
   const approveMutation = useApproveStockRequestMutation();
   const rejectMutation = useRejectStockRequestMutation();
+  const collectMutation = useCollectStockRequestMutation();
   const exportMutation = useExportMaterialsMutation();
 
   const categories = categoriesQuery.data?.items ?? [];
@@ -163,6 +164,7 @@ function AdminInventoryListPage() {
           requests={requestedToolsQuery.data?.items ?? []}
           isLoading={requestedToolsQuery.isLoading}
           approvingId={approveMutation.isPending ? approveMutation.variables ?? null : null}
+          collectingId={collectMutation.isPending ? collectMutation.variables ?? null : null}
           onRefresh={() => void requestedToolsQuery.refetch()}
           onApprove={(requestId) => {
             void approveMutation
@@ -174,6 +176,12 @@ function AdminInventoryListPage() {
             void rejectMutation
               .mutateAsync({ requestId, reviewNote: remarks })
               .then(() => toast.success('Request rejected.'))
+              .catch((err) => toast.error(extractInventoryApiError(err)));
+          }}
+          onCollect={(requestId) => {
+            void collectMutation
+              .mutateAsync(requestId)
+              .then(() => toast.success('Return collected. Stock quantity updated.'))
               .catch((err) => toast.error(extractInventoryApiError(err)));
           }}
         />
@@ -428,9 +436,6 @@ function AdminInventoryListPage() {
                   const mat = materials.find((m) => m.id === id);
                   navigate(`/inventory/${encodeURIComponent(mat?.material_code || id)}`);
                 }}
-              />
-
-              <InventoryPaginationBar
                 page={page}
                 pageSize={pageSize}
                 total={totalMaterials}

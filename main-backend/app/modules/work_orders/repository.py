@@ -130,7 +130,13 @@ class WorkOrderRepository:
         assigned_only_user_id: UUID | None = None,
         assigned_only_team_ids: set[UUID] | None = None,
         sort_by: Literal[
-            "due_at", "created_at", "work_order_number", "priority", "status"
+            "due_at",
+            "created_at",
+            "work_order_number",
+            "priority",
+            "status",
+            "title",
+            "source_type",
         ] = "due_at",
         sort_dir: Literal["asc", "desc"] = "asc",
         page: int = 1,
@@ -263,6 +269,8 @@ class WorkOrderRepository:
             "work_order_number": WorkOrder.work_order_number,
             "priority": WorkOrder.priority,
             "status": WorkOrder.status,
+            "title": WorkOrder.title,
+            "source_type": WorkOrder.source_type,
         }
         sort_col = sort_col_map.get(sort_by, WorkOrder.due_at)
         primary_order = (

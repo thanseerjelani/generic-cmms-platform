@@ -1254,7 +1254,13 @@ class WorkOrderService:
         created_to: datetime | None = None,
         search: str | None = None,
         sort_by: Literal[
-            "due_at", "created_at", "work_order_number", "priority", "status"
+            "due_at",
+            "created_at",
+            "work_order_number",
+            "priority",
+            "status",
+            "title",
+            "source_type",
         ] = "due_at",
         sort_dir: Literal["asc", "desc"] = "asc",
         page: int = 1,

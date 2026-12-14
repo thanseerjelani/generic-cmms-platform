@@ -1056,7 +1056,7 @@ async def reject_stock_request(
     "/{request_id}/return",
     response_model=StockRequestOut,
     summary="Return accepted inventory request",
-    description="Technician returns collected tools. Stock is restored after return.",
+    description="Technician submits a tool return. Stock is restored only after admin collection.",
 )
 async def return_stock_request(
     request_id: UUID,
@@ -1064,8 +1064,23 @@ async def return_stock_request(
     current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_CREATE))],
     service: Annotated[StockRequestService, Depends(get_stock_request_service)],
 ) -> StockRequestOut:
-    """Return accepted tools and restore on-hand quantity."""
+    """Record a technician return without restoring stock yet."""
     return await service.return_request(current_user, request_id, payload)
+
+
+@request_router.post(
+    "/{request_id}/collect",
+    response_model=StockRequestOut,
+    summary="Collect a returned inventory request",
+    description="Admin collects a technician return and restores the returned quantity to stock.",
+)
+async def collect_stock_request(
+    request_id: UUID,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_REVIEW))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> StockRequestOut:
+    """Collect a pending return and restore on-hand quantity."""
+    return await service.collect_request(current_user, request_id)
 
 
 router.include_router(category_router)

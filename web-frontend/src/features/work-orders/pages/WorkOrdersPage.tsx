@@ -12,7 +12,12 @@ import { useNavigate } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
-import { TablePagination } from '@/components/ui/TablePagination';
+import {
+  SortableTableHeader,
+  TablePagination,
+  sortTableItems,
+  type SortDirection,
+} from '@/components/ui/TablePagination';
 import {
   usePmAssignableAssetsQuery,
   usePmAssignableTeamsQuery,
@@ -94,9 +99,10 @@ export function WorkOrdersPage() {
   const [dueTo, setDueTo] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [sortBy, setSortBy] = useState<WorkOrderSortBy>('created_at');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
+  const [localSortField, setLocalSortField] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
 
   const canReadAssets = permissions.includes('assets.read');
   const canReadUsers = permissions.includes('users.read');
@@ -147,6 +153,39 @@ export function WorkOrdersPage() {
 
   const listQuery = useWorkOrdersListQuery(queryParams);
   const items = listQuery.data?.items ?? [];
+  const visibleItems = useMemo(() => {
+    if (localSortField !== 'machine' && localSortField !== 'assignee') return items;
+    return sortTableItems(items, localSortField, sortDir, {
+      machine: (wo) => wo.asset_name || wo.asset_code || wo.asset_id,
+      assignee: (wo) =>
+        wo.assignee_name ||
+        (wo.active_assignment?.assignee_type === 'TEAM'
+          ? 'Team Assigned'
+          : wo.active_assignment?.assignee_type === 'USER'
+            ? 'Technician Assigned'
+            : 'Unassigned'),
+    });
+  }, [items, localSortField, sortDir]);
+
+  const handleHeaderSort = (field: WorkOrderSortBy | 'machine' | 'assignee') => {
+    if (field === 'machine' || field === 'assignee') {
+      if (localSortField === field) {
+        setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      } else {
+        setLocalSortField(field);
+        setSortDir('asc');
+      }
+      return;
+    }
+    setLocalSortField(null);
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortDir('asc');
+    }
+    setPage(1);
+  };
   const total = listQuery.data?.total ?? 0;
 
   const resetFilters = () => {
@@ -255,7 +294,8 @@ export function WorkOrdersPage() {
             aria-label="Sort work orders"
             value={`${sortBy}:${sortDir}`}
             onChange={(e) => {
-              const [col, dir] = e.target.value.split(':') as [WorkOrderSortBy, 'asc' | 'desc'];
+              const [col, dir] = e.target.value.split(':') as [WorkOrderSortBy, SortDirection];
+              setLocalSortField(null);
               setSortBy(col);
               setSortDir(dir);
               setPage(1);
@@ -454,72 +494,172 @@ export function WorkOrdersPage() {
             </p>
           </div>
         ) : viewMode === 'list' ? (
-          <div className="space-y-2.5" data-testid="work-orders-list-view">
-            {items.map((wo) => {
-              const assigneeLabel =
-                wo.assignee_name ||
-                (wo.active_assignment?.assignee_type === 'TEAM'
-                  ? 'Team Assigned'
-                  : wo.active_assignment?.assignee_type === 'USER'
-                    ? 'Technician Assigned'
-                    : 'Unassigned');
+          <div
+            className="overflow-hidden rounded-lg border border-border bg-card shadow-card"
+            data-testid="work-orders-list-view"
+          >
+            <div className="max-h-[500px] overflow-auto" data-testid="work-orders-table-scroll">
+              <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-sky-100">
+                  <tr className="bg-sky-100 text-xs font-semibold text-foreground">
+                    <th className="bg-sky-100 px-3 py-3">SI No</th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Work Order"
+                        active={localSortField === null && sortBy === 'work_order_number'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('work_order_number')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Title"
+                        active={localSortField === null && sortBy === 'title'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('title')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Machine"
+                        active={localSortField === 'machine'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('machine')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Status"
+                        active={localSortField === null && sortBy === 'status'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('status')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Priority"
+                        active={localSortField === null && sortBy === 'priority'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('priority')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Source"
+                        active={localSortField === null && sortBy === 'source_type'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('source_type')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Assignee"
+                        active={localSortField === 'assignee'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('assignee')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Due"
+                        active={localSortField === null && sortBy === 'due_at'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('due_at')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3">
+                      <SortableTableHeader
+                        label="Created"
+                        active={localSortField === null && sortBy === 'created_at'}
+                        direction={sortDir}
+                        onSort={() => handleHeaderSort('created_at')}
+                      />
+                    </th>
+                    <th className="bg-sky-100 px-3 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleItems.map((wo, index) => {
+                    const assigneeLabel =
+                      wo.assignee_name ||
+                      (wo.active_assignment?.assignee_type === 'TEAM'
+                        ? 'Team Assigned'
+                        : wo.active_assignment?.assignee_type === 'USER'
+                          ? 'Technician Assigned'
+                          : 'Unassigned');
 
-              return (
-                <div
-                  key={wo.id}
-                  tabIndex={0}
-                  role="button"
-                  onClick={() => navigate(`/work-orders/${wo.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/work-orders/${wo.id}`);
-                    }
-                  }}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card transition-all cursor-pointer hover:border-primary/40 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-ring sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">
-                        {wo.work_order_number}
-                      </span>
-                      <WorkOrderStatusBadge status={wo.status} />
-                      <span
-                        className={cn(
-                          'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
-                          getPriorityBadgeClass(wo.priority)
-                        )}
+                    return (
+                      <tr
+                        key={wo.id}
+                        tabIndex={0}
+                        role="button"
+                        onClick={() => navigate(`/work-orders/${wo.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/work-orders/${wo.id}`);
+                          }
+                        }}
+                        className="cursor-pointer border-t border-border hover:bg-muted/40"
                       >
-                        {wo.priority}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
-                        {formatSourceLabel(wo.source_type)} · {wo.work_type}
-                      </span>
-                    </div>
-
-                    <div className="truncate text-sm font-semibold text-foreground">{wo.title}</div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
-                      <span>
-                        Machine:{' '}
-                        <strong className="text-foreground">
+                        <td className="px-3 py-3">{(page - 1) * pageSize + index + 1}</td>
+                        <td className="px-3 py-3 font-mono text-xs font-bold text-primary">
+                          {wo.work_order_number}
+                        </td>
+                        <td className="px-3 py-3 font-medium text-foreground">{wo.title}</td>
+                        <td className="px-3 py-3 text-xs">
                           {wo.asset_name || wo.asset_id}
-                        </strong>
-                        {wo.asset_code ? ` (${wo.asset_code})` : ''}
-                      </span>
-                      <span>Assignee: {assigneeLabel}</span>
-                      <span>Due: {formatDateTime(wo.due_at)}</span>
-                      <span>Created: {formatDateTime(wo.created_at)}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-primary">
-                    <span>View</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </div>
-                </div>
-              );
-            })}
+                          {wo.asset_code ? ` (${wo.asset_code})` : ''}
+                        </td>
+                        <td className="px-3 py-3">
+                          <WorkOrderStatusBadge status={wo.status} />
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={cn(
+                              'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
+                              getPriorityBadgeClass(wo.priority)
+                            )}
+                          >
+                            {wo.priority}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-xs">
+                          {formatSourceLabel(wo.source_type)} · {wo.work_type}
+                        </td>
+                        <td className="px-3 py-3 text-xs">{assigneeLabel}</td>
+                        <td className="px-3 py-3 text-xs text-muted-foreground">
+                          {formatDateTime(wo.due_at)}
+                        </td>
+                        <td className="px-3 py-3 text-xs text-muted-foreground">
+                          {formatDateTime(wo.created_at)}
+                        </td>
+                        <td className="px-3 py-3 text-right text-xs font-medium text-primary">
+                          <span className="inline-flex items-center gap-1">
+                            View
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              disabled={listQuery.isFetching}
+              containerClassName="flex items-center justify-between border-t border-border px-4 py-3"
+              selectAriaLabel="Rows per page"
+              containerTestId="work-orders-pagination"
+            />
           </div>
         ) : (
           <div
@@ -599,19 +739,24 @@ export function WorkOrdersPage() {
           </div>
         )}
 
-        <div className="rounded-lg border border-border bg-card shadow-card overflow-hidden">
-          <TablePagination
-            page={page}
-            pageSize={pageSize}
-            total={total}
-            onPageChange={setPage}
-            onPageSizeChange={(nextSize) => {
-              setPageSize(nextSize);
-              setPage(1);
-            }}
-            disabled={listQuery.isFetching}
-          />
-        </div>
+        {viewMode === 'grid' && items.length > 0 && (
+          <div className="rounded-lg border border-border bg-card shadow-card overflow-hidden">
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              disabled={listQuery.isFetching}
+              containerClassName="flex items-center justify-between px-4 py-3"
+              selectAriaLabel="Rows per page"
+              containerTestId="work-orders-pagination"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

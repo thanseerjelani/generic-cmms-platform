@@ -37,7 +37,9 @@ export type WorkOrderSortBy =
   | 'created_at'
   | 'work_order_number'
   | 'priority'
-  | 'status';
+  | 'status'
+  | 'title'
+  | 'source_type';
 
 export interface WorkOrderAssignment {
   id: string;

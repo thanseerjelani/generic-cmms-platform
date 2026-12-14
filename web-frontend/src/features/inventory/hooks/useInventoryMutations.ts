@@ -362,7 +362,23 @@ export function useRejectStockRequestMutation() {
 export function useReturnStockRequestMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (requestId: string) => inventoryApi.returnStockRequest(requestId),
+    mutationFn: ({
+      requestId,
+      quantity,
+      remarks,
+    }: {
+      requestId: string;
+      quantity: number;
+      remarks?: string | null;
+    }) => inventoryApi.returnStockRequest(requestId, { quantity, remarks }),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useCollectStockRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) => inventoryApi.collectStockRequest(requestId),
     onSuccess: () => invalidateStockRequestViews(queryClient),
   });
 }
