@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Play,
@@ -50,6 +51,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const { hasPermission } = useAuthStore();
   const canReadWorkOrders = hasPermission('work_orders.read');
   const canStartWork = hasPermission('work_orders.start');
+  const canViewPm = hasPermission('pm.occurrences.view');
 
   const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('READY');
   const [searchInput, setSearchInput] = useState('');
@@ -232,7 +234,15 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canViewPm && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/pm/assignments">
+                <CalendarClock className="mr-1.5 h-3.5 w-3.5 text-info" />
+                PM Schedule
+              </Link>
+            </Button>
+          )}
           {canViewTeams && (
             <Button variant="outline" size="sm" asChild>
               <Link to="/teams">
@@ -269,8 +279,8 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-info/50',
-                queueTab === 'IN_PROGRESS' ? 'border-info ring-1 ring-info/30' : 'border-border'
+                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-info/50',
+                queueTab === 'IN_PROGRESS' ? 'border-info ring-1 ring-info/30' : 'border-foreground/25 dark:border-border'
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -289,8 +299,8 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-primary/50',
-                queueTab === 'READY' ? 'border-primary ring-1 ring-primary/30' : 'border-border'
+                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-primary/50',
+                queueTab === 'READY' ? 'border-primary ring-1 ring-primary/30' : 'border-foreground/25 dark:border-border'
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -309,10 +319,10 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-destructive/50',
+                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-destructive/50',
                 queueTab === 'OVERDUE'
                   ? 'border-destructive ring-1 ring-destructive/30'
-                  : 'border-border'
+                  : 'border-foreground/25 dark:border-border'
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -331,8 +341,8 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-success/50',
-                queueTab === 'COMPLETED' ? 'border-success ring-1 ring-success/30' : 'border-border'
+                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-success/50',
+                queueTab === 'COMPLETED' ? 'border-success ring-1 ring-success/30' : 'border-foreground/25 dark:border-border'
               )}
             >
               <div className="flex items-center justify-between text-xs text-muted-foreground">
