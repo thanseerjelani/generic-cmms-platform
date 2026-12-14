@@ -291,6 +291,7 @@ export const AssetForm: React.FC<AssetFormProps> = ({
           selectedParentId={selectedLocation?.id ?? null}
           allowRootSelection={false}
           allowedStatuses={['ACTIVE']}
+          leafOnly
           title="Select Asset Location"
         />
       )}

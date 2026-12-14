@@ -125,7 +125,12 @@ class TestDocumentRouterHandlers:
             total_storage_bytes=209715,
         )
 
-        with patch.object(DocumentService, "get_summary", new=AsyncMock(return_value=expected)):
+        with (
+            patch.object(DocumentService, "get_summary", new=AsyncMock(return_value=expected)),
+            patch.object(
+                DocumentService, "assigned_only_user_id", new=AsyncMock(return_value=None)
+            ),
+        ):
             result = _run_coro(get_documents_summary(db=mock_db, current_user=user))  # type: ignore[arg-type]
 
         assert result.total_documents == 4
@@ -237,7 +242,12 @@ class TestDocumentRouterHandlers:
         user = SimpleNamespace(id=uuid4(), organization_id=org_id, full_name="Suzi")
 
         mock_list = AsyncMock(return_value=([], 0))
-        with patch.object(DocumentService, "list_documents", new=mock_list):
+        with (
+            patch.object(DocumentService, "list_documents", new=mock_list),
+            patch.object(
+                DocumentService, "assigned_only_user_id", new=AsyncMock(return_value=None)
+            ),
+        ):
             res = _run_coro(
                 list_documents(
                     db=mock_db,

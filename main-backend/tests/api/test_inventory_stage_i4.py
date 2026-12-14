@@ -734,15 +734,34 @@ async def test_stage_i4_rbac_admin_manager_access_and_denied_roles(
             )
         ).status_code == 204
 
-    # Unauthorized roles receive 403 across all Stage I-4 endpoints
+    # Supervisors remain denied. Technicians may read catalogue relationships
+    # after materials.view is granted, but cannot mutate links or documents.
     dummy_id = str(uuid4())
+    sup_headers = {"Authorization": f"Bearer {sup_token}"}
+    tech_headers = {"Authorization": f"Bearer {tech_token}"}
+    assert (
+        await real_db_client.get(
+            f"/api/v1/inventory/materials/{mat_id}/compatible-assets", headers=sup_headers
+        )
+    ).status_code == 403
+    assert (
+        await real_db_client.get(
+            f"/api/v1/inventory/materials/{mat_id}/documents", headers=sup_headers
+        )
+    ).status_code == 403
+    assert (
+        await real_db_client.get(
+            f"/api/v1/inventory/materials/{mat_id}/compatible-assets", headers=tech_headers
+        )
+    ).status_code == 200
+    assert (
+        await real_db_client.get(
+            f"/api/v1/inventory/materials/{mat_id}/documents", headers=tech_headers
+        )
+    ).status_code == 200
+
     for denied_token in (sup_token, tech_token):
         dh = {"Authorization": f"Bearer {denied_token}"}
-        assert (
-            await real_db_client.get(
-                f"/api/v1/inventory/materials/{mat_id}/compatible-assets", headers=dh
-            )
-        ).status_code == 403
         assert (
             await real_db_client.post(
                 f"/api/v1/inventory/materials/{mat_id}/compatible-assets",
@@ -764,11 +783,6 @@ async def test_stage_i4_rbac_admin_manager_access_and_denied_roles(
             )
         ).status_code == 403
         assert (
-            await real_db_client.get(
-                f"/api/v1/inventory/materials/{mat_id}/documents", headers=dh
-            )
-        ).status_code == 403
-        assert (
             await real_db_client.post(
                 f"/api/v1/inventory/materials/{mat_id}/documents",
                 files={"file": ("denied.pdf", VALID_PDF_BYTES, "application/pdf")},
@@ -785,9 +799,9 @@ async def test_stage_i4_rbac_admin_manager_access_and_denied_roles(
         assert (
             await real_db_client.get(
                 f"/api/v1/inventory/materials/{mat_id}/documents/{dummy_id}/content",
-                headers=dh,
+                headers=sup_headers if denied_token == sup_token else tech_headers,
             )
-        ).status_code == 403
+        ).status_code == (403 if denied_token == sup_token else 404)
         assert (
             await real_db_client.delete(
                 f"/api/v1/inventory/materials/{mat_id}/documents/{dummy_id}",

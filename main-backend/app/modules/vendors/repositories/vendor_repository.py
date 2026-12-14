@@ -65,6 +65,24 @@ class VendorRepository:
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
 
+    async def get_by_email(self, email: str, organization_id: UUID) -> Vendor | None:
+        """Fetch a vendor by email (case-insensitive) scoped to an organization."""
+        stmt = select(Vendor).where(
+            func.lower(Vendor.email) == email.strip().lower(),
+            Vendor.organization_id == organization_id,
+        )
+        res = await self.session.execute(stmt)
+        return res.scalar_one_or_none()
+
+    async def get_by_phone(self, phone: str, organization_id: UUID) -> Vendor | None:
+        """Fetch a vendor by phone (exact trimmed match) scoped to an organization."""
+        stmt = select(Vendor).where(
+            Vendor.phone == phone.strip(),
+            Vendor.organization_id == organization_id,
+        )
+        res = await self.session.execute(stmt)
+        return res.scalar_one_or_none()
+
     async def get_next_vendor_code(self, organization_id: UUID) -> str:
         """Generate the next sequential VND-XXXX code for an organization."""
         stmt = select(Vendor.vendor_code).where(Vendor.organization_id == organization_id)

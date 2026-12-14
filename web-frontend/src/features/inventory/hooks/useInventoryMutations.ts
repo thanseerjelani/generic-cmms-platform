@@ -323,3 +323,46 @@ export function useExportMaterialsMutation() {
       inventoryApi.exportMaterialsCsv(params),
   });
 }
+
+function invalidateStockRequestViews(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.stockRequests() });
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.materials() });
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.summary() });
+}
+
+export function useCreateStockRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      material_id: string;
+      quantity: number;
+      purpose_of_use?: string | null;
+    }) => inventoryApi.createStockRequest(payload),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useApproveStockRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) => inventoryApi.approveStockRequest(requestId),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useRejectStockRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ requestId, reviewNote }: { requestId: string; reviewNote: string }) =>
+      inventoryApi.rejectStockRequest(requestId, reviewNote),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useReturnStockRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) => inventoryApi.returnStockRequest(requestId),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}

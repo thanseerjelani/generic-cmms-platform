@@ -251,8 +251,8 @@ class AssetService:
         cfg = cfg_res.scalar_one_or_none()
 
         mandatory_site = cfg.mandatory_site_for_assets if cfg else False
-        # Assets may be linked to any active location node (Plant, Area, Building, Floor, Zone, Room)
-        only_leaf = False
+        # Assets may only be linked to leaf locations (no active child locations).
+        only_leaf = True
 
         if location_id is None:
             if mandatory_site:
@@ -284,7 +284,8 @@ class AssetService:
             child_count_res = await self.repo.session.execute(child_count_stmt)
             if child_count_res.scalar_one() > 0:
                 raise LocationLeafRequiredError(
-                    "Organization policy requires assets to be assigned to leaf locations only."
+                    "Assets can only be assigned to leaf locations "
+                    "(locations with no active child locations)."
                 )
 
         return loc

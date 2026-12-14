@@ -204,6 +204,7 @@ class MaterialListItemOut(BaseModel):
     material_type: MaterialType
     category: MaterialCategorySummary
     unit_of_measure: UomSummary
+    dimensions: str | None = None
     on_hand_quantity: Decimal
     minimum_quantity: Decimal | None = None
     maximum_quantity: Decimal | None = None

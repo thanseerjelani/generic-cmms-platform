@@ -1,7 +1,7 @@
 """supervisor_pm_assignment_permissions
 
-Revision ID: 0041
-Revises: 0040
+Revision ID: 0047
+Revises: 0046
 Create Date: 2026-12-11 14:15:00.000000
 
 Grant PM assignment creation, activation, and pause permissions to the
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0041"
-down_revision: str | Sequence[str] | None = "0040"
+revision: str = "0047"
+down_revision: str | Sequence[str] | None = "0046"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

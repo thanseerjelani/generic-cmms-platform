@@ -96,6 +96,14 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                 </th>
                 <th className="px-4 py-3 bg-card">
                   <SortableTableHeader
+                    label="Qty"
+                    active={sortField === 'on_hand_quantity'}
+                    direction={sortDir}
+                    onSort={() => handleSort('on_hand_quantity')}
+                  />
+                </th>
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
                     label="Unit"
                     active={sortField === 'unit'}
                     direction={sortDir}
@@ -140,6 +148,12 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
               </td>
               <td className="px-4 py-3 font-medium text-foreground">{mat.material_name}</td>
               <td className="px-4 py-3 text-xs text-foreground">{mat.category.name}</td>
+              <td
+                className="px-4 py-3 font-mono text-xs font-semibold tabular-nums text-foreground"
+                data-testid={`material-qty-${mat.material_code}`}
+              >
+                {formatQuantity(mat.on_hand_quantity, mat.unit_of_measure.decimal_precision)}
+              </td>
               <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                 {mat.unit_of_measure.code}
               </td>

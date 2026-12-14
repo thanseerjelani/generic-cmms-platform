@@ -1,7 +1,7 @@
 """revoke_technician_checklist_permissions
 
-Revision ID: 0043
-Revises: 0042
+Revision ID: 0049
+Revises: 0048
 Create Date: 2026-12-11 18:05:00.000000
 
 Revoke checklists.* permissions from the built-in TECHNICIAN system role so
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0043"
-down_revision: str | Sequence[str] | None = "0042"
+revision: str = "0049"
+down_revision: str | Sequence[str] | None = "0048"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

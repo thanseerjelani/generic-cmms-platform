@@ -262,6 +262,25 @@ async def retire_checklist_template(
     )
 
 
+@router.post(
+    "/checklist-templates/{template_id}/restore",
+    response_model=ChecklistTemplateDetailOut,
+    summary="Restore a retired checklist template back to active",
+)
+async def restore_checklist_template(
+    template_id: UUID,
+    user: Annotated[User, Depends(require_permission(CHECKLISTS_TEMPLATES_RETIRE))],
+    service: Annotated[ChecklistTemplateService, Depends(get_checklist_template_service)],
+) -> ChecklistTemplateDetailOut:
+    """Re-activate a retired template and restore its latest published/draft versions."""
+    org_id = _require_organization_id(user)
+    return await service.restore_template(
+        organization_id=org_id,
+        actor_user_id=user.id,
+        template_id=template_id,
+    )
+
+
 @router.get(
     "/checklist-templates/{template_id}/versions",
     response_model=ChecklistTemplateVersionListResponse,

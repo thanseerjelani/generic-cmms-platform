@@ -14,6 +14,7 @@ import {
 import { assetsApi } from '@/lib/api/assets.api';
 import { documentsApi } from '@/lib/api/documents.api';
 import { usersApi } from '@/lib/api/users.api';
+import { vendorsApi } from '@/lib/api/vendors.api';
 import { useAuthStore } from '@/store/auth.store';
 
 vi.mock('@/lib/api/documents.api', () => ({
@@ -37,6 +38,12 @@ vi.mock('@/lib/api/assets.api', () => ({
 vi.mock('@/lib/api/users.api', () => ({
   usersApi: {
     listUsers: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/api/vendors.api', () => ({
+  vendorsApi: {
+    listVendors: vi.fn(),
   },
 }));
 
@@ -93,7 +100,8 @@ const sampleDocuments = [
     uploaded_by_name: 'Suzi',
     assigned_user_id: 'user-1',
     assigned_user_name: 'Suzi',
-    vendor_id: null,
+    vendor_id: 'vendor-1',
+    vendor_name: 'Acme Supplies',
     related_assets: [{ id: 'asset-1', asset_code: 'AST-001', name: 'Micron' }],
     created_at: '2026-12-01T11:00:00Z',
     updated_at: '2026-12-01T11:00:00Z',
@@ -142,9 +150,29 @@ describe('DocumentsPage', () => {
           'documents.delete',
           'assets.read',
           'users.read',
+          'vendors.read',
         ].includes(perm),
     });
 
+    vi.mocked(vendorsApi.listVendors).mockResolvedValue([
+      {
+        id: 'vendor-1',
+        organization_id: 'org-1',
+        vendor_code: 'VEN-001',
+        name: 'Acme Supplies',
+        contact_person: 'Pat',
+        email: 'pat@acme.example',
+        phone: '555-0100',
+        address: '1 Plant Rd',
+        city: 'Pune',
+        state: 'MH',
+        country: 'India',
+        postal_code: '411001',
+        is_active: true,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ]);
     vi.mocked(documentsApi.getSummary).mockResolvedValue(sampleSummary);
     vi.mocked(documentsApi.listDocuments).mockResolvedValue({
       items: sampleDocuments,
@@ -209,6 +237,8 @@ describe('DocumentsPage', () => {
     expect(screen.getByText('10601831_OP10_1_v1.0')).toBeInTheDocument();
     expect(screen.getByText('Inspection_Report_106-0003-3_OP20')).toBeInTheDocument();
     expect(screen.getByText('Micron')).toBeInTheDocument();
+    expect(screen.getByText('Vendor')).toBeInTheDocument();
+    expect(screen.getByText('Acme Supplies')).toBeInTheDocument();
 
     // Preview icon button next to download opens preview modal
     expect(screen.getByTestId('document-view-btn-doc-1')).toBeInTheDocument();
@@ -223,6 +253,36 @@ describe('DocumentsPage', () => {
     expect(screen.getByTestId('doc-summary-cards-selector-btn')).toHaveTextContent(
       'Summary Cards (3 visible)'
     );
+  });
+
+  it('technician lists only documents assigned to the logged-in user', async () => {
+    useAuthStore.getState().setSession(
+      {
+        id: 'tech-ram',
+        user_code: 'TECH-01',
+        organization_id: 'org-1',
+        email: 'ram@plant.com',
+        full_name: 'Ram',
+        status: 'ACTIVE',
+        roles: ['TECHNICIAN'],
+        effective_permissions: ['documents.read'],
+      },
+      'token-tech',
+      ['documents.read']
+    );
+    useAuthStore.setState({
+      hasPermission: (perm: string) => perm === 'documents.read',
+    });
+
+    renderWithQueryClient(<DocumentsPage />);
+
+    await waitFor(() => {
+      expect(documentsApi.listDocuments).toHaveBeenCalled();
+    });
+    expect(vi.mocked(documentsApi.listDocuments).mock.calls[0]?.[0]).toMatchObject({
+      assigned_user_id: 'tech-ram',
+    });
+    expect(screen.queryByTestId('open-upload-document-btn')).not.toBeInTheDocument();
   });
 
   it('opens ConfirmDialog when deleting a document from the overflow menu', async () => {
@@ -266,6 +326,25 @@ describe('UploadDocumentModal', () => {
       page_size: 100,
       total_pages: 1,
     });
+    vi.mocked(vendorsApi.listVendors).mockResolvedValue([
+      {
+        id: 'vendor-1',
+        organization_id: 'org-1',
+        vendor_code: 'VEN-001',
+        name: 'Acme Supplies',
+        contact_person: 'Pat',
+        email: 'pat@acme.example',
+        phone: '555-0100',
+        address: '1 Plant Rd',
+        city: 'Pune',
+        state: 'MH',
+        country: 'India',
+        postal_code: '411001',
+        is_active: true,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ]);
     vi.mocked(usersApi.listUsers).mockResolvedValue({
       items: [
         {
@@ -299,9 +378,7 @@ describe('UploadDocumentModal', () => {
     // Verify key screenshot elements are present
     expect(screen.getByTestId('upload-file-input')).toHaveAttribute('multiple');
     expect(screen.getByTestId('upload-description-counter')).toHaveTextContent('0/100');
-    expect(screen.getByTestId('upload-related-vendor-disabled')).toHaveTextContent(
-      'No vendors available'
-    );
+    expect(screen.getByTestId('upload-related-vendor-trigger')).toBeInTheDocument();
 
     // Select 2 files in one picker action
     const file1 = new File(['%PDF-1.4'], 'OP10_Spec.pdf', { type: 'application/pdf' });
@@ -332,6 +409,12 @@ describe('UploadDocumentModal', () => {
     });
     await user.click(screen.getByText('Suzi'));
 
+    await user.click(screen.getByTestId('upload-related-vendor-trigger'));
+    await waitFor(() => {
+      expect(screen.getByText('Acme Supplies')).toBeInTheDocument();
+    });
+    await user.click(screen.getByText('Acme Supplies'));
+
     await user.type(screen.getByTestId('upload-tags-input'), 'sop, batch');
 
     await user.click(screen.getByTestId('upload-submit-btn'));
@@ -345,6 +428,7 @@ describe('UploadDocumentModal', () => {
           tags: ['sop', 'batch'],
           related_asset_ids: ['asset-1'],
           assigned_user_id: 'user-1',
+          vendor_id: 'vendor-1',
         })
       );
       expect(onClose).toHaveBeenCalled();

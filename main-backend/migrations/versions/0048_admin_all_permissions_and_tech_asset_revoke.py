@@ -1,7 +1,7 @@
 """admin_all_permissions_and_tech_asset_revoke
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0048
+Revises: 0047
 Create Date: 2026-12-11 16:45:00.000000
 
 - Grant all existing permissions in core.permissions to the built-in ADMIN system role
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0042"
-down_revision: str | Sequence[str] | None = "0041"
+revision: str = "0048"
+down_revision: str | Sequence[str] | None = "0047"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

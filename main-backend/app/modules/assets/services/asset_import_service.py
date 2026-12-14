@@ -429,8 +429,8 @@ class AssetImportService:
         cfg_res = await self.session.execute(cfg_stmt)
         cfg = cfg_res.scalar_one_or_none()
         mandatory_site = cfg.mandatory_site_for_assets if cfg else False
-        # Assets may be linked to any active location node (Plant, Area, Building, Floor, Zone, Room)
-        only_leaf = False
+        # Assets may only be linked to leaf locations (no active child locations).
+        only_leaf = True
         scoped_ids = await self.location_repo.get_scoped_location_ids(user_id)
 
         # Batched reference lookups

@@ -9,6 +9,7 @@ from app.modules.inventory.models.material_compatible_asset import MaterialCompa
 from app.modules.inventory.models.material_document import MaterialDocument
 from app.modules.inventory.models.stock_balance import StockBalance
 from app.modules.inventory.models.stock_policy import StockPolicy
+from app.modules.inventory.models.stock_request import StockRequest
 from app.modules.inventory.models.unit_of_measure import UnitOfMeasure
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "MaterialDocument",
     "StockBalance",
     "StockPolicy",
+    "StockRequest",
     "UnitOfMeasure",
 ]

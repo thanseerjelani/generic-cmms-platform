@@ -420,9 +420,15 @@ async def test_rbac_admin_manager_grants_boundaries_and_legacy_compatibility(
         technician_perms = await _role_perms("TECHNICIAN")
 
         expected_granular = set(ALL_GRANULAR_INVENTORY_PERMISSIONS)
+        technician_view_grants = {
+            "inventory.materials.view",
+            "inventory.stock.view",
+            "inventory.requests.create",
+        }
 
         assert expected_granular.issubset(admin_perms)
         assert expected_granular.issubset(manager_perms)
+        assert technician_view_grants.issubset(technician_perms)
 
         assert "organization.settings.manage" in admin_perms
         assert "rbac.roles.manage" in admin_perms
@@ -439,7 +445,8 @@ async def test_rbac_admin_manager_grants_boundaries_and_legacy_compatibility(
         assert "inventory.issue" not in technician_perms
 
         assert expected_granular.isdisjoint(supervisor_perms)
-        assert expected_granular.isdisjoint(technician_perms)
+        assert (expected_granular - technician_view_grants).isdisjoint(technician_perms)
+        assert "inventory.requests.review" not in technician_perms
 
     await engine.dispose()
 

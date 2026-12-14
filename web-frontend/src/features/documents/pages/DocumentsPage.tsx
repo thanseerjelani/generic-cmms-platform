@@ -32,6 +32,7 @@ import { DocumentDetailModal } from '@/features/documents/components/dialogs/Doc
 import { EditDocumentModal } from '@/features/documents/components/dialogs/EditDocumentModal';
 import { UploadDocumentModal } from '@/features/documents/components/dialogs/UploadDocumentModal';
 import { useDeleteDocumentMutation } from '@/features/documents/hooks/useDocumentMutations';
+import { useDocumentVendorOptionsQuery } from '@/features/documents/hooks/useDocumentPickerOptions';
 import {
   useDocumentsQuery,
   useDocumentSummaryQuery,
@@ -50,10 +51,13 @@ import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
 
 export function DocumentsPage() {
-  const { hasPermission } = useAuthStore();
+  const { user, hasPermission, hasAnyRole } = useAuthStore();
   const canCreate = hasPermission('documents.create');
   const canUpdate = hasPermission('documents.update');
   const canDelete = hasPermission('documents.delete');
+  /** Technicians only see documents assigned to them. */
+  const isTechnicianScoped =
+    hasAnyRole(['TECHNICIAN']) && !hasAnyRole(['ADMIN', 'MANAGER', 'SUPERVISOR']);
 
   // Local UI state
   const [searchInput, setSearchInput] = useState('');
@@ -90,15 +94,34 @@ export function DocumentsPage() {
       scope,
       page,
       page_size: pageSize,
+      ...(isTechnicianScoped && user?.id ? { assigned_user_id: user.id } : {}),
     }),
-    [debouncedSearch, documentType, scope, page, pageSize]
+    [debouncedSearch, documentType, scope, page, pageSize, isTechnicianScoped, user?.id]
   );
 
   const documentsQuery = useDocumentsQuery(queryParams);
   const summaryQuery = useDocumentSummaryQuery();
+  const vendorsQuery = useDocumentVendorOptionsQuery(true);
   const deleteMutation = useDeleteDocumentMutation();
 
-  const documents = documentsQuery.data?.items ?? [];
+  const vendorNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const vendor of vendorsQuery.data ?? []) {
+      map.set(vendor.id, vendor.name);
+    }
+    return map;
+  }, [vendorsQuery.data]);
+
+  const documents = useMemo(
+    () =>
+      (documentsQuery.data?.items ?? []).map((doc) => ({
+        ...doc,
+        vendor_name:
+          doc.vendor_name ||
+          (doc.vendor_id ? vendorNameById.get(doc.vendor_id) ?? null : null),
+      })),
+    [documentsQuery.data?.items, vendorNameById]
+  );
   const total = documentsQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -270,7 +293,9 @@ export function DocumentsPage() {
           <p className="mt-1 max-w-sm text-xs text-muted-foreground">
             {debouncedSearch || hasActiveFilters
               ? 'Try adjusting your search query or clearing active filters.'
-              : 'Upload your first document or select multiple files to get started.'}
+              : isTechnicianScoped
+                ? 'No documents have been assigned to you yet.'
+                : 'Upload your first document or select multiple files to get started.'}
           </p>
           <div className="mt-4 flex items-center gap-2">
             {(debouncedSearch || hasActiveFilters) && (

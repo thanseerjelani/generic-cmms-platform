@@ -211,7 +211,8 @@ async def get_documents_summary(
         raise ValidationError("User is not associated with an organization.")
 
     service = DocumentService(db)
-    return await service.get_summary(org_id)
+    assigned_only = await service.assigned_only_user_id(current_user)
+    return await service.get_summary(org_id, assigned_only_user_id=assigned_only)
 
 
 @router.get(
@@ -241,13 +242,14 @@ async def list_documents(
         raise ValidationError("User is not associated with an organization.")
 
     service = DocumentService(db)
+    assigned_only = await service.assigned_only_user_id(current_user)
     documents, total = await service.list_documents(
         organization_id=org_id,
         category=category,
         search=search,
         document_type=document_type,
         asset_id=asset_id,
-        assigned_user_id=assigned_user_id,
+        assigned_user_id=assigned_only if assigned_only is not None else assigned_user_id,
         scope=scope,
         page=page,
         page_size=page_size,
@@ -274,7 +276,10 @@ async def get_document(
         raise ValidationError("User is not associated with an organization.")
 
     service = DocumentService(db)
-    document = await service.get_document(document_id, org_id)
+    assigned_only = await service.assigned_only_user_id(current_user)
+    document = await service.get_document(
+        document_id, org_id, assigned_only_user_id=assigned_only
+    )
     return service.to_document_out(document)
 
 
@@ -294,7 +299,10 @@ async def download_document(
         raise ValidationError("User is not associated with an organization.")
 
     service = DocumentService(db)
-    document = await service.get_document_for_download(document_id, org_id)
+    assigned_only = await service.assigned_only_user_id(current_user)
+    document = await service.get_document_for_download(
+        document_id, org_id, assigned_only_user_id=assigned_only
+    )
 
     file_data = document.file_object.content.binary_data
     content_type = document.file_object.content_type

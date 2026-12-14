@@ -187,23 +187,21 @@ export const LocationLinkedAssetsTable: React.FC<LocationLinkedAssetsTableProps>
                     onSort={() => handleSort('criticality')}
                   />
                 </th>
-                {!selectedLocationName && (
-                  <th className="px-4 py-3 bg-card">
-                    <SortableTableHeader
-                      label="Location"
-                      active={sortField === 'location'}
-                      direction={sortDir}
-                      onSort={() => handleSort('location')}
-                    />
-                  </th>
-                )}
+                <th className="px-4 py-3 bg-card">
+                  <SortableTableHeader
+                    label="Location"
+                    active={sortField === 'location'}
+                    direction={sortDir}
+                    onSort={() => handleSort('location')}
+                  />
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {isLoading ? (
                 <tr>
                   <td
-                    colSpan={selectedLocationName ? 8 : 9}
+                    colSpan={9}
                     className="px-4 py-8 text-center text-muted-foreground"
                   >
                     Loading linked assets...
@@ -212,11 +210,11 @@ export const LocationLinkedAssetsTable: React.FC<LocationLinkedAssetsTableProps>
               ) : sortedItems.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={selectedLocationName ? 8 : 9}
+                    colSpan={9}
                     className="px-4 py-10 text-center text-muted-foreground"
                   >
                     {selectedLocationName
-                      ? 'No assets linked directly to this location.'
+                      ? 'No assets found in this location or its areas.'
                       : 'No assets found.'}
                   </td>
                 </tr>
@@ -258,18 +256,16 @@ export const LocationLinkedAssetsTable: React.FC<LocationLinkedAssetsTableProps>
                     <td className="px-4 py-3">
                       <AssetCriticalityBadge criticality={asset.criticality_rating} />
                     </td>
-                    {!selectedLocationName && (
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {asset.location ? (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>{asset.location.name}</span>
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    )}
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {asset.location ? (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{asset.location.name}</span>
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                   </tr>
                 ))
               )}

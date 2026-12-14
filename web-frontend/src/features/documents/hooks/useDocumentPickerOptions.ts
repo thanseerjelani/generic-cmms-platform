@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { documentKeys } from '@/features/documents/api/documents.keys';
 import { assetsApi } from '@/lib/api/assets.api';
 import { usersApi } from '@/lib/api/users.api';
+import { vendorsApi } from '@/lib/api/vendors.api';
 import { useAuthStore } from '@/store/auth.store';
 
 export interface AssetPickerOption {
@@ -22,6 +23,12 @@ export interface UserPickerOption {
   full_name: string;
   display_name: string;
   email: string;
+}
+
+export interface VendorPickerOption {
+  id: string;
+  vendor_code: string;
+  name: string;
 }
 
 export function useDocumentAssetOptionsQuery(enabled: boolean) {
@@ -60,6 +67,26 @@ export function useDocumentUserOptionsQuery(enabled: boolean) {
       }));
     },
     enabled: enabled && canReadUsers,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useDocumentVendorOptionsQuery(enabled: boolean) {
+  const { hasPermission } = useAuthStore();
+  const canReadVendors = hasPermission('vendors.read');
+
+  return useQuery({
+    queryKey: documentKeys.vendorPicker(),
+    queryFn: async ({ signal }): Promise<VendorPickerOption[]> => {
+      const vendors = await vendorsApi.listVendors({ is_active: true }, signal);
+      const list = Array.isArray(vendors) ? vendors : [];
+      return list.map((vendor) => ({
+        id: vendor.id,
+        vendor_code: vendor.vendor_code,
+        name: vendor.name,
+      }));
+    },
+    enabled: enabled && canReadVendors,
     staleTime: 5 * 60 * 1000,
   });
 }
