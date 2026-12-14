@@ -28,7 +28,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.preventive_maintenance.code_generator import generate_occurrence_code
 from app.modules.preventive_maintenance.domain.recurrence import (
     compute_missed_cycle_details,
+    compute_next_due_after_skip,
     compute_next_due_from_completion,
+    resolve_rule_grid_anchor_utc,
 )
 from app.modules.preventive_maintenance.enums import (
     FirstDueMode,
@@ -175,14 +177,15 @@ class PmEvaluationService:
         active_rules = [
             r for r in schedule.checkpoint_rules if r.is_active and r.next_due_at is not None
         ]
-        open_rule_ids = await self.repo.get_open_rule_ids_for_schedule(schedule.id)
+        open_rule_cycles = await self.repo.get_open_rule_cycles_for_schedule(schedule.id)
 
         due_rules_with_open: list[ScheduleCheckpointRule] = []
         eligible_due_rules: list[ScheduleCheckpointRule] = []
         for rule in active_rules:
             assert rule.next_due_at is not None
-            if _normalize_utc(rule.next_due_at) <= eval_utc:
-                if rule.id in open_rule_ids:
+            rule_due_norm = _normalize_utc(rule.next_due_at)
+            if rule_due_norm <= eval_utc:
+                if (rule.id, rule_due_norm) in open_rule_cycles:
                     due_rules_with_open.append(rule)
                 else:
                     eligible_due_rules.append(rule)
@@ -221,9 +224,7 @@ class PmEvaluationService:
 
         if not eligible_due_rules:
             schedule.last_evaluated_at = eval_utc
-            schedule.next_evaluation_due_at = compute_next_evaluation_due_at(
-                active_rules, open_rule_ids
-            )
+            schedule.next_evaluation_due_at = compute_next_evaluation_due_at(active_rules, set())
             return None, skipped_records_created
 
         eligible_due_rules.sort(key=lambda r: (r.display_order, str(r.id)))
@@ -382,6 +383,26 @@ class PmEvaluationService:
                 schedule.missed_cycles_total += missed
                 skipped_records_created += 1
 
+            # Advance rule.next_due_at to the next scheduled cycle so subsequent days
+            # generate independently even while this occurrence/Work Order remains open.
+            grid_anchor = resolve_rule_grid_anchor_utc(
+                effective_start_date=schedule.effective_start_date,
+                first_due_mode=schedule.first_due_mode,
+                first_due_at_utc=rule.first_due_at,
+                last_completed_at_utc=rule.last_completed_at,
+                rule_due_at_utc=rule_due_utc,
+                tz_name=schedule.timezone,
+            )
+            rule.next_due_at = compute_next_due_after_skip(
+                rule_due_at_utc=rule_due_utc,
+                skipped_at_utc=eval_utc,
+                interval_value=rule.interval_value,
+                interval_unit=rule.interval_unit,
+                tz_name=schedule.timezone,
+                grid_anchor_utc=grid_anchor,
+                frequency_type=rule.frequency_type,
+            )
+
         # Stage durable transactional outbox event using MaintOps EventEnvelope contract (DG-6)
         payload_model = PmOccurrenceCreatedV1Payload(
             occurrence_id=occurrence.id,
@@ -424,11 +445,8 @@ class PmEvaluationService:
         )
         self.session.add(outbox_event)
 
-        updated_open_ids = open_rule_ids | {r.id for r in eligible_due_rules}
         schedule.last_evaluated_at = eval_utc
-        schedule.next_evaluation_due_at = compute_next_evaluation_due_at(
-            active_rules, updated_open_ids
-        )
+        schedule.next_evaluation_due_at = compute_next_evaluation_due_at(active_rules, set())
         await self.session.flush()
 
         logger.info(
@@ -469,6 +487,8 @@ class PmEvaluationService:
             )
             claimed_count = len(schedules)
             for sched in schedules:
+                sched_id_str = str(sched.id)
+                sched_code_str = sched.schedule_code
                 try:
                     async with self.session.begin_nested():
                         occ, skipped_cnt = await self.evaluate_schedule_locked(
@@ -485,8 +505,8 @@ class PmEvaluationService:
                     failed_schedules += 1
                     logger.exception(
                         "Failed evaluating PM schedule; rolled back schedule savepoint",
-                        pm_schedule_id=str(sched.id),
-                        schedule_code=sched.schedule_code,
+                        pm_schedule_id=sched_id_str,
+                        schedule_code=sched_code_str,
                     )
 
         return EvaluationCycleSummary(
@@ -544,14 +564,23 @@ class PmEvaluationService:
             occ_rule.is_open = False
             sched_rule = rules_by_id.get(occ_rule.schedule_checkpoint_rule_id)
             if sched_rule is not None:
-                sched_rule.last_completed_at = completion_utc
+                if (
+                    sched_rule.last_completed_at is None
+                    or completion_utc > _normalize_utc(sched_rule.last_completed_at)
+                ):
+                    sched_rule.last_completed_at = completion_utc
                 sched_rule.last_missed_at = None
-                sched_rule.next_due_at = compute_next_due_from_completion(
+                next_from_completion = compute_next_due_from_completion(
                     qualifying_completion_at_utc=completion_utc,
                     interval_value=sched_rule.interval_value,
                     interval_unit=sched_rule.interval_unit,
                     tz_name=schedule.timezone,
                 )
+                if (
+                    sched_rule.next_due_at is None
+                    or next_from_completion > _normalize_utc(sched_rule.next_due_at)
+                ):
+                    sched_rule.next_due_at = next_from_completion
 
         now_utc = self.clock()
         occurrence.status = OccurrenceStatus.COMPLETED.value
@@ -560,10 +589,9 @@ class PmEvaluationService:
         occurrence.updated_at = now_utc
 
         await self.session.flush()
-        remaining_open_ids = await self.repo.get_open_rule_ids_for_schedule(schedule.id)
         schedule.next_evaluation_due_at = compute_next_evaluation_due_at(
             list(schedule.checkpoint_rules),
-            remaining_open_ids,
+            set(),
         )
         if commit:
             await self.session.commit()

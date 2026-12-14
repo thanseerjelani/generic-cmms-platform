@@ -277,9 +277,10 @@ class OccurrenceCheckpointRule(PmBase):
             name="uq_occ_cp_rules_occ_rule",
         ),
         Index(
-            "uq_occ_cp_rules_single_open_per_rule",
+            "uq_occ_cp_rules_open_per_rule_cycle",
             "pm_schedule_id",
             "schedule_checkpoint_rule_id",
+            "rule_due_at",
             unique=True,
             postgresql_where=text("is_open = TRUE"),
         ),

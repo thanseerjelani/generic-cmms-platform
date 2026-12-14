@@ -39,7 +39,13 @@ from app.modules.checklists.models.template import (
     ChecklistTemplateGroup,
     ChecklistTemplateVersion,
 )
-from app.modules.identity.models import Organization, Team, TeamMembership, User
+from app.modules.identity.models import (
+    Organization,
+    OrganizationSetting,
+    Team,
+    TeamMembership,
+    User,
+)
 from app.modules.locations.repositories.location_repository import LocationRepository
 
 router = APIRouter(
@@ -136,6 +142,7 @@ class PmAuthorizeResponse(BaseModel):
     organization_id: UUID | None = None
     user_full_name: str | None = None
     organization_timezone: str | None = None
+    working_days: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5])
     effective_permissions: list[str] = Field(default_factory=list)
     team_ids: list[UUID] = Field(default_factory=list)
     is_globally_location_scoped: bool = True
@@ -462,6 +469,20 @@ async def _evaluate_user_auth(
         effective_permissions=set(effective_perms),
     )
     org_tz = org.timezone if _is_valid_iana_timezone(org.timezone) else "UTC"
+    settings_row = (
+        await db.execute(
+            select(OrganizationSetting.working_days).where(
+                OrganizationSetting.organization_id == user.organization_id
+            )
+        )
+    ).scalar_one_or_none()
+    working_days = sorted({d for d in (settings_row or [1, 2, 3, 4, 5]) if 1 <= d <= 7}) or [
+        1,
+        2,
+        3,
+        4,
+        5,
+    ]
 
     auth_res = PmAuthorizeResponse(
         authorized=True,
@@ -470,6 +491,7 @@ async def _evaluate_user_auth(
         organization_id=user.organization_id,
         user_full_name=user.preferred_display_name or user.full_name,
         organization_timezone=org_tz,
+        working_days=working_days,
         effective_permissions=effective_perms,
         team_ids=team_ids,
         is_globally_location_scoped=is_global_scope,

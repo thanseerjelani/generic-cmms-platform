@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Layers, Paperclip, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarDays, Layers, Paperclip, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -22,8 +22,10 @@ import type { WorkOrderCheckpointEvidence } from '../types/execution.types';
 import { triggerEvidenceDownload } from '../utils/evidenceMedia';
 import {
   formatDateTime,
+  formatOverdueBannerMessage,
   formatSourceLabel,
   getPriorityBadgeClass,
+  isWorkOrderOverdue,
 } from '../utils/workOrderStatus';
 
 export function WorkOrderDetailPage() {
@@ -134,6 +136,9 @@ export function WorkOrderDetailPage() {
 
       {feedbackMsg && <Alert type="success">{feedbackMsg}</Alert>}
       {actionErr && <Alert type="error">{actionErr}</Alert>}
+      {isWorkOrderOverdue(wo.due_at, wo.status) && wo.due_at && (
+        <Alert type="error">{formatOverdueBannerMessage(wo.due_at)}</Alert>
+      )}
 
       {/* Overview Header Card */}
       <section className="rounded-lg border border-border bg-card p-5 shadow-card">
@@ -144,6 +149,12 @@ export function WorkOrderDetailPage() {
                 {wo.work_order_number}
               </span>
               <WorkOrderStatusBadge status={wo.status} />
+              {isWorkOrderOverdue(wo.due_at, wo.status) && (
+                <span className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
+                  <AlertTriangle className="h-3 w-3" />
+                  OVERDUE
+                </span>
+              )}
               <span
                 className={cn(
                   'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',

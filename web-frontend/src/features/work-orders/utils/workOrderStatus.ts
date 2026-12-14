@@ -77,3 +77,37 @@ export function formatDateTime(iso: string | null | undefined): string {
     minute: '2-digit',
   });
 }
+
+export function isWorkOrderOverdue(
+  dueAt: string | null | undefined,
+  status: WorkOrderStatus | string
+): boolean {
+  if (!dueAt) return false;
+  if (['COMPLETED', 'VERIFIED', 'CLOSED', 'CANCELLED'].includes(status)) {
+    return false;
+  }
+  const dueMs = new Date(dueAt).getTime();
+  if (Number.isNaN(dueMs)) return false;
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  return dueMs < todayStart.getTime();
+}
+
+export function formatOverdueBannerMessage(dueAt: string): string {
+  const due = new Date(dueAt);
+  if (Number.isNaN(due.getTime())) {
+    return 'Overdue Work Order: This Work Order is past its scheduled due date and still pending completion.';
+  }
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const dueStart = new Date(due);
+  dueStart.setHours(0, 0, 0, 0);
+  const diffDays = Math.max(1, Math.round((todayStart.getTime() - dueStart.getTime()) / 86400000));
+  const dateLabel = due.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+  });
+  const relative = diffDays === 1 ? 'yesterday' : `${diffDays} days ago`;
+  return `Overdue Work Order: Scheduled for ${dateLabel} (${relative}) and still pending completion.`;
+}

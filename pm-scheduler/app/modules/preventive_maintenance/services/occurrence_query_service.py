@@ -19,14 +19,19 @@ import csv
 import io
 import math
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, ValidationError
 from app.integrations.core_domain.client import CoreAuthContext, CoreDomainClient
+from app.modules.preventive_maintenance.domain.recurrence import (
+    add_time_based_interval,
+    validate_iana_timezone,
+)
 from app.modules.preventive_maintenance.enums import (
     AssigneeType,
     CalendarDueState,
@@ -78,23 +83,54 @@ def _normalize_utc(dt: datetime) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def _shift_to_next_working_day(
+    dt_utc: datetime,
+    tz: ZoneInfo,
+    working_days: set[int],
+) -> datetime:
+    """If ``dt_utc`` falls on a non-working weekday in ``tz``, shift to the next working day."""
+    norm = _normalize_utc(dt_utc)
+    if not working_days or len(working_days) >= 7:
+        return norm
+    local_dt = norm.astimezone(tz)
+    if local_dt.isoweekday() in working_days:
+        return norm
+    for offset in range(1, 8):
+        candidate_date = local_dt.date() + timedelta(days=offset)
+        if candidate_date.isoweekday() in working_days:
+            shifted_local = datetime.combine(candidate_date, local_dt.time(), tzinfo=tz)
+            return shifted_local.astimezone(timezone.utc)
+    return norm
+
+
 def _derive_occurrence_due_state(
     occ: ScheduleOccurrence,
     now_utc: datetime,
+    tz: ZoneInfo | None = None,
 ) -> tuple[CalendarDueState, bool]:
     if occ.status == OccurrenceStatus.COMPLETED.value or not occ.is_open:
         return CalendarDueState.COMPLETED, False
     due_utc = _normalize_utc(occ.due_at)
-    if due_utc < now_utc:
+    zone = tz or validate_iana_timezone(
+        str((occ.schedule_config_snapshot or {}).get("timezone") or "UTC")
+    )
+    if due_utc.astimezone(zone).date() < now_utc.astimezone(zone).date():
         return CalendarDueState.OVERDUE, True
     return CalendarDueState.DUE, False
 
 
-def _derive_rule_due_state(due_at: datetime, now_utc: datetime) -> tuple[CalendarDueState, bool]:
+def _derive_rule_due_state(
+    due_at: datetime,
+    now_utc: datetime,
+    tz: ZoneInfo | None = None,
+) -> tuple[CalendarDueState, bool]:
     due_utc = _normalize_utc(due_at)
-    if due_utc < now_utc:
+    zone = tz or timezone.utc
+    due_local = due_utc.astimezone(zone).date()
+    today_local = now_utc.astimezone(zone).date()
+    if due_local < today_local:
         return CalendarDueState.OVERDUE, True
-    if due_utc == now_utc:
+    if due_local == today_local:
         return CalendarDueState.DUE, False
     return CalendarDueState.UPCOMING, False
 
@@ -439,9 +475,12 @@ class PmOccurrenceQueryService:
         )
 
         now_utc = datetime.now(timezone.utc)
+        working_days_set = {
+            d for d in (auth.working_days or [1, 2, 3, 4, 5]) if 1 <= d <= 7
+        } or {1, 2, 3, 4, 5}
         calendar_items: list[PmCalendarItemOut] = []
 
-        # 1. Persisted ScheduleOccurrence items
+        # 1. Persisted ScheduleOccurrence items (shifted to next working day if on an off-day)
         occurrences = await self.repo.list_calendar_occurrences_in_range(
             auth.organization_id,
             from_at=from_utc,
@@ -459,8 +498,15 @@ class PmOccurrenceQueryService:
             caller_team_ids=auth.team_ids,
             accessible_asset_ids=auth.accessible_asset_ids,
         )
+        covered_rule_dates: set[tuple[UUID, UUID, date]] = set()
         for occ in occurrences:
-            item_due_state, is_overdue = _derive_occurrence_due_state(occ, now_utc)
+            occ_tz = validate_iana_timezone(
+                str((occ.schedule_config_snapshot or {}).get("timezone") or "UTC")
+            )
+            display_occ_due = _shift_to_next_working_day(occ.due_at, occ_tz, working_days_set)
+            if display_occ_due < from_utc or display_occ_due > to_utc:
+                continue
+            item_due_state, is_overdue = _derive_occurrence_due_state(occ, now_utc, occ_tz)
             if due_state is not None and item_due_state != due_state:
                 continue
             sorted_rules = sorted(occ.checkpoint_rules, key=lambda r: (r.display_order, str(r.id)))
@@ -476,10 +522,15 @@ class PmOccurrenceQueryService:
                 ]
                 if not sorted_rules:
                     continue
+            occ_display_date = display_occ_due.astimezone(occ_tz).date()
+            for occ_rule in sorted_rules:
+                covered_rule_dates.add(
+                    (occ.pm_schedule_id, occ_rule.schedule_checkpoint_rule_id, occ_display_date)
+                )
             calendar_items.append(
                 PmCalendarItemOut(
                     item_type=CalendarItemType.OCCURRENCE,
-                    due_at=occ.due_at,
+                    due_at=display_occ_due,
                     due_state=item_due_state,
                     is_overdue=is_overdue,
                     organization_id=occ.organization_id,
@@ -543,8 +594,8 @@ class PmOccurrenceQueryService:
                 )
             )
 
-        # 2. Persisted active checkpoint-rule next_due_at items (only when not filtered to an
-        #    occurrence-specific status, and strictly excluding rules with open occurrences - DG-7)
+        # 2. Project active checkpoint-rule recurring dates across [from_utc, to_utc]
+        #    respecting organization working_days (non-working days shift to next working day).
         if status is None and due_state != CalendarDueState.COMPLETED:
             rule_pairs = await self.repo.list_calendar_active_rules_in_range(
                 auth.organization_id,
@@ -565,17 +616,59 @@ class PmOccurrenceQueryService:
             grouped_rules: dict[
                 tuple[UUID, datetime], tuple[PmSchedule, list[ScheduleCheckpointRule]]
             ] = {}
+            grouped_is_projected: dict[tuple[UUID, datetime], bool] = {}
             bucket_lists: dict[tuple[UUID, datetime], list[ScheduleCheckpointRule]] = defaultdict(
                 list
             )
+            emitted_rule_dates: set[tuple[UUID, UUID, date]] = set(covered_rule_dates)
+            max_projection_steps = MAX_CALENDAR_RANGE_DAYS + 2
             for sched, rule in rule_pairs:
                 assert rule.next_due_at is not None
-                key = (sched.id, _normalize_utc(rule.next_due_at))
-                bucket_lists[key].append(rule)
-                grouped_rules[key] = (sched, bucket_lists[key])
+                if checklist_template_id is not None and rule.checklist_template_id != checklist_template_id:
+                    continue
+                if interval_unit is not None and IntervalUnit(rule.interval_unit) != interval_unit:
+                    continue
+                tz = validate_iana_timezone(sched.timezone or "UTC")
+                today_local_date = now_utc.astimezone(tz).date()
+                cursor = _normalize_utc(rule.next_due_at)
+                for step in range(max_projection_steps):
+                    if cursor > to_utc:
+                        break
+                    display_due = _shift_to_next_working_day(cursor, tz, working_days_set)
+                    display_local_date = display_due.astimezone(tz).date()
+                    already_emitted = (sched.id, rule.id, display_local_date) in emitted_rule_dates
+                    should_emit = (
+                        from_utc <= display_due <= to_utc
+                        and not already_emitted
+                        and (step == 0 or display_local_date >= today_local_date)
+                    )
+                    if should_emit:
+                        emitted_rule_dates.add((sched.id, rule.id, display_local_date))
+                        key = (sched.id, display_due)
+                        bucket_lists[key].append(rule)
+                        grouped_rules[key] = (sched, bucket_lists[key])
+                        grouped_is_projected[key] = (
+                            grouped_is_projected.get(key, True) and step > 0
+                        )
+                    cursor = add_time_based_interval(
+                        base_utc=cursor,
+                        interval_value=rule.interval_value,
+                        interval_unit=rule.interval_unit,
+                        tz_name=sched.timezone or "UTC",
+                        frequency_type=rule.frequency_type,
+                    )
 
-            for (_sched_id, rule_due_utc), (sched, rules) in grouped_rules.items():
-                item_due_state, is_overdue = _derive_rule_due_state(rule_due_utc, now_utc)
+            for (sched_id, rule_due_utc), (sched, rules) in grouped_rules.items():
+                is_projected_cycle = grouped_is_projected.get((sched_id, rule_due_utc), False)
+                if is_projected_cycle:
+                    tz = validate_iana_timezone(sched.timezone or "UTC")
+                    if rule_due_utc.astimezone(tz).date() == now_utc.astimezone(tz).date():
+                        item_due_state, is_overdue = CalendarDueState.DUE, False
+                    else:
+                        item_due_state, is_overdue = CalendarDueState.UPCOMING, False
+                else:
+                    tz = validate_iana_timezone(sched.timezone or "UTC")
+                    item_due_state, is_overdue = _derive_rule_due_state(rule_due_utc, now_utc, tz)
                 if due_state is not None and item_due_state != due_state:
                     continue
                 sorted_sched_rules = sorted(rules, key=lambda r: (r.display_order, str(r.id)))
@@ -687,6 +780,7 @@ class PmOccurrenceQueryService:
         return PmCalendarResponse(
             from_at=from_utc,
             to_at=to_utc,
+            working_days=sorted(working_days_set),
             items=paged_items,
             total=total,
             page=page,

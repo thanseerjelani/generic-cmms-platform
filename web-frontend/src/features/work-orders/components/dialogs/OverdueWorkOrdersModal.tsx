@@ -47,9 +47,11 @@ export function OverdueWorkOrdersModal() {
 
   const overdueItems = useMemo<WorkOrderSummary[]>(() => {
     const items = queueQuery.data?.items ?? [];
-    const now = Date.now();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayStartMs = todayStart.getTime();
     return items
-      .filter((wo) => wo.due_at && new Date(wo.due_at).getTime() < now)
+      .filter((wo) => wo.due_at && new Date(wo.due_at).getTime() < todayStartMs)
       .sort((a, b) => new Date(a.due_at!).getTime() - new Date(b.due_at!).getTime());
   }, [queueQuery.data?.items]);
 

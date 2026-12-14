@@ -259,7 +259,7 @@ describe('Stage 5.3 — Technician Dashboard & Work Order Execution Frontend', (
     renderUi(<OperatorDashboardSection canViewTeams />);
     expect(mockListQuery).toHaveBeenCalledWith(
       expect.objectContaining({
-        statuses: ['IN_PROGRESS'],
+        statuses: ['OPEN', 'ASSIGNED'],
         sort_by: 'created_at',
         sort_dir: 'desc',
       }),

@@ -326,7 +326,7 @@ async def get_pm_calendar(
     occurrence_status: OccurrenceStatus | None = Query(default=None, alias="status"),
     due_state: CalendarDueState | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=50, ge=1, le=200),
+    page_size: int = Query(default=50, ge=1, le=1000),
 ) -> PmCalendarResponse:
     """Return persisted occurrences and persisted active rule next_due_at entries (DG-7)."""
     return await service.get_calendar(

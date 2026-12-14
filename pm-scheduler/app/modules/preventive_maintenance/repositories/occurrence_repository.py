@@ -6,7 +6,7 @@ and Core-provided location/asset scope filters.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
@@ -77,6 +77,28 @@ class PmOccurrenceRepository:
             OccurrenceCheckpointRule.is_open.is_(True),
         )
         return set((await self.session.execute(stmt)).scalars().all())
+
+    async def get_open_rule_cycles_for_schedule(
+        self, schedule_id: UUID
+    ) -> set[tuple[UUID, datetime]]:
+        """Return ``(schedule_checkpoint_rule_id, rule_due_at)`` pairs currently open."""
+        stmt = select(
+            OccurrenceCheckpointRule.schedule_checkpoint_rule_id,
+            OccurrenceCheckpointRule.rule_due_at,
+        ).where(
+            OccurrenceCheckpointRule.pm_schedule_id == schedule_id,
+            OccurrenceCheckpointRule.is_open.is_(True),
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return {
+            (
+                rule_id,
+                due_at.replace(tzinfo=timezone.utc)
+                if due_at.tzinfo is None
+                else due_at.astimezone(timezone.utc),
+            )
+            for rule_id, due_at in rows
+        }
 
     async def get_open_rule_ids_for_schedules(self, schedule_ids: list[UUID]) -> set[UUID]:
         """Return open schedule_checkpoint_rule_ids across a set of schedules."""
@@ -367,15 +389,9 @@ class PmOccurrenceRepository:
         caller_team_ids: list[UUID],
         accessible_asset_ids: list[UUID] | None = None,
     ) -> list[tuple[PmSchedule, ScheduleCheckpointRule]]:
-        """Fetch persisted active rules whose current next_due_at is in [from_at, to_at]
-        and NOT already represented by an open occurrence (DG-7)."""
-        open_subq = exists(
-            select(OccurrenceCheckpointRule.id).where(
-                OccurrenceCheckpointRule.pm_schedule_id == PmSchedule.id,
-                OccurrenceCheckpointRule.schedule_checkpoint_rule_id == ScheduleCheckpointRule.id,
-                OccurrenceCheckpointRule.is_open.is_(True),
-            )
-        )
+        """Fetch active schedule rules whose due anchor starts at or before ``to_at``
+        so the calendar can project recurring dates across ``[from_at, to_at]``."""
+        _ = from_at
         stmt = (
             select(PmSchedule, ScheduleCheckpointRule)
             .join(
@@ -387,9 +403,7 @@ class PmOccurrenceRepository:
                 PmSchedule.status == ScheduleStatus.ACTIVE.value,
                 ScheduleCheckpointRule.is_active.is_(True),
                 ScheduleCheckpointRule.next_due_at.is_not(None),
-                ScheduleCheckpointRule.next_due_at >= from_at,
                 ScheduleCheckpointRule.next_due_at <= to_at,
-                ~open_subq,
             )
         )
         if visibility_scope == "ASSIGNED_ONLY":

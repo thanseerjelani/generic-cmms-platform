@@ -36,6 +36,7 @@ class CoreAuthContext(BaseModel):
     organization_id: UUID | None = None
     user_full_name: str | None = None
     organization_timezone: str | None = None
+    working_days: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5])
     effective_permissions: list[str] = Field(default_factory=list)
     team_ids: list[UUID] = Field(default_factory=list)
     is_globally_location_scoped: bool = True

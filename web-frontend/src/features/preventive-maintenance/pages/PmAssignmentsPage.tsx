@@ -109,7 +109,7 @@ export function PmAssignmentsPage() {
       checklist_template_id: checklistFilter || undefined,
       interval_unit: cadenceFilter === 'ALL' ? undefined : cadenceFilter,
       page: 1,
-      page_size: 200,
+      page_size: 500,
     }),
     [windowRange, assetFilter, checklistFilter, cadenceFilter]
   );
@@ -308,7 +308,7 @@ export function PmAssignmentsPage() {
       )}
 
       {/* Main Split View: Calendar (left) + Today Assigned Checkpoints (right) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:h-[calc(100vh-14rem)] xl:min-h-[560px] xl:items-stretch">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:h-[calc(100vh-11.5rem)] xl:min-h-[540px] xl:items-stretch">
         <div className="xl:col-span-8 xl:h-full xl:overflow-hidden">
           <AssignmentCalendarPanel
             viewMode={viewMode}
@@ -323,6 +323,7 @@ export function PmAssignmentsPage() {
             onSelectYearMonth={handleSelectYearMonth}
             items={calendarQuery.data?.items ?? []}
             isLoading={calendarQuery.isLoading}
+            workingDays={calendarQuery.data?.working_days}
             onSelectItem={setSelectedItem}
           />
         </div>

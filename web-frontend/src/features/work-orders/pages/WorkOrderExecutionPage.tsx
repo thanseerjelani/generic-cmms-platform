@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
@@ -31,7 +32,12 @@ import type {
   WorkOrderCheckpointEvidence,
   WorkOrderCheckpointResponse,
 } from '../types/execution.types';
-import { formatDateTime, getPriorityBadgeClass } from '../utils/workOrderStatus';
+import {
+  formatDateTime,
+  formatOverdueBannerMessage,
+  getPriorityBadgeClass,
+  isWorkOrderOverdue,
+} from '../utils/workOrderStatus';
 
 function checkpointKey(versionId: string, checkpointId: string): string {
   return `${versionId}::${checkpointId}`;
@@ -405,6 +411,12 @@ export function WorkOrderExecutionPage() {
                 {wo.work_order_number}
               </span>
               <WorkOrderStatusBadge status={wo.status} />
+              {isWorkOrderOverdue(wo.due_at, wo.status) && (
+                <span className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
+                  <AlertTriangle className="h-3 w-3" />
+                  OVERDUE
+                </span>
+              )}
               <span
                 className={`inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${getPriorityBadgeClass(
                   wo.priority
@@ -462,6 +474,10 @@ export function WorkOrderExecutionPage() {
             </div>
           </div>
         </div>
+
+        {isWorkOrderOverdue(wo.due_at, wo.status) && wo.due_at && (
+          <Alert type="error">{formatOverdueBannerMessage(wo.due_at)}</Alert>
+        )}
 
         {!isInProgress && (
           <Alert

@@ -31,6 +31,7 @@ interface AssignmentCalendarPanelProps {
   onSelectYearMonth: (year: number, monthIndex: number) => void;
   items: PmCalendarItem[];
   isLoading: boolean;
+  workingDays?: number[];
   onSelectItem?: (item: PmCalendarItem) => void;
 }
 
@@ -65,10 +66,10 @@ function getDueBadgeStyle(item: PmCalendarItem): string {
   if (item.due_state === 'COMPLETED') {
     return 'bg-success/10 text-success border-success/30';
   }
-  if (item.due_state === 'DUE_TODAY') {
-    return 'bg-warning/10 text-warning border-warning/30';
+  if (item.due_state === 'DUE' || item.due_state === 'DUE_TODAY') {
+    return 'bg-info/10 text-info border-info/30';
   }
-  return 'bg-info/10 text-info border-info/30';
+  return 'bg-muted/70 text-muted-foreground border-border';
 }
 
 function getDueIcon(item: PmCalendarItem) {
@@ -94,8 +95,13 @@ export function AssignmentCalendarPanel({
   onSelectYearMonth,
   items,
   isLoading,
+  workingDays,
   onSelectItem,
 }: AssignmentCalendarPanelProps) {
+  const workingDaysSet = useMemo(
+    () => new Set(workingDays && workingDays.length > 0 ? workingDays : [1, 2, 3, 4, 5]),
+    [workingDays]
+  );
   const todayKey = useMemo(() => toDateKey(new Date()), []);
 
   const itemsByDate = useMemo(() => {
@@ -258,25 +264,27 @@ export function AssignmentCalendarPanel({
       </div>
 
       {/* Calendar Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-3">
+      <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-2">
         {isLoading ? (
           <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">
             Loading persisted PM calendar...
           </div>
         ) : viewMode === 'MONTH' ? (
-          <div className="overflow-x-auto">
-            <div className="min-w-[680px]">
-              <div className="grid grid-cols-7 border-b border-border pb-2 text-center text-[11px] font-mono font-semibold tracking-wider text-muted-foreground">
+          <div className="flex-1 min-h-0 overflow-x-auto flex flex-col">
+            <div className="min-w-[680px] flex-1 min-h-0 flex flex-col">
+              <div className="grid grid-cols-7 border-b border-border pb-1 text-center text-[10px] font-mono font-semibold tracking-wider text-muted-foreground shrink-0">
                 {WEEKDAYS.map((day) => (
                   <div key={day}>{day}</div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 border-l border-border">
+              <div className="grid grid-cols-7 grid-rows-6 flex-1 min-h-0 border-l border-border">
                 {monthCells.map((cellDate) => {
                   const key = toDateKey(cellDate);
                   const isCurrentMonth = cellDate.getMonth() === anchorDate.getMonth();
                   const isToday = key === todayKey;
                   const isSelected = key === selectedDateKey;
+                  const isoWeekday = cellDate.getDay() === 0 ? 7 : cellDate.getDay();
+                  const isOffDay = !workingDaysSet.has(isoWeekday);
                   const cellItems = itemsByDate.get(key) ?? [];
 
                   return (
@@ -284,16 +292,16 @@ export function AssignmentCalendarPanel({
                       key={key}
                       onClick={() => onSelectDateKey(key)}
                       className={cn(
-                        'min-h-[104px] cursor-pointer border-r border-b border-border p-1.5 transition-colors',
-                        !isCurrentMonth && 'bg-muted/30 text-muted-foreground',
+                        'min-h-[72px] cursor-pointer border-r border-b border-border p-1 transition-colors flex flex-col justify-between',
+                        (!isCurrentMonth || isOffDay) && 'bg-muted/30 text-muted-foreground',
                         isSelected && 'bg-primary/5 ring-1 ring-inset ring-primary/40',
                         'hover:bg-muted/40'
                       )}
                     >
-                      <div className="mb-1 flex items-center justify-between">
+                      <div className="mb-0.5 flex items-center justify-between">
                         <span
                           className={cn(
-                            'inline-flex h-5 min-w-[20px] items-center justify-center rounded px-1 text-xs font-mono tabular-nums',
+                            'inline-flex h-4 min-w-[18px] items-center justify-center rounded px-1 text-[11px] font-mono tabular-nums',
                             isToday
                               ? 'bg-primary text-primary-foreground font-semibold'
                               : isCurrentMonth
@@ -303,14 +311,21 @@ export function AssignmentCalendarPanel({
                         >
                           {cellDate.getDate()}
                         </span>
-                        {cellItems.length > 0 && (
-                          <span className="rounded bg-muted px-1 text-[10px] font-mono tabular-nums text-muted-foreground">
-                            {cellItems.reduce((acc, it) => acc + it.checkpoint_count, 0)} cp
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {isOffDay && (
+                            <span className="rounded border border-warning/30 bg-warning/10 px-1 text-[9px] font-mono font-semibold leading-tight text-warning">
+                              OFF
+                            </span>
+                          )}
+                          {cellItems.length > 0 && (
+                            <span className="rounded bg-muted px-1 text-[9px] font-mono tabular-nums leading-tight text-muted-foreground">
+                              {cellItems.reduce((acc, it) => acc + it.checkpoint_count, 0)} cp
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {cellItems.slice(0, 2).map((item) => (
                           <button
                             key={`${item.pm_schedule_id}-${item.occurrence_id ?? item.due_at}`}
@@ -320,7 +335,7 @@ export function AssignmentCalendarPanel({
                               onSelectItem?.(item);
                             }}
                             className={cn(
-                              'flex w-full items-center justify-between gap-1 rounded border px-1.5 py-0.5 text-left text-[11px] transition-opacity hover:opacity-85',
+                              'flex w-full items-center justify-between gap-1 rounded border px-1 py-0 text-left text-[10px] leading-4 transition-opacity hover:opacity-85',
                               getDueBadgeStyle(item)
                             )}
                           >

@@ -6,13 +6,20 @@ import {
   ExternalLink,
   ShieldAlert,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/utils';
 
-import type { TodayAssignedMachineSummary } from '../types/pm.types';
+import type { PmIntervalUnit, TodayAssignedMachineSummary } from '../types/pm.types';
+
+const CADENCE_LABELS: { unit: PmIntervalUnit; label: string }[] = [
+  { unit: 'DAY', label: 'Daily' },
+  { unit: 'WEEK', label: 'Weekly' },
+  { unit: 'MONTH', label: 'Monthly' },
+  { unit: 'YEAR', label: 'Yearly' },
+];
 
 interface TodayAssignedCheckpointsPanelProps {
   machineCount: number;
@@ -49,6 +56,26 @@ export function TodayAssignedCheckpointsPanel({
   const [expandedAssetIds, setExpandedAssetIds] = useState<Set<string>>(new Set());
   const dayLabel = formatSelectedDayLabel(selectedDateKey);
 
+  const cadenceBreakdown = useMemo(() => {
+    const counts: Record<PmIntervalUnit, number> = {
+      DAY: 0,
+      WEEK: 0,
+      MONTH: 0,
+      YEAR: 0,
+    };
+    for (const machine of machines) {
+      for (const cp of machine.checkpoints) {
+        if (cp.interval_unit in counts) {
+          counts[cp.interval_unit] += 1;
+        }
+      }
+    }
+    return CADENCE_LABELS.filter((entry) => counts[entry.unit] > 0).map((entry) => ({
+      ...entry,
+      count: counts[entry.unit],
+    }));
+  }, [machines]);
+
   const toggleAsset = (assetId: string) => {
     setExpandedAssetIds((prev) => {
       const next = new Set(prev);
@@ -63,19 +90,35 @@ export function TodayAssignedCheckpointsPanel({
 
   return (
     <aside className="rounded-lg border border-border bg-card shadow-card flex flex-col xl:h-full xl:overflow-hidden">
-      <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
-        <div>
-          <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">
-            Assigned Checkpoints — {dayLabel}
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            <span className="font-mono tabular-nums">{machineCount}</span> machine(s) — expand to
-            view checkpoints
-          </p>
+      <div className="border-b border-border px-4 py-3 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">
+              Assigned Checkpoints — {dayLabel}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              <span className="font-mono tabular-nums">{machineCount}</span> machine(s) — expand to
+              view checkpoints
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
+            {totalCheckpointCount}
+          </span>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
-          {totalCheckpointCount}
-        </span>
+
+        {cadenceBreakdown.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="cadence-breakdown">
+            {cadenceBreakdown.map((item) => (
+              <span
+                key={item.unit}
+                className="inline-flex items-center gap-1 rounded border border-border bg-muted/60 px-2 py-0.5 text-[11px] text-foreground"
+              >
+                <span className="font-mono font-semibold tabular-nums">{item.count}</span>
+                <span className="text-muted-foreground">{item.label}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex-1 min-h-0 max-h-[620px] xl:max-h-none divide-y divide-border overflow-y-auto">
@@ -136,8 +179,12 @@ export function TodayAssignedCheckpointsPanel({
                   <div className="border-t border-border/60 bg-muted/30 px-3.5 py-2 space-y-1.5">
                     {machine.checkpoints.map((cp) => {
                       const dueMs = cp.rule_due_at ? new Date(cp.rule_due_at).getTime() : NaN;
+                      const todayStart = new Date();
+                      todayStart.setHours(0, 0, 0, 0);
                       const isOverdue =
-                        machine.overdue_count > 0 && !Number.isNaN(dueMs) && dueMs < Date.now();
+                        machine.overdue_count > 0 &&
+                        !Number.isNaN(dueMs) &&
+                        dueMs < todayStart.getTime();
                       const overdueTooltip = cp.rule_due_at
                         ? `Overdue — due ${new Date(cp.rule_due_at).toLocaleString()}`
                         : 'Overdue checkpoint';

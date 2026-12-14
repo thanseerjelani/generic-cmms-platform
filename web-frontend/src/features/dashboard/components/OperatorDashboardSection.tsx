@@ -37,8 +37,8 @@ type TechnicianQueueTab = 'ALL' | 'READY' | 'IN_PROGRESS' | 'ON_HOLD' | 'OVERDUE
 type AssignmentKindFilter = 'ALL' | 'USER' | 'TEAM';
 
 const QUEUE_TABS: { id: TechnicianQueueTab; label: string; statuses?: WorkOrderStatus[] }[] = [
-  { id: 'IN_PROGRESS', label: 'In Progress', statuses: ['IN_PROGRESS'] },
   { id: 'READY', label: 'Ready to Start', statuses: ['OPEN', 'ASSIGNED'] },
+  { id: 'IN_PROGRESS', label: 'In Progress', statuses: ['IN_PROGRESS'] },
   { id: 'OVERDUE', label: 'Overdue', statuses: ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] },
   { id: 'ON_HOLD', label: 'On Hold', statuses: ['ON_HOLD'] },
   { id: 'COMPLETED', label: 'Completed', statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'] },
@@ -51,7 +51,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const canReadWorkOrders = hasPermission('work_orders.read');
   const canStartWork = hasPermission('work_orders.start');
 
-  const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('IN_PROGRESS');
+  const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('READY');
   const [searchInput, setSearchInput] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<WorkOrderPriority | ''>('');
   const [assignmentKind, setAssignmentKind] = useState<AssignmentKindFilter>('ALL');
@@ -60,7 +60,15 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingWoId, setPendingWoId] = useState<string | null>(null);
 
-  const overdueCutoffIso = useMemo(() => new Date().toISOString(), []);
+  const todayStartMs = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return start.getTime();
+  }, []);
+  const overdueCutoffIso = useMemo(
+    () => new Date(todayStartMs - 1).toISOString(),
+    [todayStartMs]
+  );
   const activeTabDef = QUEUE_TABS.find((t) => t.id === queueTab);
 
   const queryParams = useMemo<WorkOrderListParams>(
@@ -127,7 +135,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const isOverdue = (wo: WorkOrderSummary): boolean => {
     if (!wo.due_at) return false;
     if (['COMPLETED', 'VERIFIED', 'CLOSED', 'CANCELLED'].includes(wo.status)) return false;
-    return new Date(wo.due_at).getTime() < Date.now();
+    return new Date(wo.due_at).getTime() < todayStartMs;
   };
 
   const handlePrimaryAction = async (wo: WorkOrderSummary) => {

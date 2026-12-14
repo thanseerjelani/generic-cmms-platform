@@ -207,6 +207,7 @@ class PmCalendarResponse(BaseModel):
 
     from_at: datetime
     to_at: datetime
+    working_days: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5])
     items: list[PmCalendarItemOut]
     total: int
     page: int

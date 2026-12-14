@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,7 @@ from app.events.models import OutboxEvent
 from app.events.outbox import enqueue_outbox_event
 from app.events.schemas import EventEnvelope, WorkOrderOverdueNotificationV1Payload
 from app.modules.assets.models.asset import Asset
+from app.modules.identity.models import Organization
 from app.modules.users.recipient_resolver import resolve_assignee_user_ids
 from app.modules.work_orders.enums import WorkOrderStatus
 from app.modules.work_orders.models.work_order import WorkOrder
@@ -48,6 +50,39 @@ async def scan_and_enqueue_overdue_work_orders(
         .scalars()
         .all()
     )
+    if not overdue_wos:
+        return 0
+
+    org_ids = {wo.organization_id for wo in overdue_wos}
+    org_tz_rows = (
+        await session.execute(
+            select(Organization.id, Organization.timezone).where(Organization.id.in_(org_ids))
+        )
+    ).all()
+    org_zones: dict[object, ZoneInfo | timezone] = {}
+    for org_id, tz_name in org_tz_rows:
+        try:
+            org_zones[org_id] = ZoneInfo(tz_name or "UTC")
+        except ZoneInfoNotFoundError:
+            org_zones[org_id] = timezone.utc
+
+    # Only Work Orders whose due calendar date in the org timezone has strictly passed
+    # (i.e. after 23:59:59 of their due day) are overdue.
+    overdue_wos = [
+        wo
+        for wo in overdue_wos
+        if wo.due_at is not None
+        and (
+            (
+                wo.due_at.replace(tzinfo=timezone.utc)
+                if wo.due_at.tzinfo is None
+                else wo.due_at
+            )
+            .astimezone(org_zones.get(wo.organization_id, timezone.utc))
+            .date()
+            < now.astimezone(org_zones.get(wo.organization_id, timezone.utc)).date()
+        )
+    ]
     if not overdue_wos:
         return 0
 
