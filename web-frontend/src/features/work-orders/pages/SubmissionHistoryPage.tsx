@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { Alert } from '@/components/feedback/Alert';
+import { pmApi } from '@/features/preventive-maintenance/api/pm.api';
+import { pmKeys } from '@/features/preventive-maintenance/api/pm.keys';
 import {
   usePmAssignableAssetsQuery,
   usePmCalendarQuery,
 } from '@/features/preventive-maintenance/hooks/usePmQueries';
+import type { PmCalendarItem } from '@/features/preventive-maintenance/types/pm.types';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
 
@@ -18,7 +21,7 @@ import {
   buildCustomDayKeys,
   buildMonthDayKeys,
   endOfMonth,
-  evaluateExecutionConformity,
+  parseDateKey,
   startOfMonth,
   toDateKey,
   type SubmissionCellStatus,
@@ -54,6 +57,14 @@ async function fetchAllSubmissionsInRange(
   return all;
 }
 
+function localDayStartIso(date: Date): string {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).toISOString();
+}
+
+function localDayEndIso(date: Date): string {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999).toISOString();
+}
+
 function rangeForView(
   viewMode: SubmissionMatrixViewMode,
   anchor: Date,
@@ -63,32 +74,31 @@ function rangeForView(
   if (viewMode === 'custom') {
     if (!customFrom || !customTo || customFrom > customTo) return null;
     return {
-      fromIso: `${customFrom}T00:00:00.000Z`,
-      toIso: `${customTo}T23:59:59.999Z`,
+      fromIso: localDayStartIso(parseDateKey(customFrom)),
+      toIso: localDayEndIso(parseDateKey(customTo)),
     };
   }
 
   if (viewMode === 'day') {
-    const key = toDateKey(anchor);
     return {
-      fromIso: `${key}T00:00:00.000Z`,
-      toIso: `${key}T23:59:59.999Z`,
+      fromIso: localDayStartIso(anchor),
+      toIso: localDayEndIso(anchor),
     };
   }
 
   if (viewMode === 'year') {
     const y = anchor.getFullYear();
     return {
-      fromIso: `${y}-01-01T00:00:00.000Z`,
-      toIso: `${y}-12-31T23:59:59.999Z`,
+      fromIso: localDayStartIso(new Date(y, 0, 1)),
+      toIso: localDayEndIso(new Date(y, 11, 31)),
     };
   }
 
   const from = startOfMonth(anchor);
   const to = endOfMonth(anchor);
   return {
-    fromIso: `${toDateKey(from)}T00:00:00.000Z`,
-    toIso: `${toDateKey(to)}T23:59:59.999Z`,
+    fromIso: localDayStartIso(from),
+    toIso: localDayEndIso(to),
   };
 }
 
@@ -159,54 +169,64 @@ export function SubmissionHistoryPage() {
       from_at: range?.fromIso ?? '',
       to_at: range?.toIso ?? '',
       page: 1,
-      page_size: 500,
-      // Technicians: ask API for their assignee window when supported
-      ...(isTechnicianScoped && userId ? { assignee_user_id: userId } : {}),
+      page_size: 1000,
     },
     canViewPmCalendar && Boolean(range)
   );
 
-  const assetsQuery = usePmAssignableAssetsQuery(canReadAllAssets);
-
-  const submissionWorkOrderIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const sub of submissionsQuery.data ?? []) {
-      if (sub.work_order_id) ids.add(sub.work_order_id);
-    }
-    return Array.from(ids).sort();
-  }, [submissionsQuery.data]);
-
-  /**
-   * Checkpoint yes/no/numeric quality per work order.
-   * Tech: conforming / non-conforming. Admin: complete / partial.
-   */
-  const conformityQuery = useQuery({
+  const calendarOverflowQuery = useQuery({
     queryKey: [
-      ...workOrdersKeys.all,
-      'submission-conformity',
-      submissionWorkOrderIds.join(','),
+      ...pmKeys.all,
+      'calendar-overflow',
+      range?.fromIso ?? null,
+      range?.toIso ?? null,
+      calendarQuery.data?.total ?? 0,
     ],
     queryFn: async ({ signal }) => {
-      const map = new Map<string, 'conforming' | 'non_conforming'>();
-      const concurrency = 4;
-      for (let i = 0; i < submissionWorkOrderIds.length; i += concurrency) {
-        const chunk = submissionWorkOrderIds.slice(i, i + concurrency);
-        const results = await Promise.all(
-          chunk.map(async (id) => {
-            const detail = await workOrdersApi.getExecution(id, signal);
-            return [id, evaluateExecutionConformity(detail)] as const;
-          })
+      const total = calendarQuery.data?.total ?? 0;
+      const items: PmCalendarItem[] = [];
+      let page = 2;
+      const pageSize = 1000;
+      while (items.length + (calendarQuery.data?.items.length ?? 0) < total && page <= 20) {
+        const res = await pmApi.getCalendar(
+          {
+            from_at: range!.fromIso,
+            to_at: range!.toIso,
+            page,
+            page_size: pageSize,
+          },
+          signal
         );
-        for (const [id, flag] of results) map.set(id, flag);
+        items.push(...res.items);
+        if (res.items.length === 0) break;
+        page += 1;
       }
-      return map;
+      return items;
     },
-    enabled: submissionWorkOrderIds.length > 0,
-    staleTime: 60_000,
+    enabled:
+      canViewPmCalendar &&
+      Boolean(range) &&
+      Boolean(calendarQuery.data && calendarQuery.data.total > calendarQuery.data.items.length),
+    staleTime: 30_000,
   });
 
+  const assetsQuery = usePmAssignableAssetsQuery(canReadAllAssets);
+
+  const conformityByWorkOrderId = useMemo(() => {
+    const map = new Map<string, 'conforming' | 'non_conforming'>();
+    for (const sub of submissionsQuery.data ?? []) {
+      if (typeof sub.is_conforming === 'boolean') {
+        map.set(sub.work_order_id, sub.is_conforming ? 'conforming' : 'non_conforming');
+      }
+    }
+    return map;
+  }, [submissionsQuery.data]);
+
   const relevantCalendarItems = useMemo(() => {
-    const items = calendarQuery.data?.items ?? [];
+    const items = [
+      ...(calendarQuery.data?.items ?? []),
+      ...(calendarOverflowQuery.data ?? []),
+    ];
     if (!isTechnicianScoped || !userId) return items;
     return items.filter(
       (item) =>
@@ -214,19 +234,28 @@ export function SubmissionHistoryPage() {
         // Keep team-assigned calendar rows; BE already scopes for techs without view_scoped
         item.assignee_type === 'TEAM'
     );
-  }, [calendarQuery.data?.items, isTechnicianScoped, userId]);
+  }, [calendarQuery.data?.items, calendarOverflowQuery.data, isTechnicianScoped, userId]);
 
   const dueDateKeysByAsset = useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const item of relevantCalendarItems) {
       if (!item.asset_id || !item.due_at) continue;
+      // Team-assigned occurrences completed by another team member should not mark
+      // a Technician's personal matrix cell as non-conforming.
+      if (
+        isTechnicianScoped &&
+        item.assignee_type === 'TEAM' &&
+        item.occurrence_status === 'COMPLETED'
+      ) {
+        continue;
+      }
       const key = toDateKey(new Date(item.due_at));
       const set = map.get(item.asset_id) ?? new Set<string>();
       set.add(key);
       map.set(item.asset_id, set);
     }
     return map;
-  }, [relevantCalendarItems]);
+  }, [relevantCalendarItems, isTechnicianScoped]);
 
   const machines = useMemo<SubmissionMachineRow[]>(() => {
     const map = new Map<string, SubmissionMachineRow>();
@@ -338,26 +367,26 @@ export function SubmissionHistoryPage() {
         machines={machines}
         submissions={submissionsQuery.data ?? []}
         dueDateKeysByAsset={dueDateKeysByAsset}
+        workingDays={calendarQuery.data?.working_days}
         technicianMode={isTechnicianScoped}
-        conformityByWorkOrderId={conformityQuery.data}
+        conformityByWorkOrderId={conformityByWorkOrderId}
         isLoading={
           Boolean(range) &&
           (submissionsQuery.isLoading ||
             (canReadAllAssets && assetsQuery.isLoading) ||
-            (canViewPmCalendar && calendarQuery.isLoading) ||
-            (submissionWorkOrderIds.length > 0 && conformityQuery.isLoading))
+            (canViewPmCalendar &&
+              (calendarQuery.isLoading || calendarOverflowQuery.isLoading)))
         }
         isFetching={
           submissionsQuery.isFetching ||
           calendarQuery.isFetching ||
-          assetsQuery.isFetching ||
-          conformityQuery.isFetching
+          calendarOverflowQuery.isFetching ||
+          assetsQuery.isFetching
         }
         onRefresh={() => {
           void submissionsQuery.refetch();
           if (canViewPmCalendar) void calendarQuery.refetch();
           if (canReadAllAssets) void assetsQuery.refetch();
-          if (submissionWorkOrderIds.length > 0) void conformityQuery.refetch();
         }}
         onDownloadPdf={handleDownloadPdf}
         onCellClick={handleCellClick}

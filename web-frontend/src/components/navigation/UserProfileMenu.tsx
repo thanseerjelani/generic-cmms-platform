@@ -66,7 +66,7 @@ export function UserProfileMenu({ user, onLogout }: UserProfileMenuProps) {
         <div
           role="menu"
           aria-label="User profile options"
-          className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-border/70 bg-white p-4 shadow-lg z-50 focus:outline-none animate-in fade-in-0 zoom-in-95 duration-150 dark:bg-card"
+          className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-border/70 bg-white p-4 shadow-lg z-50 focus:outline-none origin-top-right animate-dropdown-in dark:bg-card"
         >
           <div className="space-y-1.5 pb-3">
             <div className="text-sm font-semibold text-foreground">My Account</div>

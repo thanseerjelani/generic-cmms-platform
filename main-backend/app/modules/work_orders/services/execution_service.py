@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
@@ -66,7 +68,7 @@ class WorkOrderExecutionService:
         user: User,
         for_update: bool = False,
     ) -> WorkOrder:
-        """Enforce OD-5.3: only assigned USER or active TEAM member may execute."""
+        """Allow assigned USER/TEAM member or ``work_orders.execute_override`` to execute."""
         from app.modules.work_orders.service import WorkOrderService
 
         wo_svc = WorkOrderService(self.session)
@@ -77,7 +79,10 @@ class WorkOrderExecutionService:
             require_assigned_if_unscoped=True,
         )
         _, _, user_team_ids = await wo_svc._resolve_user_scope(user)
-        if not wo_svc._is_user_assigned(wo, user_id=user.id, user_team_ids=user_team_ids):
+        has_override = await wo_svc._has_execution_override(user)
+        if not has_override and not wo_svc._is_user_assigned(
+            wo, user_id=user.id, user_team_ids=user_team_ids
+        ):
             raise AuthorizationError(
                 "Only the directly assigned technician or an active member of the assigned "
                 "team may perform checkpoint execution."
@@ -638,6 +643,109 @@ class WorkOrderExecutionService:
             notes=notes,
         )
 
+    @staticmethod
+    def _matches_numeric_expected(value: float, expected_value: str | None) -> bool:
+        expected = (expected_value or "").strip()
+        if not expected:
+            return True
+        comp = re.match(r"^(>=|<=|>|<|=)\s*([+-]?\d+(?:\.\d+)?)$", expected)
+        if comp:
+            bound = float(comp.group(2))
+            if not math.isfinite(bound):
+                return True
+            op = comp.group(1)
+            if op == ">=":
+                return value >= bound
+            if op == "<=":
+                return value <= bound
+            if op == ">":
+                return value > bound
+            if op == "<":
+                return value < bound
+            return value == bound
+        rng = re.match(
+            r"^([+-]?\d+(?:\.\d+)?)\s*(?:-|to|\u2013)\s*([+-]?\d+(?:\.\d+)?)$",
+            expected,
+            re.IGNORECASE,
+        )
+        if rng:
+            a = float(rng.group(1))
+            b = float(rng.group(2))
+            if not math.isfinite(a) or not math.isfinite(b):
+                return True
+            return min(a, b) <= value <= max(a, b)
+        try:
+            exact = float(expected)
+        except ValueError:
+            return True
+        if not math.isfinite(exact):
+            return True
+        return value == exact
+
+    @classmethod
+    def _evaluate_submission_conformity(
+        cls,
+        wo: WorkOrder,
+        responses: list[WorkOrderCheckpointResponse],
+    ) -> bool:
+        """Return True when required items are answered and answered values match expected."""
+        checklist = wo.checklist
+        rules = (
+            list(checklist.checkpoint_rules_snapshot or [])
+            if checklist is not None
+            else []
+        )
+        if not rules:
+            return bool(responses)
+
+        resp_map: dict[tuple[str, str], WorkOrderCheckpointResponse] = {
+            (str(r.checklist_template_version_id), str(r.template_checkpoint_id)): r
+            for r in responses
+        }
+        default_version = str(checklist.checklist_template_version_id) if checklist else ""
+
+        for rule in rules:
+            version_id = str(rule.get("checklist_template_version_id") or default_version)
+            cp_id = str(rule.get("template_checkpoint_id") or "")
+            is_required = bool(rule.get("is_required", False))
+            resp = resp_map.get((version_id, cp_id))
+            if resp is None:
+                if is_required:
+                    return False
+                continue
+
+            rtype = str(rule.get("response_type") or "")
+            expected_raw = rule.get("expected_value")
+            expected_str = str(expected_raw) if expected_raw is not None else None
+
+            if rtype == "BOOLEAN":
+                if resp.boolean_value is None:
+                    if is_required:
+                        return False
+                    continue
+                cleaned = (expected_str or "").strip().lower()
+                required_bool = False if cleaned in {"no", "false"} else True
+                if resp.boolean_value != required_bool:
+                    return False
+            elif rtype == "NUMERIC":
+                if resp.numeric_value is None:
+                    if is_required:
+                        return False
+                    continue
+                if not cls._matches_numeric_expected(float(resp.numeric_value), expected_str):
+                    return False
+            else:
+                text_val = (resp.text_value or "").strip()
+                if not text_val:
+                    if is_required:
+                        return False
+                    continue
+                expected_clean = (expected_str or "").strip()
+                if expected_clean and text_val.lower() != expected_clean.lower():
+                    return False
+
+        return True
+
     async def list_submission_history(
         self,
         *,
@@ -878,6 +986,7 @@ class WorkOrderExecutionService:
                     required_checkpoints=completeness.required_checkpoints,
                     required_answered=completeness.required_answered,
                     evidence_count=len(wo_evs),
+                    is_conforming=self._evaluate_submission_conformity(wo, wo_resps),
                 )
             )
 

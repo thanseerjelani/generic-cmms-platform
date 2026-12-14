@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { Alert } from '@/components/feedback/Alert';
 import { TextField, TextareaField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { rolesApi } from '@/lib/api/roles.api';
 import type { Permission, Role, RoleCreateResponse, RoleDetail } from '@/types/api';
 import { sortRoles } from '../utils/role-sorting';
@@ -164,13 +165,7 @@ export function CreateRoleModal({
   // If creation completed with excluded permissions report
   if (creationResult) {
     return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-      >
-        <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl space-y-4 animate-scale-in">
+      <Modal isOpen={isOpen} onClose={onClose} className="max-w-lg w-full">
           <div className="flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-6 w-6 shrink-0" />
             <div>
@@ -228,19 +223,16 @@ export function CreateRoleModal({
               Done &amp; View Directory
             </Button>
           </div>
-        </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-hidden"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      className="max-w-4xl w-full max-h-[90vh] flex flex-col p-0 overflow-hidden space-y-0"
     >
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl border border-border bg-card shadow-2xl overflow-hidden animate-scale-in">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-border bg-muted/20 px-6 py-4 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -472,7 +464,6 @@ export function CreateRoleModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

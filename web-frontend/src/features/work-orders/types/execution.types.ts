@@ -126,6 +126,7 @@ export interface WorkOrderSubmissionSummary {
   required_checkpoints: number;
   required_answered: number;
   evidence_count: number;
+  is_conforming?: boolean;
 }
 
 export interface WorkOrderSubmissionListParams {

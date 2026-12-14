@@ -3,6 +3,7 @@
  * Files column opens an Attachments viewer for checkpoint evidence.
  */
 
+import { useQuery } from '@tanstack/react-query';
 import { Eye, FileIcon, FileText, Paperclip, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -11,10 +12,12 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 
 import { workOrdersApi } from '../api/workOrders.api';
+import { workOrdersKeys } from '../api/workOrders.keys';
 import { useWorkOrderExecutionQuery } from '../hooks/useWorkOrderQueries';
 import type {
   WorkOrderCheckpointEvidence,
   WorkOrderCheckpointResponse,
+  WorkOrderExecutionDetail,
   WorkOrderSubmissionSummary,
 } from '../types/execution.types';
 import type { WorkOrderCheckpointSnapshot } from '../types/workOrder.types';
@@ -81,6 +84,8 @@ function evidenceKey(versionId: string, checkpointId: string): string {
 }
 
 interface FlatRow {
+  workOrderId: string;
+  workOrderNumber: string;
   checklistName: string;
   code: string;
   prompt: string;
@@ -450,89 +455,119 @@ export function SubmissionDayDetailModal({
     primary?.work_order_id,
     open && Boolean(primary)
   );
+  const extraSubmissions = useMemo(() => submissions.slice(1), [submissions]);
+  const extraDetailsQuery = useQuery({
+    queryKey: [
+      ...workOrdersKeys.all,
+      'submission-day-extras',
+      extraSubmissions.map((s) => s.work_order_id).join(','),
+    ],
+    queryFn: async ({ signal }) => {
+      const results = await Promise.all(
+        extraSubmissions.map((s) => workOrdersApi.getExecution(s.work_order_id, signal))
+      );
+      return results;
+    },
+    enabled: open && extraSubmissions.length > 0,
+    staleTime: 60_000,
+  });
 
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [activeFiles, setActiveFiles] = useState<WorkOrderCheckpointEvidence[]>([]);
+  const [activeWorkOrderId, setActiveWorkOrderId] = useState<string>('');
 
   const rows = useMemo<FlatRow[]>(() => {
-    const detail = detailQuery.data;
-    if (!detail?.work_order.checklist) return [];
-
-    const checklist = detail.work_order.checklist;
-    const sources = checklist.checklist_sources_snapshot ?? [];
-    const rules = checklist.checkpoint_rules_snapshot ?? [];
-    const responsesByKey = new Map<string, WorkOrderCheckpointResponse>();
-    for (const r of detail.responses) {
-      responsesByKey.set(`${r.checklist_template_version_id}:${r.template_checkpoint_id}`, r);
+    const details: Array<{ sub: WorkOrderSubmissionSummary; detail: WorkOrderExecutionDetail }> =
+      [];
+    if (primary && detailQuery.data) {
+      details.push({ sub: primary, detail: detailQuery.data });
     }
-
-    const evidenceByKey = new Map<string, WorkOrderCheckpointEvidence[]>();
-    for (const ev of detail.evidence ?? []) {
-      if (ev.deleted_at) continue;
-      const key = evidenceKey(ev.checklist_template_version_id, ev.template_checkpoint_id);
-      const list = evidenceByKey.get(key) ?? [];
-      list.push(ev);
-      evidenceByKey.set(key, list);
-    }
-
-    const operator =
-      primary?.submitted_by_name ??
-      primary?.assignee_name ??
-      '—';
-    const submittedAt = formatDaySubmitted(
-      primary?.submitted_at ?? detail.work_order.completed_at
-    );
-
-    const groups =
-      sources.length > 0
-        ? sources.map((src) => ({
-            name: src.checklist_template_name,
-            rules: rules.filter(
-              (r) => r.checklist_template_version_id === src.checklist_template_version_id
-            ),
-          }))
-        : [
-            {
-              name: checklist.template_name_snapshot,
-              rules,
-            },
-          ];
-
-    const out: FlatRow[] = [];
-    for (const group of groups) {
-      group.rules.forEach((rule, idx) => {
-        const versionId =
-          rule.checklist_template_version_id ?? checklist.checklist_template_version_id;
-        const k = evidenceKey(versionId, rule.template_checkpoint_id);
-        const resp = responsesByKey.get(k);
-        const display = formatResponseDisplay(rule, resp);
-        out.push({
-          checklistName: group.name,
-          code: rule.checkpoint_code,
-          prompt: rule.prompt,
-          type: formatType(rule.response_type),
-          expectedText: rule.expected_value?.trim() ? rule.expected_value : '—',
-          responseText: display.text,
-          responseTone: display.tone,
-          operator,
-          submitted:
-            formatDaySubmitted(resp?.submitted_at) !== '—'
-              ? formatDaySubmitted(resp?.submitted_at)
-              : submittedAt,
-          evidence: evidenceByKey.get(k) ?? [],
-          rowspan: idx === 0 ? group.rules.length : undefined,
-          showChecklist: idx === 0,
-        });
+    if (extraDetailsQuery.data) {
+      extraSubmissions.forEach((sub, idx) => {
+        const d = extraDetailsQuery.data?.[idx];
+        if (d) details.push({ sub, detail: d });
       });
     }
+
+    const out: FlatRow[] = [];
+    for (const { sub, detail } of details) {
+      if (!detail.work_order.checklist) continue;
+
+      const checklist = detail.work_order.checklist;
+      const sources = checklist.checklist_sources_snapshot ?? [];
+      const rules = checklist.checkpoint_rules_snapshot ?? [];
+      const responsesByKey = new Map<string, WorkOrderCheckpointResponse>();
+      for (const r of detail.responses) {
+        responsesByKey.set(`${r.checklist_template_version_id}:${r.template_checkpoint_id}`, r);
+      }
+
+      const evidenceByKey = new Map<string, WorkOrderCheckpointEvidence[]>();
+      for (const ev of detail.evidence ?? []) {
+        if (ev.deleted_at) continue;
+        const key = evidenceKey(ev.checklist_template_version_id, ev.template_checkpoint_id);
+        const list = evidenceByKey.get(key) ?? [];
+        list.push(ev);
+        evidenceByKey.set(key, list);
+      }
+
+      const operator = sub.submitted_by_name ?? sub.assignee_name ?? '—';
+      const submittedAt = formatDaySubmitted(
+        sub.submitted_at ?? detail.work_order.completed_at
+      );
+
+      const groups =
+        sources.length > 0
+          ? sources.map((src) => ({
+              name: src.checklist_template_name,
+              rules: rules.filter(
+                (r) => r.checklist_template_version_id === src.checklist_template_version_id
+              ),
+            }))
+          : [
+              {
+                name: checklist.template_name_snapshot,
+                rules,
+              },
+            ];
+
+      for (const group of groups) {
+        group.rules.forEach((rule, idx) => {
+          const versionId =
+            rule.checklist_template_version_id ?? checklist.checklist_template_version_id;
+          const k = evidenceKey(versionId, rule.template_checkpoint_id);
+          const resp = responsesByKey.get(k);
+          const display = formatResponseDisplay(rule, resp);
+          out.push({
+            workOrderId: sub.work_order_id,
+            workOrderNumber: sub.work_order_number,
+            checklistName: group.name,
+            code: rule.checkpoint_code,
+            prompt: rule.prompt,
+            type: formatType(rule.response_type),
+            expectedText: rule.expected_value?.trim() ? rule.expected_value : '—',
+            responseText: display.text,
+            responseTone: display.tone,
+            operator,
+            submitted:
+              formatDaySubmitted(resp?.submitted_at) !== '—'
+                ? formatDaySubmitted(resp?.submitted_at)
+                : submittedAt,
+            evidence: evidenceByKey.get(k) ?? [],
+            rowspan: idx === 0 ? group.rules.length : undefined,
+            showChecklist: idx === 0,
+          });
+        });
+      }
+    }
     return out;
-  }, [detailQuery.data, primary]);
+  }, [detailQuery.data, extraDetailsQuery.data, extraSubmissions, primary]);
 
   const titleName = machine
     ? `${machine.assetName}${machine.assetCode ? ` (${machine.assetCode})` : ''}`
     : 'Asset';
 
-  const openAttachments = (files: WorkOrderCheckpointEvidence[]) => {
+  const openAttachments = (workOrderId: string, files: WorkOrderCheckpointEvidence[]) => {
+    setActiveWorkOrderId(workOrderId);
     setActiveFiles(files);
     setAttachmentsOpen(true);
   };
@@ -585,17 +620,17 @@ export function SubmissionDayDetailModal({
             (status === 'conforming' && submissions.length > 0) ||
             (status === 'non_conforming' && submissions.length > 0)) && (
             <>
-              {detailQuery.isLoading && (
+              {(detailQuery.isLoading || extraDetailsQuery.isLoading) && (
                 <div className="py-10 text-center text-xs text-muted-foreground">
                   Loading checkpoints &amp; responses...
                 </div>
               )}
-              {detailQuery.isError && (
+              {(detailQuery.isError || extraDetailsQuery.isError) && (
                 <Alert type="error" title="Unable to load details">
                   Could not load checkpoint responses for this submission.
                 </Alert>
               )}
-              {detailQuery.data && rows.length === 0 && (
+              {detailQuery.data && !extraDetailsQuery.isLoading && rows.length === 0 && (
                 <div className="py-10 text-center text-xs text-muted-foreground">
                   No checkpoints found on this submission.
                 </div>
@@ -618,13 +653,18 @@ export function SubmissionDayDetailModal({
                     </thead>
                     <tbody className="divide-y divide-border">
                       {rows.map((row, idx) => (
-                        <tr key={`${row.code}-${idx}`} className="align-top">
+                        <tr key={`${row.workOrderId}-${row.code}-${idx}`} className="align-top">
                           {row.showChecklist && (
                             <td
                               rowSpan={row.rowspan}
                               className="border-r border-border px-3 py-2.5 font-medium text-foreground align-middle"
                             >
-                              {row.checklistName}
+                              <div>{row.checklistName}</div>
+                              {submissions.length > 1 && (
+                                <div className="mt-0.5 font-mono text-[10px] font-normal text-muted-foreground">
+                                  {row.workOrderNumber}
+                                </div>
+                              )}
                             </td>
                           )}
                           <td className="px-3 py-2.5 font-mono text-muted-foreground whitespace-nowrap">
@@ -656,7 +696,7 @@ export function SubmissionDayDetailModal({
                             {row.evidence.length > 0 ? (
                               <button
                                 type="button"
-                                onClick={() => openAttachments(row.evidence)}
+                                onClick={() => openAttachments(row.workOrderId, row.evidence)}
                                 aria-label={`View ${row.evidence.length} file${row.evidence.length === 1 ? '' : 's'} for ${row.code}`}
                                 className="inline-flex items-center justify-center gap-1 text-primary hover:underline"
                               >
@@ -684,8 +724,8 @@ export function SubmissionDayDetailModal({
 
               {submissions.length > 1 && (
                 <p className="mt-3 text-[11px] text-muted-foreground">
-                  Showing details for work order {primary?.work_order_number}.{' '}
-                  {submissions.length - 1} additional submission(s) exist for this day.
+                  Showing combined checkpoints from {submissions.length} submitted work orders:{' '}
+                  {submissions.map((s) => s.work_order_number).join(', ')}.
                 </p>
               )}
             </>
@@ -696,7 +736,7 @@ export function SubmissionDayDetailModal({
       <CheckpointAttachmentsModal
         open={attachmentsOpen}
         onClose={() => setAttachmentsOpen(false)}
-        workOrderId={primary?.work_order_id ?? ''}
+        workOrderId={activeWorkOrderId || primary?.work_order_id || ''}
         files={activeFiles}
         allowDownload={!technicianMode}
       />

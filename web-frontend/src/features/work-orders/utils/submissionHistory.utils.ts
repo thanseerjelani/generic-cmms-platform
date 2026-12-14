@@ -108,7 +108,8 @@ export function deriveCellStatus(
   const anyReject = submissions.some((s) => {
     const fromExec = opts.qualityByWorkOrderId?.get(s.work_order_id);
     if (fromExec) return fromExec === 'non_conforming';
-    // Fallback when execution detail is not loaded yet
+    if (typeof s.is_conforming === 'boolean') return !s.is_conforming;
+    // Fallback when conformity is not provided
     return (
       s.required_checkpoints > 0 && s.required_answered < s.required_checkpoints
     );
@@ -142,6 +143,9 @@ export function deriveTechnicianCellStatus(
   const flags = submissions.map((s) => {
     const fromExec = opts.conformityByWorkOrderId?.get(s.work_order_id);
     if (fromExec) return fromExec;
+    if (typeof s.is_conforming === 'boolean') {
+      return s.is_conforming ? 'conforming' : 'non_conforming';
+    }
     const complete =
       s.required_checkpoints === 0 || s.required_answered >= s.required_checkpoints;
     return complete ? 'conforming' : 'non_conforming';
@@ -242,16 +246,19 @@ export function evaluateExecutionConformity(
   }
 
   for (const rule of rules) {
-    if (!rule.is_required) continue;
     const versionId =
       rule.checklist_template_version_id ??
       detail.work_order.checklist?.checklist_template_version_id;
     const resp = responsesByKey.get(`${versionId}:${rule.template_checkpoint_id}`);
-    if (!resp) return 'non_conforming';
+    if (!resp) {
+      if (rule.is_required) return 'non_conforming';
+      continue;
+    }
 
     if (rule.response_type === 'BOOLEAN') {
       if (resp.boolean_value === null || resp.boolean_value === undefined) {
-        return 'non_conforming';
+        if (rule.is_required) return 'non_conforming';
+        continue;
       }
       const expectedBool = parseBooleanExpected(rule.expected_value);
       const requiredBool = expectedBool ?? true;
@@ -260,7 +267,8 @@ export function evaluateExecutionConformity(
     }
     if (rule.response_type === 'NUMERIC') {
       if (resp.numeric_value === null || resp.numeric_value === undefined) {
-        return 'non_conforming';
+        if (rule.is_required) return 'non_conforming';
+        continue;
       }
       if (!matchesNumericExpected(Number(resp.numeric_value), rule.expected_value)) {
         return 'non_conforming';
@@ -268,7 +276,10 @@ export function evaluateExecutionConformity(
       continue;
     }
     // TEXT
-    if (!resp.text_value || !resp.text_value.trim()) return 'non_conforming';
+    if (!resp.text_value || !resp.text_value.trim()) {
+      if (rule.is_required) return 'non_conforming';
+      continue;
+    }
     if (!matchesTextExpected(resp.text_value, rule.expected_value)) {
       return 'non_conforming';
     }

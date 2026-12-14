@@ -158,6 +158,7 @@ class WorkOrderSubmissionSummaryOut(BaseModel):
     required_checkpoints: int
     required_answered: int
     evidence_count: int
+    is_conforming: bool = True
 
 
 class PaginatedWorkOrderSubmissionResponse(BaseModel):
