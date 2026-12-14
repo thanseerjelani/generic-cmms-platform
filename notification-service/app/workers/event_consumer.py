@@ -28,7 +28,10 @@ from app.core.config import NotificationSettings, get_notification_settings
 from app.core.exceptions import EventPayloadMismatchError
 from app.core.logging import setup_logging
 from app.database.session import dispose_engine, get_session_factory
-from app.events.mapper import map_event_to_notification_jobs
+from app.events.mapper import (
+    map_event_to_in_app_notifications,
+    map_event_to_notification_jobs,
+)
 from app.events.schemas import (
     SUPPORTED_EVENT_PAYLOAD_MAP,
     EventEnvelope,
@@ -306,12 +309,14 @@ class NotificationEventConsumer:
         # 6. Validate payload and map jobs
         is_supported = envelope.event_type in SUPPORTED_EVENT_PAYLOAD_MAP
         jobs_data: list[dict[str, Any]] = []
+        in_app_data: list[dict[str, Any]] = []
 
         if is_supported:
             try:
                 typed_payload = parse_raw_event_payload(envelope.event_type, envelope.payload)
                 typed_envelope = envelope.model_copy(update={"payload": typed_payload})
                 jobs_data = map_event_to_notification_jobs(typed_envelope)
+                in_app_data = map_event_to_in_app_notifications(typed_envelope)
             except (ValidationError, ValueError) as exc:
                 logger.error(
                     "Payload validation failed for %s (%s): %s. Rejecting to DLQ.",
@@ -329,6 +334,7 @@ class NotificationEventConsumer:
             await self._persist_with_retry(
                 envelope=envelope,
                 jobs_data=jobs_data,
+                in_app_data=in_app_data,
                 inbox_status=inbox_status,
             )
         except EventPayloadMismatchError:
@@ -360,6 +366,7 @@ class NotificationEventConsumer:
         envelope: EventEnvelope[Any],
         jobs_data: list[dict[str, Any]],
         inbox_status: str,
+        in_app_data: list[dict[str, Any]] | None = None,
     ) -> None:
         """Persist inbox event and notification jobs with bounded exponential backoff."""
         max_retries = self.settings.consumer_max_retries
@@ -384,6 +391,7 @@ class NotificationEventConsumer:
                         occurred_at=envelope.occurred_at,
                         status=inbox_status,
                         jobs_data=jobs_data,
+                        in_app_data=in_app_data,
                     )
                 return
             except EventPayloadMismatchError:

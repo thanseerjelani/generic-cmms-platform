@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from app.core.config import PERMITTED_TEMPLATES
 from app.core.exceptions import EventPayloadMismatchError
 from app.core.logging import mask_email
 from app.modules.notifications.models import (
+    InAppNotification,
     InboxEvent,
     NotificationDeliveryAttempt,
     NotificationJob,
@@ -127,6 +128,7 @@ class NotificationRepository:
         occurred_at: datetime | None = None,
         status: str = "PROCESSED",
         jobs_data: list[dict[str, Any]] | None = None,
+        in_app_data: list[dict[str, Any]] | None = None,
     ) -> tuple[InboxEvent, bool]:
         """Atomically record an inbox event and its generated notification jobs.
 
@@ -209,6 +211,27 @@ class NotificationRepository:
                         mask_email(job_info["recipient_destination"]),
                         job_info["template_code"],
                     )
+
+            if in_app_data:
+                for item in in_app_data:
+                    in_app = InAppNotification(
+                        inbox_event_id=event_id,
+                        organization_id=item["organization_id"],
+                        recipient_user_id=item["recipient_user_id"],
+                        event_type=item["event_type"],
+                        category=item["category"],
+                        title=item["title"],
+                        message=item["message"],
+                        entity_type=item.get("entity_type"),
+                        entity_id=item.get("entity_id"),
+                        action_url=item.get("action_url"),
+                        actor_user_id=item.get("actor_user_id"),
+                        actor_name=item.get("actor_name"),
+                        metadata_json=item.get("metadata_json", {}),
+                        is_read=False,
+                        created_at=now,
+                    )
+                    self.session.add(in_app)
 
             await self.session.commit()
             inbox_event = await self.get_inbox_event(event_id)
@@ -641,3 +664,105 @@ class NotificationRepository:
             await self.session.commit()
 
         return unstarted_count, started_count
+
+    # ── In-App Notifications Feed & Read State ───────────────────────────────
+
+    async def list_in_app_notifications(
+        self,
+        *,
+        organization_id: UUID,
+        recipient_user_id: UUID,
+        unread_only: bool = False,
+        category: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[InAppNotification], int, int]:
+        """Return paginated in-app notifications, filtered total, and unread total."""
+        base_filters = [
+            InAppNotification.organization_id == organization_id,
+            InAppNotification.recipient_user_id == recipient_user_id,
+        ]
+        if unread_only:
+            base_filters.append(InAppNotification.is_read.is_(False))
+        if category:
+            base_filters.append(InAppNotification.category == category.upper())
+
+        total = int(
+            (
+                await self.session.execute(
+                    select(func.count(InAppNotification.id)).where(*base_filters)
+                )
+            ).scalar_one()
+        )
+        unread_count = await self.get_unread_in_app_count(
+            organization_id=organization_id,
+            recipient_user_id=recipient_user_id,
+        )
+
+        stmt = (
+            select(InAppNotification)
+            .where(*base_filters)
+            .order_by(InAppNotification.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        rows = list((await self.session.execute(stmt)).scalars().all())
+        return rows, total, unread_count
+
+    async def get_unread_in_app_count(
+        self,
+        *,
+        organization_id: UUID,
+        recipient_user_id: UUID,
+    ) -> int:
+        """Return total unread in-app notifications for one user."""
+        stmt = select(func.count(InAppNotification.id)).where(
+            InAppNotification.organization_id == organization_id,
+            InAppNotification.recipient_user_id == recipient_user_id,
+            InAppNotification.is_read.is_(False),
+        )
+        return int((await self.session.execute(stmt)).scalar_one())
+
+    async def mark_in_app_read(
+        self,
+        *,
+        organization_id: UUID,
+        recipient_user_id: UUID,
+        notification_id: UUID,
+    ) -> InAppNotification | None:
+        """Mark a single notification as read if owned by ``recipient_user_id``."""
+        stmt = select(InAppNotification).where(
+            InAppNotification.id == notification_id,
+            InAppNotification.organization_id == organization_id,
+            InAppNotification.recipient_user_id == recipient_user_id,
+        )
+        row = (await self.session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            return None
+        if not row.is_read:
+            row.is_read = True
+            row.read_at = datetime.now(timezone.utc)
+            await self.session.commit()
+            await self.session.refresh(row)
+        return row
+
+    async def mark_all_in_app_read(
+        self,
+        *,
+        organization_id: UUID,
+        recipient_user_id: UUID,
+    ) -> int:
+        """Mark all unread notifications as read for ``recipient_user_id``."""
+        now = datetime.now(timezone.utc)
+        stmt = (
+            update(InAppNotification)
+            .where(
+                InAppNotification.organization_id == organization_id,
+                InAppNotification.recipient_user_id == recipient_user_id,
+                InAppNotification.is_read.is_(False),
+            )
+            .values(is_read=True, read_at=now)
+        )
+        res = await self.session.execute(stmt)
+        await self.session.commit()
+        return int(res.rowcount or 0)

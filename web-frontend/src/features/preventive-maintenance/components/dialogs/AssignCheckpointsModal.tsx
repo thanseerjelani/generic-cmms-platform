@@ -37,7 +37,6 @@ import type {
   AssignmentBatchDetail,
   PmAssigneeType,
   PmEvidencePolicy,
-  PmFirstDueMode,
   PmIntervalUnit,
 } from '../../types/pm.types';
 
@@ -84,7 +83,6 @@ export function AssignCheckpointsModal({
 
   const [name, setName] = useState('');
   const [effectiveStartDate, setEffectiveStartDate] = useState(defaultTodayIso);
-  const [firstDueMode, setFirstDueMode] = useState<PmFirstDueMode>('INTERVAL_AFTER_EFFECTIVE');
   const [assigneeType, setAssigneeType] = useState<PmAssigneeType>('TECHNICIAN');
   const [assigneeUserId, setAssigneeUserId] = useState('');
   const [assigneeTeamId, setAssigneeTeamId] = useState('');
@@ -120,7 +118,6 @@ export function AssignCheckpointsModal({
           : ''
       );
       setEffectiveStartDate(editingBatch.effective_start_date);
-      setFirstDueMode(editingBatch.first_due_mode);
       setAssigneeType(editingBatch.assignee_type);
       setAssigneeUserId(editingBatch.assignee_user_id ?? '');
       setAssigneeTeamId(editingBatch.assignee_team_id ?? '');
@@ -141,7 +138,6 @@ export function AssignCheckpointsModal({
     } else {
       setName('');
       setEffectiveStartDate(defaultTodayIso());
-      setFirstDueMode('INTERVAL_AFTER_EFFECTIVE');
       setAssigneeType('TECHNICIAN');
       setAssigneeUserId('');
       setAssigneeTeamId('');
@@ -342,7 +338,7 @@ export function AssignCheckpointsModal({
       assignee_user_id: assigneeType === 'TECHNICIAN' ? assigneeUserId || null : null,
       assignee_team_id: assigneeType === 'TEAM' ? assigneeTeamId || null : null,
       effective_start_date: effectiveStartDate,
-      first_due_mode: firstDueMode,
+      first_due_mode: 'INTERVAL_AFTER_EFFECTIVE',
       asset_ids: selectedAssetIds,
       checkpoint_rules: checkpointRules,
     });
@@ -641,9 +637,9 @@ export function AssignCheckpointsModal({
               </div>
             </div>
 
-            {/* Row 2: Start Date, First Due, Optional Name */}
+            {/* Row 2: Start Date, Optional Name */}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <div className="md:col-span-3">
+              <div className="md:col-span-4">
                 <label className="mb-1 flex items-center gap-1 text-xs font-medium text-foreground">
                   <Calendar className="h-3 w-3 text-muted-foreground" />
                   Effective Start Date <span className="text-destructive">*</span>
@@ -656,19 +652,7 @@ export function AssignCheckpointsModal({
                 />
               </div>
 
-              <div className="md:col-span-3">
-                <label className="mb-1 block text-xs font-medium text-foreground">First Due</label>
-                <select
-                  value={firstDueMode}
-                  onChange={(e) => setFirstDueMode(e.target.value as PmFirstDueMode)}
-                  className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="INTERVAL_AFTER_EFFECTIVE">After Interval</option>
-                  <option value="IMMEDIATE">Immediate</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-6">
+              <div className="md:col-span-8">
                 <label className="mb-1 block text-xs font-medium text-foreground">
                   Assignment Name{' '}
                   <span className="font-normal text-muted-foreground">(optional)</span>

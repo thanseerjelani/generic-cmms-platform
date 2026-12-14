@@ -429,7 +429,6 @@ export function SubmissionHistoryMatrix({
   }, [machines, machineFilterIds]);
 
   const isFilterDirty = useMemo(() => {
-    const anchorKey = toDateKey(anchorDate);
     const monthDrift =
       viewMode === 'month' &&
       (anchorDate.getFullYear() !== now.getFullYear() ||
@@ -439,8 +438,7 @@ export function SubmissionHistoryMatrix({
       Boolean(customFrom) ||
       Boolean(customTo) ||
       machineFilterIds.length > 0 ||
-      monthDrift ||
-      (viewMode === 'day' && anchorKey !== todayKey)
+      monthDrift
     );
   }, [
     viewMode,
@@ -449,7 +447,6 @@ export function SubmissionHistoryMatrix({
     machineFilterIds.length,
     anchorDate,
     now,
-    todayKey,
   ]);
 
   const handleClearFilters = () => {

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   ClipboardList,
   Play,
   RefreshCw,
@@ -36,12 +37,12 @@ type TechnicianQueueTab = 'ALL' | 'READY' | 'IN_PROGRESS' | 'ON_HOLD' | 'OVERDUE
 type AssignmentKindFilter = 'ALL' | 'USER' | 'TEAM';
 
 const QUEUE_TABS: { id: TechnicianQueueTab; label: string; statuses?: WorkOrderStatus[] }[] = [
-  { id: 'ALL', label: 'All Assigned' },
   { id: 'READY', label: 'Ready to Start', statuses: ['OPEN', 'ASSIGNED'] },
   { id: 'IN_PROGRESS', label: 'In Progress', statuses: ['IN_PROGRESS'] },
-  { id: 'ON_HOLD', label: 'On Hold', statuses: ['ON_HOLD'] },
   { id: 'OVERDUE', label: 'Overdue', statuses: ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] },
+  { id: 'ON_HOLD', label: 'On Hold', statuses: ['ON_HOLD'] },
   { id: 'COMPLETED', label: 'Completed', statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'] },
+  { id: 'ALL', label: 'All Assigned' },
 ];
 
 export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProps) {
@@ -50,7 +51,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const canReadWorkOrders = hasPermission('work_orders.read');
   const canStartWork = hasPermission('work_orders.start');
 
-  const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('ALL');
+  const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('READY');
   const [searchInput, setSearchInput] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<WorkOrderPriority | ''>('');
   const [assignmentKind, setAssignmentKind] = useState<AssignmentKindFilter>('ALL');
@@ -59,7 +60,15 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingWoId, setPendingWoId] = useState<string | null>(null);
 
-  const overdueCutoffIso = useMemo(() => new Date().toISOString(), []);
+  const todayStartMs = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return start.getTime();
+  }, []);
+  const overdueCutoffIso = useMemo(
+    () => new Date(todayStartMs - 1).toISOString(),
+    [todayStartMs]
+  );
   const activeTabDef = QUEUE_TABS.find((t) => t.id === queueTab);
 
   const queryParams = useMemo<WorkOrderListParams>(
@@ -69,8 +78,8 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
       assignee_type: assignmentKind === 'ALL' ? undefined : assignmentKind,
       due_to: queueTab === 'OVERDUE' ? overdueCutoffIso : undefined,
       search: searchInput.trim() || undefined,
-      sort_by: 'due_at',
-      sort_dir: 'asc',
+      sort_by: 'created_at',
+      sort_dir: 'desc',
       page,
       page_size: pageSize,
     }),
@@ -87,9 +96,37 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   );
 
   const queueQuery = useWorkOrdersListQuery(queryParams, canReadWorkOrders);
+  const inProgressCountQuery = useWorkOrdersListQuery(
+    { statuses: ['IN_PROGRESS'], page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
+  const readyCountQuery = useWorkOrdersListQuery(
+    { statuses: ['OPEN', 'ASSIGNED'], page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
+  const overdueCountQuery = useWorkOrdersListQuery(
+    {
+      statuses: ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'],
+      due_to: overdueCutoffIso,
+      page: 1,
+      page_size: 1,
+    },
+    canReadWorkOrders
+  );
+  const completedCountQuery = useWorkOrdersListQuery(
+    { statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'], page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
   const actionMutation = useWorkOrderActionMutation();
 
-  const items = queueQuery.data?.items ?? [];
+  const items = useMemo(() => {
+    const raw = queueQuery.data?.items ?? [];
+    return [...raw].sort((a, b) => {
+      const aTime = new Date(a.active_assignment?.assigned_at ?? a.created_at).getTime();
+      const bTime = new Date(b.active_assignment?.assigned_at ?? b.created_at).getTime();
+      return bTime - aTime;
+    });
+  }, [queueQuery.data?.items]);
 
   const total = queueQuery.data?.total ?? 0;
   const errorStatus = (queueQuery.error as { response?: { status?: number } } | null)?.response
@@ -98,7 +135,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   const isOverdue = (wo: WorkOrderSummary): boolean => {
     if (!wo.due_at) return false;
     if (['COMPLETED', 'VERIFIED', 'CLOSED', 'CANCELLED'].includes(wo.status)) return false;
-    return new Date(wo.due_at).getTime() < Date.now();
+    return new Date(wo.due_at).getTime() < todayStartMs;
   };
 
   const handlePrimaryAction = async (wo: WorkOrderSummary) => {
@@ -223,6 +260,91 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
         </Alert>
       ) : (
         <>
+          {/* Technician Workbench KPI Summary */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('IN_PROGRESS');
+                setPage(1);
+              }}
+              className={cn(
+                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-info/50',
+                queueTab === 'IN_PROGRESS' ? 'border-info ring-1 ring-info/30' : 'border-border'
+              )}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>In Progress</span>
+                <Play className="h-3.5 w-3.5 text-info" />
+              </div>
+              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
+                {inProgressCountQuery.data?.total ?? 0}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('READY');
+                setPage(1);
+              }}
+              className={cn(
+                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-primary/50',
+                queueTab === 'READY' ? 'border-primary ring-1 ring-primary/30' : 'border-border'
+              )}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Ready to Start</span>
+                <ClipboardList className="h-3.5 w-3.5 text-primary" />
+              </div>
+              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
+                {readyCountQuery.data?.total ?? 0}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('OVERDUE');
+                setPage(1);
+              }}
+              className={cn(
+                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-destructive/50',
+                queueTab === 'OVERDUE'
+                  ? 'border-destructive ring-1 ring-destructive/30'
+                  : 'border-border'
+              )}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Overdue</span>
+                <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+              </div>
+              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-destructive">
+                {overdueCountQuery.data?.total ?? 0}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('COMPLETED');
+                setPage(1);
+              }}
+              className={cn(
+                'rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:border-success/50',
+                queueTab === 'COMPLETED' ? 'border-success ring-1 ring-success/30' : 'border-border'
+              )}
+            >
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Completed</span>
+                <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+              </div>
+              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
+                {completedCountQuery.data?.total ?? 0}
+              </div>
+            </button>
+          </div>
+
           {/* Queue Tabs + Total Badge */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 shadow-card">
             <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Technician queue views">

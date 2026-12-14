@@ -9,6 +9,10 @@ import { MobileNavigation } from '@/components/navigation/MobileNavigation';
 import { SidebarNavigation } from '@/components/navigation/SidebarNavigation';
 import { getVisibleNavigation } from '@/config/navigation';
 import { FeatureErrorBoundary } from '@/error-boundaries/FeatureErrorBoundary';
+import {
+  OVERDUE_MODAL_DISMISSED_KEY,
+  OverdueWorkOrdersModal,
+} from '@/features/work-orders/components/dialogs/OverdueWorkOrdersModal';
 import { authApi } from '@/lib/api/auth.api';
 import { formatRoleName } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
@@ -26,6 +30,9 @@ export function AppShell() {
     } catch {
       // Proceed with local cleanup regardless of network status
     } finally {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(OVERDUE_MODAL_DISMISSED_KEY);
+      }
       clearSession();
       navigate('/login');
     }
@@ -178,6 +185,7 @@ export function AppShell() {
             </FeatureErrorBoundary>
           </div>
         </main>
+        <OverdueWorkOrdersModal />
       </div>
     </div>
   );

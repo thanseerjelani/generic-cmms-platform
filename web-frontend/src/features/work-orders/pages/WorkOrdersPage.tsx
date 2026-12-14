@@ -1,10 +1,18 @@
-import { ClipboardList, RefreshCw, Search, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ClipboardList,
+  LayoutGrid,
+  LayoutList,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
-import { SortableTableHeader, TablePagination } from '@/components/ui/TablePagination';
+import { TablePagination } from '@/components/ui/TablePagination';
 import {
   usePmAssignableAssetsQuery,
   usePmAssignableTeamsQuery,
@@ -84,8 +92,9 @@ export function WorkOrdersPage() {
   const [assigneeFilter, setAssigneeFilter] = useState('');
   const [dueFrom, setDueFrom] = useState('');
   const [dueTo, setDueTo] = useState('');
-  const [sortBy, setSortBy] = useState<WorkOrderSortBy>('due_at');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [sortBy, setSortBy] = useState<WorkOrderSortBy>('created_at');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -139,16 +148,6 @@ export function WorkOrdersPage() {
   const listQuery = useWorkOrdersListQuery(queryParams);
   const items = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
-
-  const handleSort = (column: WorkOrderSortBy) => {
-    if (sortBy === column) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortBy(column);
-      setSortDir('asc');
-    }
-    setPage(1);
-  };
 
   const resetFilters = () => {
     setSearchInput('');
@@ -216,6 +215,58 @@ export function WorkOrdersPage() {
               Clear Filters
             </Button>
           )}
+          <div
+            className="inline-flex rounded-md border border-border bg-background p-0.5"
+            role="group"
+            aria-label="Work Order layout view"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              title="List view"
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                viewMode === 'list'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-pressed={viewMode === 'grid'}
+              title="Grid view"
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                viewMode === 'grid'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Grid
+            </button>
+          </div>
+          <select
+            aria-label="Sort work orders"
+            value={`${sortBy}:${sortDir}`}
+            onChange={(e) => {
+              const [col, dir] = e.target.value.split(':') as [WorkOrderSortBy, 'asc' | 'desc'];
+              setSortBy(col);
+              setSortDir(dir);
+              setPage(1);
+            }}
+            className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+          >
+            <option value="created_at:desc">Latest First</option>
+            <option value="due_at:asc">Due Date (Earliest)</option>
+            <option value="due_at:desc">Due Date (Latest)</option>
+            <option value="priority:desc">Priority</option>
+          </select>
           <Button
             type="button"
             size="sm"
@@ -388,105 +439,51 @@ export function WorkOrdersPage() {
         </Alert>
       )}
 
-      {/* Data Table */}
-      <div className="rounded-lg border border-border bg-card shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">
-                  <SortableTableHeader
-                    label="WO Number"
-                    active={sortBy === 'work_order_number'}
-                    direction={sortDir}
-                    onSort={() => handleSort('work_order_number')}
-                  />
-                </th>
-                <th className="px-4 py-3 font-medium">Title & Asset</th>
-                <th className="px-4 py-3 font-medium">Type / Source</th>
-                <th className="px-4 py-3 font-medium">
-                  <SortableTableHeader
-                    label="Priority"
-                    active={sortBy === 'priority'}
-                    direction={sortDir}
-                    onSort={() => handleSort('priority')}
-                  />
-                </th>
-                <th className="px-4 py-3 font-medium">Assignee</th>
-                <th className="px-4 py-3 font-medium">
-                  <SortableTableHeader
-                    label="Status"
-                    active={sortBy === 'status'}
-                    direction={sortDir}
-                    onSort={() => handleSort('status')}
-                  />
-                </th>
-                <th className="px-4 py-3 font-medium">
-                  <SortableTableHeader
-                    label="Due Date"
-                    active={sortBy === 'due_at'}
-                    direction={sortDir}
-                    onSort={() => handleSort('due_at')}
-                  />
-                </th>
-                <th className="px-4 py-3 font-medium">
-                  <SortableTableHeader
-                    label="Created"
-                    active={sortBy === 'created_at'}
-                    direction={sortDir}
-                    onSort={() => handleSort('created_at')}
-                  />
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {listQuery.isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
-                    Loading Work Orders...
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center">
-                    <ClipboardList className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-                    <div className="font-medium text-foreground">No Work Orders found</div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Adjust your view tab or filters to inspect other Work Order records.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                items.map((wo) => (
-                  <tr
-                    key={wo.id}
-                    tabIndex={0}
-                    role="button"
-                    onClick={() => navigate(`/work-orders/${wo.id}`)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        navigate(`/work-orders/${wo.id}`);
-                      }
-                    }}
-                    className="cursor-pointer transition-colors hover:bg-muted/40 focus:bg-muted/40 focus:outline-none"
-                  >
-                    <td className="px-4 py-3 font-mono font-semibold text-primary">
-                      {wo.work_order_number}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-foreground">{wo.title}</div>
-                      <div className="font-mono text-[11px] text-muted-foreground">
-                        {wo.asset_name || wo.asset_id}
-                        {wo.asset_code ? ` (${wo.asset_code})` : ''}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
-                        {formatSourceLabel(wo.source_type)} · {wo.work_type}
+      {/* Work Orders List / Grid View */}
+      <div className="space-y-3">
+        {listQuery.isLoading ? (
+          <div className="rounded-lg border border-border bg-card p-10 text-center text-xs text-muted-foreground shadow-card">
+            Loading Work Orders...
+          </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-lg border border-border bg-card p-12 text-center shadow-card">
+            <ClipboardList className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+            <div className="text-sm font-medium text-foreground">No Work Orders found</div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Adjust your view tab or filters to inspect other Work Order records.
+            </p>
+          </div>
+        ) : viewMode === 'list' ? (
+          <div className="space-y-2.5" data-testid="work-orders-list-view">
+            {items.map((wo) => {
+              const assigneeLabel =
+                wo.assignee_name ||
+                (wo.active_assignment?.assignee_type === 'TEAM'
+                  ? 'Team Assigned'
+                  : wo.active_assignment?.assignee_type === 'USER'
+                    ? 'Technician Assigned'
+                    : 'Unassigned');
+
+              return (
+                <div
+                  key={wo.id}
+                  tabIndex={0}
+                  role="button"
+                  onClick={() => navigate(`/work-orders/${wo.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/work-orders/${wo.id}`);
+                    }
+                  }}
+                  className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card transition-all cursor-pointer hover:border-primary/40 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-ring sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-primary">
+                        {wo.work_order_number}
                       </span>
-                    </td>
-                    <td className="px-4 py-3">
+                      <WorkOrderStatusBadge status={wo.status} />
                       <span
                         className={cn(
                           'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
@@ -495,42 +492,126 @@ export function WorkOrdersPage() {
                       >
                         {wo.priority}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 text-foreground">
-                      {wo.assignee_name ||
-                        (wo.active_assignment?.assignee_type === 'TEAM'
-                          ? 'Team Assigned'
-                          : wo.active_assignment?.assignee_type === 'USER'
-                            ? 'Technician Assigned'
-                            : 'Unassigned')}
-                    </td>
-                    <td className="px-4 py-3">
-                      <WorkOrderStatusBadge status={wo.status} />
-                    </td>
-                    <td className="px-4 py-3 font-mono tabular-nums text-muted-foreground">
-                      {formatDateTime(wo.due_at)}
-                    </td>
-                    <td className="px-4 py-3 font-mono tabular-nums text-muted-foreground">
-                      {formatDateTime(wo.created_at)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                      <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
+                        {formatSourceLabel(wo.source_type)} · {wo.work_type}
+                      </span>
+                    </div>
 
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          onPageChange={setPage}
-          onPageSizeChange={(nextSize) => {
-            setPageSize(nextSize);
-            setPage(1);
-          }}
-          disabled={listQuery.isFetching}
-        />
+                    <div className="truncate text-sm font-semibold text-foreground">{wo.title}</div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
+                      <span>
+                        Machine:{' '}
+                        <strong className="text-foreground">
+                          {wo.asset_name || wo.asset_id}
+                        </strong>
+                        {wo.asset_code ? ` (${wo.asset_code})` : ''}
+                      </span>
+                      <span>Assignee: {assigneeLabel}</span>
+                      <span>Due: {formatDateTime(wo.due_at)}</span>
+                      <span>Created: {formatDateTime(wo.created_at)}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-primary">
+                    <span>View</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            data-testid="work-orders-grid-view"
+          >
+            {items.map((wo) => {
+              const assigneeLabel =
+                wo.assignee_name ||
+                (wo.active_assignment?.assignee_type === 'TEAM'
+                  ? 'Team Assigned'
+                  : wo.active_assignment?.assignee_type === 'USER'
+                    ? 'Technician Assigned'
+                    : 'Unassigned');
+
+              return (
+                <div
+                  key={wo.id}
+                  tabIndex={0}
+                  role="button"
+                  onClick={() => navigate(`/work-orders/${wo.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/work-orders/${wo.id}`);
+                    }
+                  }}
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-card p-4 shadow-card transition-all cursor-pointer hover:border-primary/40 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-primary">
+                        {wo.work_order_number}
+                      </span>
+                      <WorkOrderStatusBadge status={wo.status} />
+                    </div>
+
+                    <div className="line-clamp-2 text-sm font-semibold text-foreground">
+                      {wo.title}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
+                          getPriorityBadgeClass(wo.priority)
+                        )}
+                      >
+                        {wo.priority}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
+                        {formatSourceLabel(wo.source_type)} · {wo.work_type}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 border-t border-border/70 pt-2.5 font-mono text-[11px] text-muted-foreground">
+                    <div className="truncate">
+                      Machine:{' '}
+                      <strong className="text-foreground">
+                        {wo.asset_name || wo.asset_id}
+                      </strong>
+                      {wo.asset_code ? ` (${wo.asset_code})` : ''}
+                    </div>
+                    <div className="truncate">Assignee: {assigneeLabel}</div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span>Due: {formatDateTime(wo.due_at)}</span>
+                      <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-primary">
+                        View
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="rounded-lg border border-border bg-card shadow-card overflow-hidden">
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            disabled={listQuery.isFetching}
+          />
+        </div>
       </div>
     </div>
   );

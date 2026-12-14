@@ -14,7 +14,7 @@ export type PmScheduleStatus =
   | 'REJECTED'
   | 'PAUSED'
   | 'ARCHIVED';
-export type PmCalendarDueState = 'UPCOMING' | 'DUE_TODAY' | 'OVERDUE' | 'COMPLETED';
+export type PmCalendarDueState = 'UPCOMING' | 'DUE' | 'DUE_TODAY' | 'OVERDUE' | 'COMPLETED';
 export type PmCalendarViewMode = 'MONTH' | 'WEEK' | 'DAY' | 'AGENDA';
 
 export interface CheckpointRuleConfigInput {
@@ -269,6 +269,8 @@ export interface CalendarCheckpointPreview {
   video_evidence_policy: PmEvidencePolicy;
   document_evidence_policy: PmEvidencePolicy;
   rule_due_at: string;
+  work_order_id?: string | null;
+  occurrence_status?: string | null;
 }
 
 export interface PmCalendarItem {
@@ -308,6 +310,7 @@ export interface PmCalendarItem {
 export interface PmCalendarResponse {
   from_at: string;
   to_at: string;
+  working_days?: number[];
   items: PmCalendarItem[];
   total: number;
   page: number;

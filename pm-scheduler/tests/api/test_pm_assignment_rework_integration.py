@@ -376,5 +376,59 @@ async def test_calendar_filters_today_summary_and_csv_export(clean_pm_db) -> Non
             assert csv_res.status_code == 200
             assert "CP-001" in csv_res.text
             assert "Lathe 01" in csv_res.text
+
+            # Generate today's occurrence (leave it OPEN / uncompleted) and verify
+            # calendar still projects daily + weekly recurring checkpoints for future days.
+            from datetime import timedelta
+
+            from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+            from app.workers.due_evaluator import PmDueEvaluatorWorker
+            from tests.conftest import make_pm_test_settings
+
+            worker = PmDueEvaluatorWorker(
+                async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False),
+                make_pm_test_settings(),
+            )
+            await worker.process_cycle(evaluation_at=now + timedelta(minutes=5))
+
+            # Verify Day 2 STILL generates a new occurrence even while Day 1 remains OPEN/overdue!
+            day2_eval = await worker.process_cycle(evaluation_at=now + timedelta(days=1, minutes=5))
+            assert day2_eval.occurrences_created == 1
+
+            future_to = (now + timedelta(days=14)).replace(
+                hour=23, minute=59, second=59, microsecond=0
+            ).isoformat()
+            cal_14d = await client.get(
+                "/api/v1/pm/calendar",
+                headers=headers,
+                params={"from_at": from_at, "to_at": future_to, "page_size": 200},
+            )
+            assert cal_14d.status_code == 200, cal_14d.text
+            assert cal_14d.json()["working_days"] == [1, 2, 3, 4, 5]
+            items_14d = cal_14d.json()["items"]
+            # Today has the persisted OCCURRENCE; working days in next 14 days have projected SCHEDULED_RULE_DUE
+            assert any(it["item_type"] == "OCCURRENCE" for it in items_14d)
+            projected_items = [it for it in items_14d if it["item_type"] == "SCHEDULED_RULE_DUE"]
+            assert len(projected_items) >= 9
+            # Zero items appear on Saturday (6) or Sunday (7) when working_days is Mon-Fri
+            for it in items_14d:
+                due_dt = datetime.fromisoformat(it["due_at"].replace("Z", "+00:00"))
+                assert due_dt.isoweekday() in {1, 2, 3, 4, 5}
+            # Tomorrow's today-summary also returns the projected daily checkpoint
+            tomorrow_start = (now + timedelta(days=1)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            ).isoformat()
+            tomorrow_end = (now + timedelta(days=1)).replace(
+                hour=23, minute=59, second=59, microsecond=0
+            ).isoformat()
+            tmr_res = await client.get(
+                "/api/v1/pm/assignments/today-summary",
+                headers=headers,
+                params={"from_at": tomorrow_start, "to_at": tomorrow_end},
+            )
+            assert tmr_res.status_code == 200, tmr_res.text
+            assert tmr_res.json()["machine_count"] == 1
+            assert tmr_res.json()["total_checkpoint_count"] >= 1
     finally:
         await engine.dispose()

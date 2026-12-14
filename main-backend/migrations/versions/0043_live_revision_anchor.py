@@ -25,4 +25,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """No-op anchor revision."""
-image.png
+    return None

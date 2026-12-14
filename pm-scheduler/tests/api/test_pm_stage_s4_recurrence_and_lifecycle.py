@@ -52,25 +52,21 @@ from tests.conftest import make_pm_test_settings
 
 def test_stage_s4_recurrence_month_end_leap_year_and_dst_boundaries() -> None:
     """Verify DAY/WEEK/MONTH/YEAR, Jan 29/30/31 clamping, leap years, and DST transitions."""
-    # 1. Month-end clamping: Jan 29, 30, 31 -> Feb 28 (non-leap 2026) & Feb 29 (leap 2024)
+    # 1. Month-end clamping: Jan 29, 30, 31 + 1 MONTH -> Feb 28 (non-leap 2026) & Feb 29 (leap 2024)
     for day in (29, 30, 31):
-        due_non_leap = compute_first_due_at(
-            effective_start_date=date(2026, 1, day),
-            activated_at_utc=datetime(2026, 1, 1, tzinfo=timezone.utc),
-            first_due_mode=FirstDueMode.INTERVAL_AFTER_EFFECTIVE,
-            interval_value=1,
-            interval_unit=IntervalUnit.MONTH,
-            tz_name="UTC",
+        due_non_leap = add_time_based_interval(
+            datetime(2026, 1, day, 0, 0, tzinfo=timezone.utc),
+            1,
+            IntervalUnit.MONTH,
+            "UTC",
         )
         assert due_non_leap == datetime(2026, 2, 28, 0, 0, tzinfo=timezone.utc)
 
-        due_leap = compute_first_due_at(
-            effective_start_date=date(2024, 1, day),
-            activated_at_utc=datetime(2024, 1, 1, tzinfo=timezone.utc),
-            first_due_mode=FirstDueMode.INTERVAL_AFTER_EFFECTIVE,
-            interval_value=1,
-            interval_unit=IntervalUnit.MONTH,
-            tz_name="UTC",
+        due_leap = add_time_based_interval(
+            datetime(2024, 1, day, 0, 0, tzinfo=timezone.utc),
+            1,
+            IntervalUnit.MONTH,
+            "UTC",
         )
         assert due_leap == datetime(2024, 2, 29, 0, 0, tzinfo=timezone.utc)
 

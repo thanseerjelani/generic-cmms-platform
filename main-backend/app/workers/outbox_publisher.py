@@ -248,8 +248,32 @@ class OutboxPublisherWorker:
             self.lease_seconds,
         )
 
+        last_overdue_scan_mono = 0.0
+        overdue_scan_interval = 900.0
+
         while shutdown_event is None or not shutdown_event.is_set():
             try:
+                now_mono = asyncio.get_running_loop().time()
+                if now_mono - last_overdue_scan_mono >= overdue_scan_interval:
+                    last_overdue_scan_mono = now_mono
+                    try:
+                        from app.modules.work_orders.overdue_notifier import (
+                            scan_and_enqueue_overdue_work_orders,
+                        )
+
+                        async with self.session_factory() as scan_session:
+                            enqueued = await scan_and_enqueue_overdue_work_orders(scan_session)
+                            if enqueued:
+                                logger.info(
+                                    "Enqueued %d daily overdue Work Order notification(s)",
+                                    enqueued,
+                                )
+                    except Exception as scan_exc:
+                        logger.warning(
+                            "Overdue Work Order scan failed (will retry next interval): %s",
+                            type(scan_exc).__name__,
+                        )
+
                 published = await self.process_cycle()
                 if published == 0:
                     # No work available, wait for poll interval

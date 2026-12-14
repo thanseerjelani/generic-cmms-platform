@@ -404,3 +404,72 @@ class WorkOrderPmCancelledV1Payload(BaseModel):
     cancelled_at: datetime
     cancelled_by_user_id: UUID | None = None
     cancellation_reason: str
+
+
+class WorkOrderLifecycleNotificationV1Payload(BaseModel):
+    """Notification payload for Work Order lifecycle transitions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    organization_id: UUID
+    work_order_id: UUID
+    work_order_number: str
+    title: str
+    status: str
+    previous_status: str | None = None
+    priority: str
+    work_type: str
+    source_type: str
+    asset_id: UUID
+    asset_name: str | None = None
+    asset_code: str | None = None
+    actor_user_id: UUID | None = None
+    actor_name: str | None = None
+    assignee_type: str | None = None
+    assignee_user_id: UUID | None = None
+    assignee_team_id: UUID | None = None
+    assignee_name: str | None = None
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+    reason: str | None = None
+    occurred_at: datetime
+
+
+class PmAssignmentActivatedNotificationV1Payload(BaseModel):
+    """Notification payload emitted when a PM Assignment Batch is activated."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    organization_id: UUID
+    batch_id: UUID
+    batch_code: str
+    batch_name: str | None = None
+    actor_user_id: UUID | None = None
+    actor_name: str | None = None
+    assignee_type: str
+    assignee_user_id: UUID | None = None
+    assignee_team_id: UUID | None = None
+    assignee_name: str | None = None
+    asset_count: int = Field(..., ge=1)
+    asset_names: list[str] = Field(default_factory=list)
+    checkpoint_count: int = Field(..., ge=1)
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+    activated_at: datetime
+
+
+class WorkOrderOverdueNotificationV1Payload(BaseModel):
+    """Notification payload emitted daily for overdue active Work Orders."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    organization_id: UUID
+    work_order_id: UUID
+    work_order_number: str
+    title: str
+    status: str
+    priority: str
+    asset_id: UUID
+    asset_name: str | None = None
+    asset_code: str | None = None
+    due_at: datetime
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+    occurred_at: datetime

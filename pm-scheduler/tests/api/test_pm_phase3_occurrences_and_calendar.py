@@ -803,20 +803,20 @@ async def test_pause_resume_d9_catchup_calendar_rbac_and_legacy_location_backfil
             s for s in act_res.json()["schedules"] if s["asset_id"] == str(ids["asset_a"])
         )
 
-        # Calendar BEFORE any occurrence exists -> returns persisted SCHEDULED_RULE_DUE items
-        # (2 distinct due dates: Jan 2 for cp_daily and Feb 1 for cp_monthly, NO speculative
-        # Jan 3 / Jan 4 / Mar 1 projections!)
+        # Calendar BEFORE any occurrence exists -> returns persisted + projected SCHEDULED_RULE_DUE
+        # items across [2026-01-01, 2026-06-01] based on each rule's configured frequency
         cal_pre = (
             await client.get(
                 "/api/v1/pm/calendar",
                 params={
                     "from_at": "2026-01-01T00:00:00Z",
                     "to_at": "2026-06-01T00:00:00Z",
+                    "page_size": 500,
                 },
                 headers=_auth("mgr_a"),
             )
         ).json()
-        assert cal_pre["total"] == 2
+        assert cal_pre["total"] > 2
         assert all(it["item_type"] == "SCHEDULED_RULE_DUE" for it in cal_pre["items"])
 
         # Calendar date-range validation (>366 days rejected with 422)
@@ -894,7 +894,8 @@ async def test_pause_resume_d9_catchup_calendar_rbac_and_legacy_location_backfil
             assert all(r[0] == "SCHEDULE_PAUSED" and r[1] >= 1 for r in skipped)
             assert all(str(r[2]) == catchup_occ["id"] for r in skipped)
 
-        # Calendar now shows 1 OCCURRENCE and ZERO duplicate SCHEDULED_RULE_DUE items for open rules
+        # Calendar now shows the catch-up OCCURRENCE (without duplicating it on the same day)
+        # AND still projects upcoming recurring SCHEDULED_RULE_DUE dates for active rules
         cal_post = (
             await client.get(
                 "/api/v1/pm/calendar",
@@ -905,8 +906,14 @@ async def test_pause_resume_d9_catchup_calendar_rbac_and_legacy_location_backfil
                 headers=_auth("mgr_a"),
             )
         ).json()
-        assert cal_post["total"] == 1
-        assert cal_post["items"][0]["item_type"] == "OCCURRENCE"
+        assert cal_post["total"] >= 1
+        occ_items = [it for it in cal_post["items"] if it["item_type"] == "OCCURRENCE"]
+        assert len(occ_items) == 1
+        occ_day = occ_items[0]["due_at"][:10]
+        assert not any(
+            it["item_type"] == "SCHEDULED_RULE_DUE" and it["due_at"][:10] == occ_day
+            for it in cal_post["items"]
+        )
 
         # Simulate legacy schedule & occurrence with NULL location_id_snapshot ->
         # location-filtered Calendar query resolves via Core and lazily backfills!

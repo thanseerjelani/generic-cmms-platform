@@ -28,6 +28,7 @@ from app.events.schemas import (
     EventEnvelope,
     PmWorkOrderCreateRequestedV1Payload,
     PmWorkOrderCreateRequestedV2Payload,
+    WorkOrderLifecycleNotificationV1Payload,
     WorkOrderPmCancelledV1Payload,
     WorkOrderPmClosedV1Payload,
     WorkOrderPmCreatedV1Payload,
@@ -490,6 +491,109 @@ class WorkOrderService:
                 aggregate_id=str(wo.id),
                 organization_id=wo.organization_id,
                 correlation_id=correlation_id or wo.correlation_id,
+                payload=payload,
+            ),
+        )
+
+    async def _enqueue_lifecycle_notification(
+        self,
+        wo: WorkOrder,
+        *,
+        event_type: str,
+        previous_status: str | None = None,
+        actor: User | None = None,
+        reason: str | None = None,
+        occurred_at: datetime | None = None,
+        include_governance: bool = True,
+        include_assignee: bool = False,
+        exclude_actor: bool = True,
+        override_assignee_type: str | None = None,
+        override_assignee_user_id: UUID | None = None,
+        override_assignee_team_id: UUID | None = None,
+    ) -> None:
+        """Enqueue a user-facing notification outbox event for a Work Order transition."""
+        from app.modules.users.recipient_resolver import resolve_notification_recipients
+
+        active = self._active_assignment(wo)
+        assignee_type = override_assignee_type or (active.assignee_type if active else None)
+        assignee_user_id = (
+            override_assignee_user_id
+            if override_assignee_type is not None
+            else (active.user_id if active else None)
+        )
+        assignee_team_id = (
+            override_assignee_team_id
+            if override_assignee_type is not None
+            else (active.team_id if active else None)
+        )
+
+        recipients = await resolve_notification_recipients(
+            self.session,
+            wo.organization_id,
+            include_governance=include_governance,
+            assignee_type=assignee_type if include_assignee else None,
+            assignee_user_id=assignee_user_id if include_assignee else None,
+            assignee_team_id=assignee_team_id if include_assignee else None,
+            exclude_user_id=(actor.id if (exclude_actor and actor is not None) else None),
+        )
+        if not recipients:
+            return
+
+        asset_row = (
+            await self.session.execute(
+                select(Asset.name, Asset.asset_code).where(Asset.id == wo.asset_id)
+            )
+        ).first()
+        asset_name = asset_row[0] if asset_row else None
+        asset_code = asset_row[1] if asset_row else None
+
+        assignee_name: str | None = None
+        if assignee_type == WorkOrderAssigneeType.USER.value and assignee_user_id is not None:
+            assignee_name = (
+                await self.session.execute(
+                    select(User.full_name).where(User.id == assignee_user_id)
+                )
+            ).scalar_one_or_none()
+        elif assignee_type == WorkOrderAssigneeType.TEAM.value and assignee_team_id is not None:
+            assignee_name = (
+                await self.session.execute(
+                    select(Team.name).where(Team.id == assignee_team_id)
+                )
+            ).scalar_one_or_none()
+
+        payload = WorkOrderLifecycleNotificationV1Payload(
+            organization_id=wo.organization_id,
+            work_order_id=wo.id,
+            work_order_number=wo.work_order_number,
+            title=wo.title,
+            status=wo.status,
+            previous_status=previous_status,
+            priority=wo.priority,
+            work_type=wo.work_type,
+            source_type=wo.source_type,
+            asset_id=wo.asset_id,
+            asset_name=asset_name,
+            asset_code=asset_code,
+            actor_user_id=actor.id if actor is not None else None,
+            actor_name=actor.full_name if actor is not None else "System",
+            assignee_type=assignee_type,
+            assignee_user_id=assignee_user_id,
+            assignee_team_id=assignee_team_id,
+            assignee_name=assignee_name,
+            recipient_user_ids=recipients,
+            reason=reason,
+            occurred_at=occurred_at or datetime.now(timezone.utc),
+        )
+        enqueue_outbox_event(
+            self.session,
+            EventEnvelope(
+                event_type=event_type,
+                event_version=1,
+                producer="main-backend",
+                aggregate_type="work_order",
+                aggregate_id=str(wo.id),
+                organization_id=wo.organization_id,
+                correlation_id=wo.correlation_id,
                 payload=payload,
             ),
         )
@@ -1033,6 +1137,17 @@ class WorkOrderService:
             include_details=True,
         )
         assert loaded is not None
+        if self._active_assignment(loaded) is not None:
+            await self._enqueue_lifecycle_notification(
+                loaded,
+                event_type="work_order.assigned.v1",
+                previous_status=None,
+                actor=None,
+                occurred_at=loaded.created_at,
+                include_governance=True,
+                include_assignee=True,
+                exclude_actor=False,
+            )
         return loaded, True
 
     # ── Read Endpoints ───────────────────────────────────────────────────────
@@ -1271,6 +1386,16 @@ class WorkOrderService:
             actor_user_id=user.id,
             reason=notes,
         )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.approved.v1",
+            previous_status=wo.status,
+            actor=user,
+            reason=notes,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=True,
+        )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
             wo.id, organization_id=wo.organization_id, include_details=True
@@ -1341,6 +1466,19 @@ class WorkOrderService:
             actor_user_id=user.id,
             reason=payload.reason,
         )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.assigned.v1",
+            previous_status=prev_status,
+            actor=user,
+            reason=payload.reason,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=True,
+            override_assignee_type=payload.assignee_type.value,
+            override_assignee_user_id=payload.user_id,
+            override_assignee_team_id=payload.team_id,
+        )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
             wo.id, organization_id=wo.organization_id, include_details=True
@@ -1389,6 +1527,16 @@ class WorkOrderService:
             actor_user_id=user.id,
             reason=notes,
         )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.started.v1",
+            previous_status=prev_status,
+            actor=user,
+            reason=notes,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=False,
+        )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
             wo.id, organization_id=wo.organization_id, include_details=True
@@ -1430,6 +1578,16 @@ class WorkOrderService:
             actor_user_id=user.id,
             reason=cleaned_reason,
         )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.held.v1",
+            previous_status=WorkOrderStatus.IN_PROGRESS.value,
+            actor=user,
+            reason=cleaned_reason,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=False,
+        )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
             wo.id, organization_id=wo.organization_id, include_details=True
@@ -1466,6 +1624,16 @@ class WorkOrderService:
             action="RESUMED",
             actor_user_id=user.id,
             reason=notes,
+        )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.resumed.v1",
+            previous_status=WorkOrderStatus.ON_HOLD.value,
+            actor=user,
+            reason=notes,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=False,
         )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
@@ -1529,6 +1697,16 @@ class WorkOrderService:
             actor_user_id=user.id,
             reason=notes,
         )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.completed.v1",
+            previous_status=WorkOrderStatus.IN_PROGRESS.value,
+            actor=user,
+            reason=notes,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=False,
+        )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
             wo.id, organization_id=wo.organization_id, include_details=True
@@ -1581,6 +1759,16 @@ class WorkOrderService:
             wo,
             actor_user_id=user.id,
             correlation_id=wo.correlation_id,
+        )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.verified.v1",
+            previous_status=WorkOrderStatus.COMPLETED.value,
+            actor=user,
+            reason=notes,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=True,
         )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
@@ -1642,6 +1830,16 @@ class WorkOrderService:
                 actor_user_id=user.id,
                 correlation_id=wo.correlation_id,
             )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.closed.v1",
+            previous_status=prev_status,
+            actor=user,
+            reason=notes,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=True,
+        )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
             wo.id, organization_id=wo.organization_id, include_details=True
@@ -1696,6 +1894,16 @@ class WorkOrderService:
             wo,
             actor_user_id=user.id,
             correlation_id=wo.correlation_id,
+        )
+        await self._enqueue_lifecycle_notification(
+            wo,
+            event_type="work_order.cancelled.v1",
+            previous_status=prev_status,
+            actor=user,
+            reason=cleaned_reason,
+            occurred_at=now,
+            include_governance=True,
+            include_assignee=True,
         )
         await self.session.commit()
         refreshed = await self.repo.get_by_id(
