@@ -273,12 +273,32 @@ async def test_teams_authorization_matrix(real_db_client: AsyncClient) -> None:
     assert mgr_create.status_code == 201
     t_id = mgr_create.json()["id"]
 
-    # Operator can view teams -> 200 OK
+    # Technician cannot view a team they do not belong to
     op_view = await real_db_client.get(
         f"/api/v1/teams/{t_id}",
         headers={"Authorization": f"Bearer {op['token']}"},
     )
-    assert op_view.status_code == 200
+    assert op_view.status_code == 404
+
+    add_member = await real_db_client.post(
+        f"/api/v1/teams/{t_id}/members",
+        headers={"Authorization": f"Bearer {mgr['token']}"},
+        json={"user_id": op["id"]},
+    )
+    assert add_member.status_code == 201
+
+    op_view_member = await real_db_client.get(
+        f"/api/v1/teams/{t_id}",
+        headers={"Authorization": f"Bearer {op['token']}"},
+    )
+    assert op_view_member.status_code == 200
+
+    op_list = await real_db_client.get(
+        "/api/v1/teams",
+        headers={"Authorization": f"Bearer {op['token']}"},
+    )
+    assert op_list.status_code == 200
+    assert {item["id"] for item in op_list.json()} == {t_id}
 
     # Manager can view teams -> 200 OK
     mgr_view = await real_db_client.get(

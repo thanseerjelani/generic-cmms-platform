@@ -8,7 +8,7 @@ const ROUTE_LABELS: Record<string, string> = {
   assets: 'Assets Master',
   qr: 'Assets QR',
   pm: 'Preventive Maintenance',
-  checklists: 'Checklist Library',
+  checklists: 'Checklist',
   assignments: 'PM Assignments',
   'work-orders': 'Work Orders',
   submissions: 'Submission History',

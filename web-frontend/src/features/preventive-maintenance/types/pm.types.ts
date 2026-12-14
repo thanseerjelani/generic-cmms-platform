@@ -344,6 +344,7 @@ export interface PmCalendarFilterParams {
   checklist_template_id?: string;
   interval_unit?: PmIntervalUnit;
   due_state?: PmCalendarDueState;
+  assignee_user_id?: string;
   page?: number;
   page_size?: number;
 }

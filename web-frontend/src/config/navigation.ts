@@ -3,7 +3,6 @@ import {
   Activity,
   Barcode,
   Building2,
-  Calendar,
   CalendarDays,
   CheckSquare,
   ClipboardCheck,
@@ -208,7 +207,20 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     path: '/documents',
     requiredPermissions: ['documents.read'],
     status: 'active',
-    roles: ['ADMIN', 'MANAGER'],
+    roles: ['ADMIN', 'MANAGER', 'TECHNICIAN'],
+  },
+
+  // ── 4B. INVENTORY (TECHNICIAN MAIN MENU) ────────────────────────────────────
+  {
+    id: 'technician-inventory',
+    title: 'Inventory',
+    icon: Package,
+    group: 'INVENTORY',
+    path: '/inventory',
+    requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
+    permissionMatch: 'any',
+    status: 'active',
+    roles: ['TECHNICIAN'],
   },
 
   // ── 5. CONFIGURATION ────────────────────────────────────────────────────────
@@ -247,6 +259,7 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
         requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
         permissionMatch: 'any',
         status: 'active',
+        roles: ['ADMIN', 'MANAGER'],
       },
       {
         id: 'configuration-vendors',
@@ -303,26 +316,6 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     status: 'planned',
     badge: 'M14',
     roles: ['MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-
-  // M16: PM Schedule Management (Assignments & Submission History pending Stages B/C & Phase 6B)
-  {
-    id: 'planned-pm-assignments',
-    title: 'PM Assignments',
-    icon: Calendar,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: '6A-B',
-    roles: ['ADMIN', 'MANAGER', 'SUPERVISOR', 'TECHNICIAN'],
-  },
-  {
-    id: 'planned-pm-submission-history',
-    title: 'Submission History',
-    icon: ClipboardCheck,
-    group: 'COMING SOON',
-    status: 'planned',
-    badge: '6B',
-    roles: ['ADMIN', 'MANAGER', 'SUPERVISOR'],
   },
 
   // Optimization & Telemetry
@@ -436,6 +429,7 @@ export function getVisibleNavigation(
     'CORE OPERATIONS',
     'TEAMS',
     'DOCUMENT',
+    'INVENTORY',
     'CONFIGURATION',
     'COMING SOON',
   ];

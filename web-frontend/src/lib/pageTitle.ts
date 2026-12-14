@@ -35,7 +35,7 @@ export function resolvePageTitle(pathname: string): string {
     return '3D Location Floor';
   }
   if (normalized === '/pm/checklists') {
-    return 'Checklist Library';
+    return 'Checklist';
   }
   if (normalized === '/pm/checklists/new') {
     return 'Create Checklist Template';

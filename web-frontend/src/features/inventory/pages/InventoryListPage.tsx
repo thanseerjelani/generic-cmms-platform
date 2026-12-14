@@ -25,10 +25,18 @@ import {
   InventoryPaginationBar,
   MaterialListTable,
 } from '@/features/inventory/components/MaterialListTable';
-import { useExportMaterialsMutation } from '@/features/inventory/hooks/useInventoryMutations';
+import { InventoryToolTabs } from '@/features/inventory/components/InventoryToolTabs';
+import { RequestedToolsReviewTab } from '@/features/inventory/components/RequestedToolsReviewTab';
+import { TechnicianInventoryPage } from '@/features/inventory/pages/TechnicianInventoryPage';
+import {
+  useApproveStockRequestMutation,
+  useExportMaterialsMutation,
+  useRejectStockRequestMutation,
+} from '@/features/inventory/hooks/useInventoryMutations';
 import {
   useMaterialCategoriesQuery,
   useMaterialsQuery,
+  useStockRequestsQuery,
 } from '@/features/inventory/hooks/useInventoryQueries';
 import {
   EMPTY_INVENTORY_FILTERS,
@@ -41,17 +49,32 @@ import { toast } from '@/store/toast.store';
 import type { MaterialListParams } from '@/features/inventory/types/inventory.types';
 
 export function InventoryListPage() {
+  const { hasPermission } = useAuthStore();
+  const technicianRequestView =
+    hasPermission('inventory.requests.create') &&
+    !hasPermission('inventory.requests.review');
+
+  if (technicianRequestView) {
+    return <TechnicianInventoryPage />;
+  }
+
+  return <AdminInventoryListPage />;
+}
+
+function AdminInventoryListPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuthStore();
 
   const canCreateMaterial = hasPermission('inventory.materials.create');
   const canManageCategories = hasPermission('inventory.categories.manage');
   const canViewMaterials = hasPermission('inventory.materials.view');
+  const canReviewRequests = hasPermission('inventory.requests.review');
 
   const [filters, setFilters] = useState<InventoryFilterState>(EMPTY_INVENTORY_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [categoryModalMode, setCategoryModalMode] = useState<'create' | 'manage' | null>(null);
+  const [adminTab, setAdminTab] = useState<'catalogue' | 'requested'>('catalogue');
 
   const listParams: MaterialListParams = useMemo(() => {
     const params: MaterialListParams = { page, page_size: pageSize };
@@ -71,6 +94,9 @@ export function InventoryListPage() {
 
   const materialsQuery = useMaterialsQuery(listParams, canViewMaterials);
   const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, canViewMaterials);
+  const requestedToolsQuery = useStockRequestsQuery({ page_size: 200 }, canReviewRequests);
+  const approveMutation = useApproveStockRequestMutation();
+  const rejectMutation = useRejectStockRequestMutation();
   const exportMutation = useExportMaterialsMutation();
 
   const categories = categoriesQuery.data?.items ?? [];
@@ -98,7 +124,8 @@ export function InventoryListPage() {
   const handleRefresh = useCallback(() => {
     void materialsQuery.refetch();
     void categoriesQuery.refetch();
-  }, [materialsQuery, categoriesQuery]);
+    if (canReviewRequests) void requestedToolsQuery.refetch();
+  }, [materialsQuery, categoriesQuery, requestedToolsQuery, canReviewRequests]);
 
   const handleExportCsv = async () => {
     try {
@@ -120,6 +147,38 @@ export function InventoryListPage() {
 
   return (
     <div className="space-y-5" data-testid="parts-inventory-page">
+      {canReviewRequests && (
+        <InventoryToolTabs
+          tabs={[
+            { id: 'catalogue', label: 'Catalogue' },
+            { id: 'requested', label: 'Inventory Requests' },
+          ]}
+          activeId={adminTab}
+          onChange={(id) => setAdminTab(id as 'catalogue' | 'requested')}
+        />
+      )}
+
+      {canReviewRequests && adminTab === 'requested' ? (
+        <RequestedToolsReviewTab
+          requests={requestedToolsQuery.data?.items ?? []}
+          isLoading={requestedToolsQuery.isLoading}
+          approvingId={approveMutation.isPending ? approveMutation.variables ?? null : null}
+          onRefresh={() => void requestedToolsQuery.refetch()}
+          onApprove={(requestId) => {
+            void approveMutation
+              .mutateAsync(requestId)
+              .then(() => toast.success('Request accepted. Stock quantity updated.'))
+              .catch((err) => toast.error(extractInventoryApiError(err)));
+          }}
+          onReject={(requestId, remarks) => {
+            void rejectMutation
+              .mutateAsync({ requestId, reviewNote: remarks })
+              .then(() => toast.success('Request rejected.'))
+              .catch((err) => toast.error(extractInventoryApiError(err)));
+          }}
+        />
+      ) : (
+        <>
       {/* 1. Page Header & Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -393,6 +452,8 @@ export function InventoryListPage() {
         onClose={() => setCategoryModalMode(null)}
         canManageCategories={canManageCategories}
       />
+        </>
+      )}
     </div>
   );
 }

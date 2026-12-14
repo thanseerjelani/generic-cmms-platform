@@ -81,6 +81,25 @@ class VendorService:
             raise NotFoundError("Vendor not found.")
         return VendorOut.model_validate(vendor)
 
+    async def _assert_unique_contact(
+        self,
+        org_id: UUID,
+        *,
+        email: str,
+        phone: str,
+        exclude_vendor_id: UUID | None = None,
+    ) -> None:
+        existing_email = await self.repo.get_by_email(email, org_id)
+        if existing_email is not None and existing_email.id != exclude_vendor_id:
+            raise ConflictError(
+                f"Duplicate email: a vendor with email '{email}' already exists."
+            )
+        existing_phone = await self.repo.get_by_phone(phone, org_id)
+        if existing_phone is not None and existing_phone.id != exclude_vendor_id:
+            raise ConflictError(
+                f"Duplicate phone: a vendor with phone '{phone}' already exists."
+            )
+
     async def create_vendor(self, actor: User, payload: VendorCreateRequest) -> VendorOut:
         org_id = self._require_org_id(actor)
         code = (
@@ -92,19 +111,23 @@ class VendorService:
         if existing is not None:
             raise ConflictError(f"Vendor with code '{code}' already exists.")
 
+        email = str(payload.email).strip()
+        phone = payload.phone.strip()
+        await self._assert_unique_contact(org_id, email=email, phone=phone)
+
         vendor = Vendor(
             organization_id=org_id,
             vendor_code=code,
             name=payload.name,
             contact_person=payload.contact_person,
-            email=str(payload.email),
-            phone=payload.phone,
+            email=email,
+            phone=phone,
             website=payload.website,
             address=payload.address,
             city=payload.city,
             state=payload.state,
-            country=payload.country,
-            postal_code=payload.postal_code,
+            country=payload.country or "",
+            postal_code=payload.postal_code or "",
             is_active=True,
             created_by=actor.id,
         )
@@ -128,7 +151,22 @@ class VendorService:
             data["vendor_code"] = new_code
 
         if "email" in data and data["email"] is not None:
-            data["email"] = str(data["email"])
+            data["email"] = str(data["email"]).strip()
+        if "phone" in data and data["phone"] is not None:
+            data["phone"] = str(data["phone"]).strip()
+        if "country" in data:
+            data["country"] = data["country"] or ""
+        if "postal_code" in data:
+            data["postal_code"] = data["postal_code"] or ""
+
+        next_email = data.get("email", vendor.email)
+        next_phone = data.get("phone", vendor.phone)
+        await self._assert_unique_contact(
+            org_id,
+            email=str(next_email),
+            phone=str(next_phone),
+            exclude_vendor_id=vendor.id,
+        )
 
         for field, value in data.items():
             setattr(vendor, field, value)
@@ -149,18 +187,43 @@ class VendorService:
     ) -> VendorBulkImportResponse:
         created: list[VendorOut] = []
         errors: list[VendorBulkRowError] = []
+        seen_emails: set[str] = set()
+        seen_phones: set[str] = set()
 
         for idx, row_payload in enumerate(payload.vendors, start=1):
+            email_key = str(row_payload.email).strip().lower()
+            phone_key = row_payload.phone.strip()
+            if email_key in seen_emails:
+                errors.append(
+                    VendorBulkRowError(
+                        row=idx,
+                        name=row_payload.name,
+                        error=f"Duplicate email in upload: '{row_payload.email}'.",
+                    )
+                )
+                continue
+            if phone_key in seen_phones:
+                errors.append(
+                    VendorBulkRowError(
+                        row=idx,
+                        name=row_payload.name,
+                        error=f"Duplicate phone in upload: '{row_payload.phone}'.",
+                    )
+                )
+                continue
+
             try:
                 async with self.session.begin_nested():
                     created_vendor = await self.create_vendor(actor, row_payload)
                 created.append(created_vendor)
+                seen_emails.add(email_key)
+                seen_phones.add(phone_key)
             except Exception as exc:
                 errors.append(
                     VendorBulkRowError(
                         row=idx,
                         name=row_payload.name,
-                        error=str(exc),
+                        error=getattr(exc, "message", None) or str(exc),
                     )
                 )
 
@@ -180,6 +243,8 @@ class VendorService:
 
         created: list[VendorOut] = []
         errors: list[VendorBulkRowError] = []
+        seen_emails: set[str] = set()
+        seen_phones: set[str] = set()
 
         for row_num, raw_row in rows:
             normalized = self._normalize_row(raw_row)
@@ -199,16 +264,39 @@ class VendorService:
                 )
                 continue
 
+            email_key = str(parsed.email).strip().lower()
+            phone_key = parsed.phone.strip()
+            if email_key in seen_emails:
+                errors.append(
+                    VendorBulkRowError(
+                        row=row_num,
+                        name=parsed.name,
+                        error=f"Duplicate email in upload: '{parsed.email}'.",
+                    )
+                )
+                continue
+            if phone_key in seen_phones:
+                errors.append(
+                    VendorBulkRowError(
+                        row=row_num,
+                        name=parsed.name,
+                        error=f"Duplicate phone in upload: '{parsed.phone}'.",
+                    )
+                )
+                continue
+
             try:
                 async with self.session.begin_nested():
                     created_vendor = await self.create_vendor(actor, parsed)
                 created.append(created_vendor)
+                seen_emails.add(email_key)
+                seen_phones.add(phone_key)
             except Exception as exc:
                 errors.append(
                     VendorBulkRowError(
                         row=row_num,
                         name=parsed.name,
-                        error=str(exc),
+                        error=getattr(exc, "message", None) or str(exc),
                     )
                 )
 
@@ -276,6 +364,10 @@ class VendorService:
             normalized["website"] = None
         if normalized.get("vendor_code") == "":
             normalized["vendor_code"] = None
+        if normalized.get("country") == "":
+            normalized["country"] = None
+        if normalized.get("postal_code") == "":
+            normalized["postal_code"] = None
         return normalized
 
     @staticmethod

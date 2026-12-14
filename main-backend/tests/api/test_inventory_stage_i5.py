@@ -431,13 +431,18 @@ async def test_inventory_summary_counts_org_isolation_and_rbac(
     }
 
     # Unauthorized roles denied (403); unauthenticated denied (401)
-    for denied in (sup_a, tech_a):
-        assert (
-            await real_db_client.get(
-                "/api/v1/inventory/summary",
-                headers={"Authorization": f"Bearer {denied}"},
-            )
-        ).status_code == 403
+    assert (
+        await real_db_client.get(
+            "/api/v1/inventory/summary",
+            headers={"Authorization": f"Bearer {sup_a}"},
+        )
+    ).status_code == 403
+    assert (
+        await real_db_client.get(
+            "/api/v1/inventory/summary",
+            headers={"Authorization": f"Bearer {tech_a}"},
+        )
+    ).status_code == 200
     assert (await real_db_client.get("/api/v1/inventory/summary")).status_code == 401
 
 

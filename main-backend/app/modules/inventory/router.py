@@ -17,6 +17,7 @@ from app.modules.inventory.dependencies import (
     get_material_export_import_service,
     get_material_relationship_service,
     get_material_service,
+    get_stock_request_service,
     get_stock_service,
     get_uom_service,
     require_any_inventory_permission,
@@ -30,6 +31,8 @@ from app.modules.inventory.permissions import (
     INVENTORY_MATERIALS_MANAGE_RELATIONSHIPS,
     INVENTORY_MATERIALS_UPDATE,
     INVENTORY_MATERIALS_VIEW,
+    INVENTORY_REQUESTS_CREATE,
+    INVENTORY_REQUESTS_REVIEW,
     INVENTORY_STOCK_ADJUST,
     INVENTORY_STOCK_ISSUE,
     INVENTORY_STOCK_RECEIVE,
@@ -65,6 +68,13 @@ from app.modules.inventory.schemas.relationships import (
     MaterialDocumentOut,
     ReplaceCompatibleAssetsRequest,
 )
+from app.modules.inventory.schemas.stock_request import (
+    StockRequestCreate,
+    StockRequestListOut,
+    StockRequestOut,
+    StockRequestReturn,
+    StockRequestReview,
+)
 from app.modules.inventory.schemas.stock_operations import (
     StockAdjustmentRequest,
     StockIssueRequest,
@@ -79,6 +89,7 @@ from app.modules.inventory.services.category_service import MaterialCategoryServ
 from app.modules.inventory.services.export_import_service import MaterialExportImportService
 from app.modules.inventory.services.material_service import MaterialService
 from app.modules.inventory.services.relationship_service import MaterialRelationshipService
+from app.modules.inventory.services.stock_request_service import StockRequestService
 from app.modules.inventory.services.stock_service import StockService
 from app.modules.inventory.services.summary_service import InventorySummaryService
 from app.modules.inventory.services.uom_service import UnitOfMeasureService
@@ -953,7 +964,112 @@ async def get_inventory_summary(
     return await service.get_summary(org_id)
 
 
+# =============================================================================
+# Technician Stock Request Endpoints
+# =============================================================================
+
+request_router = APIRouter(prefix="/requests", tags=["Parts Inventory Requests"])
+
+
+@request_router.get(
+    "",
+    response_model=StockRequestListOut,
+    summary="List inventory requests",
+    description=(
+        "Technicians see their own requests. Reviewers see organization requests, "
+        "optionally filtered by status."
+    ),
+)
+async def list_stock_requests(
+    current_user: Annotated[
+        User,
+        Depends(
+            require_any_inventory_permission(
+                INVENTORY_REQUESTS_CREATE,
+                INVENTORY_REQUESTS_REVIEW,
+            )
+        ),
+    ],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+    status_filter: str | None = Query(None, alias="status"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+) -> StockRequestListOut:
+    """List stock requests visible to the caller."""
+    return await service.list_requests(
+        current_user,
+        status=status_filter,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@request_router.post(
+    "",
+    response_model=StockRequestOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create inventory request",
+    description="Technician requests stock. Quantity is deducted only after admin approval.",
+)
+async def create_stock_request(
+    payload: StockRequestCreate,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_CREATE))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> StockRequestOut:
+    """Create a pending inventory request."""
+    return await service.create_request(current_user, payload)
+
+
+@request_router.post(
+    "/{request_id}/approve",
+    response_model=StockRequestOut,
+    summary="Approve inventory request",
+    description="Approve a pending request and issue the requested quantity from stock.",
+)
+async def approve_stock_request(
+    request_id: UUID,
+    payload: StockRequestReview,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_REVIEW))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> StockRequestOut:
+    """Approve a request and deduct on-hand quantity."""
+    return await service.approve_request(current_user, request_id, payload)
+
+
+@request_router.post(
+    "/{request_id}/reject",
+    response_model=StockRequestOut,
+    summary="Reject inventory request",
+    description="Reject a pending request without changing on-hand quantity.",
+)
+async def reject_stock_request(
+    request_id: UUID,
+    payload: StockRequestReview,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_REVIEW))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> StockRequestOut:
+    """Reject a pending inventory request."""
+    return await service.reject_request(current_user, request_id, payload)
+
+
+@request_router.post(
+    "/{request_id}/return",
+    response_model=StockRequestOut,
+    summary="Return accepted inventory request",
+    description="Technician returns collected tools. Stock is restored after return.",
+)
+async def return_stock_request(
+    request_id: UUID,
+    payload: StockRequestReturn,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_CREATE))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> StockRequestOut:
+    """Return accepted tools and restore on-hand quantity."""
+    return await service.return_request(current_user, request_id, payload)
+
+
 router.include_router(category_router)
 router.include_router(uom_router)
 router.include_router(material_router)
 router.include_router(stock_router)
+router.include_router(request_router)

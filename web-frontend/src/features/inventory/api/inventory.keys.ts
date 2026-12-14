@@ -5,6 +5,7 @@
 import type {
   CategoryListParams,
   MaterialListParams,
+  StockRequestListParams,
 } from '@/features/inventory/types/inventory.types';
 
 export const inventoryKeys = {
@@ -36,4 +37,8 @@ export const inventoryKeys = {
     [...inventoryKeys.materialDetail(id), 'history', { page, pageSize }] as const,
 
   availableFiles: (search = '') => [...inventoryKeys.all, 'available-files', { search }] as const,
+
+  stockRequests: () => [...inventoryKeys.all, 'stock-requests'] as const,
+  stockRequestList: (params: StockRequestListParams = {}) =>
+    [...inventoryKeys.stockRequests(), params] as const,
 };

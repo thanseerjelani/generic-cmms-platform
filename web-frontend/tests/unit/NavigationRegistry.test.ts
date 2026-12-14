@@ -117,4 +117,50 @@ describe('Navigation Registry & Role Taxonomies', () => {
     const woRoot = groups.find((g) => g.group === 'CORE OPERATIONS')?.items[0];
     expect(woRoot?.children?.map((c) => c.path)).toEqual(['/work-orders']);
   });
+
+  it('shows Technician the Inventory menu when catalogue view is granted', () => {
+    const groups = getVisibleNavigation(
+      ['TECHNICIAN'],
+      (p) => ['inventory.materials.view', 'inventory.requests.create'].includes(p),
+      { showPlannedModules: false }
+    );
+    const inventory = groups.find((g) => g.group === 'INVENTORY')?.items[0];
+    expect(inventory?.title).toBe('Inventory');
+    expect(inventory?.path).toBe('/inventory');
+    expect(groups.map((g) => g.group)).not.toContain('CONFIGURATION');
+  });
+
+  it('shows Technician the Document menu when documents.read is granted', () => {
+    const groups = getVisibleNavigation(
+      ['TECHNICIAN'],
+      (p) => ['teams.read', 'documents.read', 'work_orders.read'].includes(p),
+      { showPlannedModules: false }
+    );
+    const doc = groups.find((g) => g.group === 'DOCUMENT')?.items[0];
+    expect(doc?.title).toBe('Document');
+    expect(doc?.path).toBe('/documents');
+  });
+
+  it('shows Admin the same PM trio: Checklist, Assignments, Submission History', () => {
+    const perms = [
+      'checklists.templates.view',
+      'pm.assignments.view',
+      'pm.occurrences.view',
+      'work_orders.read',
+      'assets.read',
+      'documents.read',
+    ];
+    const groups = getVisibleNavigation(['ADMIN'], (p) => perms.includes(p), {
+      showPlannedModules: true,
+    });
+    const pmRoot = groups.find((g) => g.group === 'PREVENTIVE MAINTENANCE')?.items[0];
+    expect(pmRoot?.children?.map((c) => c.title)).toEqual([
+      'Checklist',
+      'PM Assignments',
+      'Submission History',
+    ]);
+    const comingSoon = groups.find((g) => g.group === 'COMING SOON');
+    expect(comingSoon?.items.map((i) => i.title) ?? []).not.toContain('Submission History');
+    expect(comingSoon?.items.map((i) => i.title) ?? []).not.toContain('PM Assignments');
+  });
 });

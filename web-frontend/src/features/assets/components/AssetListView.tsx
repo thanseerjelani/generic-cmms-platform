@@ -8,10 +8,12 @@ import {
   ArrowUp,
   ArrowUpDown,
   ChevronRight,
+  Eye,
   MapPin,
   MapPinOff,
   Pencil,
 } from 'lucide-react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   AssetArchivedBadge,
   AssetCriticalityBadge,
@@ -34,6 +36,8 @@ export interface AssetListViewProps {
   onInspectAsset: (asset: AssetListItem) => void;
   canUpdateAsset?: boolean;
   onEditAsset?: (asset: AssetListItem) => void;
+  /** Open documents quick-view from the list (View icon). */
+  onViewDocuments?: (asset: AssetListItem) => void;
   paginationFooter?: React.ReactNode;
 }
 
@@ -50,6 +54,7 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
   onInspectAsset,
   canUpdateAsset = false,
   onEditAsset,
+  onViewDocuments,
   paginationFooter,
 }) => {
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -136,7 +141,7 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
               <th className="whitespace-nowrap px-3 py-2.5">
                 {renderSortHeader('Created', 'created_at')}
               </th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-foreground">
+              <th className="w-px whitespace-nowrap px-3 py-2.5 text-left font-semibold text-foreground">
                 Actions
               </th>
             </tr>
@@ -250,30 +255,45 @@ export const AssetListView: React.FC<AssetListViewProps> = ({
                     {formatAssetDate(asset.created_at)}
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-3 text-right align-middle">
-                    <div className="inline-flex items-center justify-end gap-1.5">
+                  <td className="w-px whitespace-nowrap px-3 py-3 text-left align-middle">
+                    <div className="inline-flex items-center justify-start gap-1.5">
+                      {onViewDocuments && (
+                        <Tooltip title="View documents">
+                          <button
+                            type="button"
+                            onClick={() => onViewDocuments(asset)}
+                            aria-label={`View documents for ${asset.name}`}
+                            data-testid={`view-docs-asset-${asset.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
+                      )}
                       {canUpdateAsset && onEditAsset && !asset.is_archived && (
+                        <Tooltip title="Edit asset">
+                          <button
+                            type="button"
+                            onClick={() => onEditAsset(asset)}
+                            aria-label={`Edit ${asset.name}`}
+                            data-testid={`edit-asset-${asset.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
+                      )}
+                      <Tooltip title="Asset details">
                         <button
                           type="button"
-                          onClick={() => onEditAsset(asset)}
-                          aria-label={`Edit ${asset.name}`}
-                          data-testid={`edit-asset-${asset.id}`}
-                          className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => onInspectAsset(asset)}
+                          aria-label={`Inspect ${asset.name}`}
+                          data-testid={`inspect-asset-${asset.id}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Pencil className="h-3 w-3" />
-                          <span>Edit</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onInspectAsset(asset)}
-                        aria-label={`Inspect ${asset.name}`}
-                        data-testid={`inspect-asset-${asset.id}`}
-                        className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <span>Details</span>
-                        <ChevronRight className="h-3 w-3" />
-                      </button>
+                      </Tooltip>
                     </div>
                   </td>
                 </tr>

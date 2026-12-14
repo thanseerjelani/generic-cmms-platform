@@ -71,6 +71,13 @@ export const checklistsApi = {
     return response.data;
   },
 
+  async restoreChecklist(checklistId: string): Promise<ChecklistDetail> {
+    const response = await apiClient.post<ChecklistDetail>(
+      `${TEMPLATES_BASE}/${checklistId}/restore`
+    );
+    return response.data;
+  },
+
   async createDraftFromPublished(
     checklistId: string,
     payload?: CreateDraftFromPublishedRequest

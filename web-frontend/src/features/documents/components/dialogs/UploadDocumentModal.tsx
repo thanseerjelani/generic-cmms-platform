@@ -25,6 +25,7 @@ import { useUploadDocumentsMutation } from '@/features/documents/hooks/useDocume
 import {
   useDocumentAssetOptionsQuery,
   useDocumentUserOptionsQuery,
+  useDocumentVendorOptionsQuery,
 } from '@/features/documents/hooks/useDocumentPickerOptions';
 import {
   ALLOWED_DOCUMENT_ACCEPT,
@@ -58,6 +59,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
 
   const assetsQuery = useDocumentAssetOptionsQuery(isOpen);
   const usersQuery = useDocumentUserOptionsQuery(isOpen);
+  const vendorsQuery = useDocumentVendorOptionsQuery(isOpen);
 
   const [queuedFiles, setQueuedFiles] = useState<QueuedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -65,6 +67,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
   const [description, setDescription] = useState('');
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
+  const [vendorId, setVendorId] = useState<string | null>(null);
   const [tagsInput, setTagsInput] = useState('');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -74,6 +77,8 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
   const [assetSearch, setAssetSearch] = useState('');
   const [memberPickerOpen, setMemberPickerOpen] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
+  const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
+  const [vendorSearch, setVendorSearch] = useState('');
 
   // Reset form state whenever modal closes
   useEffect(() => {
@@ -84,6 +89,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
       setDescription('');
       setSelectedAssetIds([]);
       setAssignedUserId(null);
+      setVendorId(null);
       setTagsInput('');
       setValidationErrors([]);
       setSubmitError(null);
@@ -91,11 +97,14 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
       setAssetSearch('');
       setMemberPickerOpen(false);
       setMemberSearch('');
+      setVendorPickerOpen(false);
+      setVendorSearch('');
     }
   }, [isOpen]);
 
   const assets = useMemo(() => assetsQuery.data ?? [], [assetsQuery.data]);
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+  const vendors = useMemo(() => vendorsQuery.data ?? [], [vendorsQuery.data]);
 
   const filteredAssets = useMemo(() => {
     const q = assetSearch.trim().toLowerCase();
@@ -124,6 +133,20 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
   const selectedMember = useMemo(
     () => users.find((u) => u.id === assignedUserId) ?? null,
     [users, assignedUserId]
+  );
+
+  const filteredVendors = useMemo(() => {
+    const q = vendorSearch.trim().toLowerCase();
+    if (!q) return vendors;
+    return vendors.filter(
+      (v) =>
+        v.name.toLowerCase().includes(q) || v.vendor_code.toLowerCase().includes(q)
+    );
+  }, [vendors, vendorSearch]);
+
+  const selectedVendor = useMemo(
+    () => vendors.find((v) => v.id === vendorId) ?? null,
+    [vendors, vendorId]
   );
 
   const detectedTypeDisplay = useMemo(() => {
@@ -238,6 +261,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
         tags: parseCommaSeparatedTags(tagsInput),
         related_asset_ids: selectedAssetIds.length > 0 ? selectedAssetIds : undefined,
         assigned_user_id: assignedUserId,
+        vendor_id: vendorId,
       });
 
       toast.success(
@@ -532,6 +556,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
               onClick={() => {
                 setAssetPickerOpen((prev) => !prev);
                 setMemberPickerOpen(false);
+                setVendorPickerOpen(false);
               }}
               aria-expanded={assetPickerOpen}
               data-testid="upload-related-assets-trigger"
@@ -640,6 +665,7 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
                 onClick={() => {
                   setMemberPickerOpen((prev) => !prev);
                   setAssetPickerOpen(false);
+                  setVendorPickerOpen(false);
                 }}
                 aria-expanded={memberPickerOpen}
                 data-testid="upload-assigned-member-trigger"
@@ -724,20 +750,100 @@ export const UploadDocumentModal: React.FC<UploadDocumentModalProps> = ({ isOpen
             )}
           </div>
 
-          {/* Related Vendor (Empty State until Vendors module is configured) */}
+          {/* Related Vendor */}
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-foreground">Related Vendor</label>
-            <div
-              aria-disabled="true"
-              data-testid="upload-related-vendor-disabled"
-              className="flex h-10 w-full cursor-not-allowed items-center gap-2 rounded-md border border-border bg-muted/40 px-3 text-xs text-muted-foreground"
-            >
-              <Truck className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>No vendors available</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setVendorPickerOpen((prev) => !prev);
+                  setAssetPickerOpen(false);
+                  setMemberPickerOpen(false);
+                }}
+                aria-expanded={vendorPickerOpen}
+                data-testid="upload-related-vendor-trigger"
+                className="flex min-h-[40px] flex-1 items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Truck className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  {selectedVendor ? (
+                    <span className="truncate font-medium">{selectedVendor.name}</span>
+                  ) : (
+                    <span className="text-muted-foreground">Select vendor (optional)</span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                    vendorPickerOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {selectedVendor && (
+                <button
+                  type="button"
+                  onClick={() => setVendorId(null)}
+                  aria-label="Clear related vendor"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              No vendors found. Please ensure vendors are configured in the system.
-            </p>
+
+            {vendorPickerOpen && (
+              <div
+                data-testid="upload-related-vendor-dropdown"
+                className="rounded-lg border border-border bg-popover p-2 shadow-card-elevated space-y-2"
+              >
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={vendorSearch}
+                    onChange={(e) => setVendorSearch(e.target.value)}
+                    placeholder="Search vendors..."
+                    className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+                <div className="max-h-40 space-y-0.5 overflow-y-auto">
+                  {vendorsQuery.isLoading ? (
+                    <div className="py-3 text-center text-xs text-muted-foreground">
+                      Loading vendors...
+                    </div>
+                  ) : filteredVendors.length === 0 ? (
+                    <div className="py-3 text-center text-xs text-muted-foreground">
+                      No vendors found.
+                    </div>
+                  ) : (
+                    filteredVendors.map((vendor) => {
+                      const selected = vendorId === vendor.id;
+                      return (
+                        <button
+                          key={vendor.id}
+                          type="button"
+                          onClick={() => {
+                            setVendorId(selected ? null : vendor.id);
+                            setVendorPickerOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            selected ? 'bg-primary/10 text-primary' : 'hover:bg-muted text-foreground'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">{vendor.name}</div>
+                            <div className="truncate font-mono text-[10px] text-muted-foreground">
+                              {vendor.vendor_code}
+                            </div>
+                          </div>
+                          {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Tags/Metadata */}

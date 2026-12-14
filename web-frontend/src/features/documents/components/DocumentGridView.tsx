@@ -11,6 +11,7 @@ import {
   Eye,
   FileText,
   Trash2,
+  Truck,
   User,
   Users,
 } from 'lucide-react';
@@ -97,6 +98,12 @@ export const DocumentGridView: React.FC<DocumentGridViewProps> = ({
                   <div className="flex items-center gap-1.5">
                     <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{doc.assigned_user_name}</span>
+                  </div>
+                )}
+                {doc.vendor_name && (
+                  <div className="flex items-center gap-1.5">
+                    <Truck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{doc.vendor_name}</span>
                   </div>
                 )}
               </div>

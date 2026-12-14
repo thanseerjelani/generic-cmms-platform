@@ -29,10 +29,24 @@ if TYPE_CHECKING:
 class TeamService:
     """Service managing team creation, updates, membership, and lead synchronizations."""
 
+    _ORG_WIDE_TEAM_ROLES = frozenset({"ADMIN", "MANAGER", "SUPERVISOR"})
+    _ORG_WIDE_TEAM_PERMISSIONS = frozenset(
+        {"teams.create", "teams.update", "teams.manage_members"}
+    )
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.repo = TeamRepository(session)
         self.ac_repo = AccessControlRepository(session)
+
+    async def _can_view_all_teams(self, actor: User) -> bool:
+        """Admins, managers, supervisors, and team admins see every org team."""
+        roles = await self.ac_repo.get_user_roles(actor.id)
+        role_codes = {role.code.upper() for role in roles}
+        if role_codes & self._ORG_WIDE_TEAM_ROLES:
+            return True
+        perms = await self.ac_repo.get_effective_permissions(actor.id)
+        return bool(perms & self._ORG_WIDE_TEAM_PERMISSIONS)
 
     async def create_team(self, actor: User, req: TeamCreateRequest) -> TeamDetailOut:
         """Create a new team within the caller's organization with optional initial members and lead."""
@@ -125,6 +139,13 @@ class TeamService:
         if actor.organization_id is None:
             return []
 
+        if not await self._can_view_all_teams(actor):
+            if user_id is not None and user_id != actor.id:
+                raise PermissionDeniedError(
+                    "You can only view teams that you belong to."
+                )
+            user_id = actor.id
+
         team_rows = await self.repo.list_teams(
             organization_id=actor.organization_id,
             status=status,
@@ -154,6 +175,11 @@ class TeamService:
         team = await self.repo.get_team_by_id(team_id, organization_id=actor.organization_id)
         if team is None:
             raise NotFoundError("Team not found in this organization.")
+
+        if not await self._can_view_all_teams(actor):
+            membership = await self.repo.get_team_membership(team.id, actor.id)
+            if membership is None:
+                raise NotFoundError("Team not found in this organization.")
 
         memberships = await self.repo.get_team_memberships_with_users(team.id)
 

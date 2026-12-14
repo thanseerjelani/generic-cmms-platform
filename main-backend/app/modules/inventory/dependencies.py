@@ -27,6 +27,7 @@ from app.modules.inventory.services.category_service import MaterialCategoryServ
 from app.modules.inventory.services.export_import_service import MaterialExportImportService
 from app.modules.inventory.services.material_service import MaterialService
 from app.modules.inventory.services.relationship_service import MaterialRelationshipService
+from app.modules.inventory.services.stock_request_service import StockRequestService
 from app.modules.inventory.services.stock_service import StockService
 from app.modules.inventory.services.summary_service import InventorySummaryService
 from app.modules.inventory.services.uom_service import UnitOfMeasureService
@@ -115,6 +116,11 @@ def get_inventory_summary_service(
 def get_material_export_import_service(db: DbSession) -> MaterialExportImportService:
     """Dependency provider for MaterialExportImportService."""
     return MaterialExportImportService(db)
+
+
+def get_stock_request_service(db: DbSession) -> StockRequestService:
+    """Dependency provider for StockRequestService."""
+    return StockRequestService(db)
 
 
 def require_any_inventory_permission(*permission_codes: str) -> Callable[..., Any]:

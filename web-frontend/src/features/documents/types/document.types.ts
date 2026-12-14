@@ -22,6 +22,7 @@ export interface DocumentItem {
   assigned_user_id: string | null;
   assigned_user_name: string | null;
   vendor_id: string | null;
+  vendor_name?: string | null;
   related_assets: DocumentAssetRef[];
   created_at: string;
   updated_at: string;

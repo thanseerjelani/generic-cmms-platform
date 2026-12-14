@@ -18,8 +18,56 @@ export const vendorFormSchema = z.object({
   address: z.string().trim().min(1, 'Address is required').max(500),
   city: z.string().trim().min(1, 'City is required').max(120),
   state: z.string().trim().min(1, 'State is required').max(120),
-  country: z.string().trim().min(1, 'Country is required').max(120),
-  postal_code: z.string().trim().min(1, 'Postal Code is required').max(40),
+  country: z.string().trim().max(120).optional().or(z.literal('')),
+  postal_code: z.string().trim().max(40).optional().or(z.literal('')),
 });
 
 export type VendorFormValues = z.infer<typeof vendorFormSchema>;
+
+export const vendorMultiCreateSchema = z
+  .object({
+    vendors: z.array(vendorFormSchema).min(1, 'Add at least one vendor').max(3),
+  })
+  .superRefine((data, ctx) => {
+    const emailCounts = new Map<string, number[]>();
+    const phoneCounts = new Map<string, number[]>();
+
+    data.vendors.forEach((row, index) => {
+      const emailKey = row.email.trim().toLowerCase();
+      const phoneKey = row.phone.trim();
+      if (emailKey) {
+        const list = emailCounts.get(emailKey) ?? [];
+        list.push(index);
+        emailCounts.set(emailKey, list);
+      }
+      if (phoneKey) {
+        const list = phoneCounts.get(phoneKey) ?? [];
+        list.push(index);
+        phoneCounts.set(phoneKey, list);
+      }
+    });
+
+    for (const indexes of emailCounts.values()) {
+      if (indexes.length < 2) continue;
+      for (const index of indexes) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Duplicate email in this form',
+          path: ['vendors', index, 'email'],
+        });
+      }
+    }
+
+    for (const indexes of phoneCounts.values()) {
+      if (indexes.length < 2) continue;
+      for (const index of indexes) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Duplicate phone number in this form',
+          path: ['vendors', index, 'phone'],
+        });
+      }
+    }
+  });
+
+export type VendorMultiCreateValues = z.infer<typeof vendorMultiCreateSchema>;

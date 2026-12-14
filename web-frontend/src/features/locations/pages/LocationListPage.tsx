@@ -109,7 +109,7 @@ export function LocationListPage() {
   } = useAssetsQuery({
     params: {
       location_id: selectedParentId ?? undefined,
-      include_descendant_locations: false,
+      include_descendant_locations: true,
       search: debouncedAssetSearch || undefined,
       page: assetPage,
       page_size: assetPageSize,

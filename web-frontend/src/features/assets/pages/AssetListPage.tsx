@@ -31,6 +31,7 @@ import { AssetSearchBar } from '@/features/assets/components/AssetSearchBar';
 import { AssetSelectionBar } from '@/features/assets/components/AssetSelectionBar';
 import { AssetSummaryCards } from '@/features/assets/components/AssetSummaryCards';
 import { AssetViewSelector } from '@/features/assets/components/AssetViewSelector';
+import { AssetDocumentsQuickViewModal } from '@/features/assets/components/dialogs/AssetDocumentsQuickViewModal';
 import { AssetExportModal } from '@/features/assets/components/dialogs/AssetExportModal';
 import { useAssetCategoriesQuery } from '@/features/assets/hooks/useAssetCategories';
 import { useAssetFilters } from '@/features/assets/hooks/useAssetFilters';
@@ -45,6 +46,7 @@ import { useLocationTreeQuery } from '@/features/locations/hooks/useLocationTree
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
 import type {
+  AssetListItem,
   CriticalityRating,
   SummaryCardId,
 } from '@/features/assets/types/asset.types';
@@ -64,6 +66,7 @@ export function AssetListPage() {
   ]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [docsViewAsset, setDocsViewAsset] = useState<AssetListItem | null>(null);
   const [archiveSelectedDialogOpen, setArchiveSelectedDialogOpen] = useState(false);
   const [isArchivingSelected, setIsArchivingSelected] = useState(false);
   const [archiveSelectedResults, setArchiveSelectedResults] = useState<{
@@ -466,6 +469,7 @@ export function AssetListPage() {
               onInspectAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}`)}
               canUpdateAsset={canUpdateAsset}
               onEditAsset={(asset) => navigate(`/assets/${encodeURIComponent(asset.asset_code)}/edit`)}
+              onViewDocuments={(asset) => setDocsViewAsset(asset)}
               paginationFooter={
                 <AssetPaginationBar
                   embedded
@@ -569,6 +573,11 @@ export function AssetListPage() {
           }
         />
       )}
+
+      <AssetDocumentsQuickViewModal
+        asset={docsViewAsset}
+        onClose={() => setDocsViewAsset(null)}
+      />
     </div>
   );
 }

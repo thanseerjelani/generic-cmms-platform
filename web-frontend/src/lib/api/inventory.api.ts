@@ -30,6 +30,9 @@ import type {
   StockIssuePayload,
   StockOperationResponse,
   StockReceiptPayload,
+  StockRequest,
+  StockRequestListParams,
+  StockRequestListResponse,
   StockReturnPayload,
   UnitOfMeasureListResponse,
 } from '@/features/inventory/types/inventory.types';
@@ -370,6 +373,47 @@ export const inventoryApi = {
       formData,
       { headers: { 'Content-Type': 'multipart/form-data' } }
     );
+    return res.data;
+  },
+
+  async listStockRequests(
+    params: StockRequestListParams = {},
+    signal?: AbortSignal
+  ): Promise<StockRequestListResponse> {
+    const res = await apiClient.get<StockRequestListResponse>('/inventory/requests', {
+      params,
+      signal,
+    });
+    return res.data;
+  },
+
+  async createStockRequest(payload: {
+    material_id: string;
+    quantity: number;
+    purpose_of_use?: string | null;
+  }): Promise<StockRequest> {
+    const res = await apiClient.post<StockRequest>('/inventory/requests', payload);
+    return res.data;
+  },
+
+  async approveStockRequest(requestId: string, reviewNote?: string): Promise<StockRequest> {
+    const res = await apiClient.post<StockRequest>(`/inventory/requests/${requestId}/approve`, {
+      review_note: reviewNote ?? null,
+    });
+    return res.data;
+  },
+
+  async rejectStockRequest(requestId: string, reviewNote: string): Promise<StockRequest> {
+    const res = await apiClient.post<StockRequest>(`/inventory/requests/${requestId}/reject`, {
+      review_note: reviewNote,
+    });
+    return res.data;
+  },
+
+  async returnStockRequest(requestId: string, quantity?: number): Promise<StockRequest> {
+    const res = await apiClient.post<StockRequest>(`/inventory/requests/${requestId}/return`, {
+      quantity: quantity ?? null,
+    });
     return res.data;
   },
 };

@@ -67,7 +67,7 @@ const HEADER_ALIASES: Record<string, keyof Omit<VendorImportRow, 'rowKey'>> = {
   zip_code: 'postal_code',
 };
 
-function validateRow(row: VendorImportRow): string[] {
+function validateRow(row: VendorImportRow, allRows: VendorImportRow[] = []): string[] {
   const errs: string[] = [];
   if (!row.name.trim()) errs.push('Vendor Name is required');
   if (!row.contact_person.trim()) errs.push('Contact Person is required');
@@ -78,8 +78,23 @@ function validateRow(row: VendorImportRow): string[] {
   if (!row.address.trim()) errs.push('Address is required');
   if (!row.city.trim()) errs.push('City is required');
   if (!row.state.trim()) errs.push('State is required');
-  if (!row.country.trim()) errs.push('Country is required');
-  if (!row.postal_code.trim()) errs.push('Postal Code is required');
+
+  const emailKey = row.email.trim().toLowerCase();
+  const phoneKey = row.phone.trim();
+  if (
+    emailKey &&
+    allRows.some(
+      (other) => other.rowKey !== row.rowKey && other.email.trim().toLowerCase() === emailKey,
+    )
+  ) {
+    errs.push('Duplicate email in upload');
+  }
+  if (
+    phoneKey &&
+    allRows.some((other) => other.rowKey !== row.rowKey && other.phone.trim() === phoneKey)
+  ) {
+    errs.push('Duplicate phone number in upload');
+  }
   return errs;
 }
 
@@ -192,7 +207,7 @@ export function VendorImportWizard({ onImported, onExit }: VendorImportWizardPro
     );
   };
 
-  const invalidCount = rows.filter((r) => validateRow(r).length > 0).length;
+  const invalidCount = rows.filter((r) => validateRow(r, rows).length > 0).length;
 
   const filteredRows = rows.filter((r) => {
     if (!searchTerm.trim()) return true;
@@ -216,8 +231,8 @@ export function VendorImportWizard({ onImported, onExit }: VendorImportWizardPro
       address: r.address.trim(),
       city: r.city.trim(),
       state: r.state.trim(),
-      country: r.country.trim(),
-      postal_code: r.postal_code.trim(),
+      country: r.country.trim() || '',
+      postal_code: r.postal_code.trim() || '',
     }));
     try {
       const res = await bulkCreateMutation.mutateAsync(payload);
@@ -372,14 +387,14 @@ export function VendorImportWizard({ onImported, onExit }: VendorImportWizardPro
                   <th className="px-3 py-2.5">Address *</th>
                   <th className="px-3 py-2.5">City *</th>
                   <th className="px-3 py-2.5">State *</th>
-                  <th className="px-3 py-2.5">Country *</th>
-                  <th className="px-3 py-2.5">Postal Code *</th>
+                  <th className="px-3 py-2.5">Country</th>
+                  <th className="px-3 py-2.5">Postal Code</th>
                   <th className="px-3 py-2.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredRows.map((row, idx) => {
-                  const rowErrs = validateRow(row);
+                  const rowErrs = validateRow(row, rows);
                   const isValid = rowErrs.length === 0;
                   return (
                     <tr key={row.rowKey} className="hover:bg-muted/20">

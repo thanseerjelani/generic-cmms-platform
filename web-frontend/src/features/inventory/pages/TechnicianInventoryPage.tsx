@@ -1,0 +1,213 @@
+/**
+ * Technician inventory: category tree request catalogue and return-tool tab.
+ */
+
+import { useMemo, useState } from 'react';
+import { Alert } from '@/components/feedback/Alert';
+import { InventoryCategoryTree } from '@/features/inventory/components/InventoryCategoryTree';
+import { InventoryToolTabs } from '@/features/inventory/components/InventoryToolTabs';
+import { ReturnToolTab } from '@/features/inventory/components/ReturnToolTab';
+import { StockRequestModal } from '@/features/inventory/components/dialogs/StockRequestModal';
+import { TechnicianInventoryRequestTable } from '@/features/inventory/components/TechnicianInventoryRequestTable';
+import { InventoryPaginationBar } from '@/features/inventory/components/MaterialListTable';
+import {
+  useCreateStockRequestMutation,
+  useReturnStockRequestMutation,
+} from '@/features/inventory/hooks/useInventoryMutations';
+import {
+  useMaterialCategoriesQuery,
+  useMaterialsQuery,
+  useStockRequestsQuery,
+} from '@/features/inventory/hooks/useInventoryQueries';
+import { extractInventoryApiError } from '@/features/inventory/utils/inventory.utils';
+import { useAuthStore } from '@/store/auth.store';
+import { toast } from '@/store/toast.store';
+import type { MaterialListItem, MaterialListParams } from '@/features/inventory/types/inventory.types';
+
+export function TechnicianInventoryPage() {
+  const { hasPermission } = useAuthStore();
+  const canViewMaterials = hasPermission('inventory.materials.view');
+  const canRequest = hasPermission('inventory.requests.create');
+
+  const [tab, setTab] = useState<'request' | 'return'>('request');
+  const [search, setSearch] = useState('');
+  const [returnSearch, setReturnSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selected, setSelected] = useState<MaterialListItem | null>(null);
+
+  const listParams: MaterialListParams = useMemo(() => {
+    const params: MaterialListParams = { page, page_size: pageSize, is_active: true };
+    if (search.trim()) params.search = search.trim();
+    if (categoryId) params.category_id = categoryId;
+    return params;
+  }, [page, pageSize, search, categoryId]);
+
+  const materialsQuery = useMaterialsQuery(listParams, canViewMaterials);
+  const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, canViewMaterials);
+  const pendingQuery = useStockRequestsQuery({ status: 'PENDING', page_size: 200 }, canRequest);
+  const allRequestsQuery = useStockRequestsQuery({ page_size: 200 }, canRequest);
+  const createMutation = useCreateStockRequestMutation();
+  const returnMutation = useReturnStockRequestMutation();
+
+  const materials = materialsQuery.data?.items ?? [];
+  const total = materialsQuery.data?.total ?? 0;
+  const categories = categoriesQuery.data?.items ?? [];
+  const pendingMaterialIds = useMemo(
+    () => new Set((pendingQuery.data?.items ?? []).map((req) => req.material_id)),
+    [pendingQuery.data]
+  );
+
+  const handleSubmit = async (payload: { quantity: number; purpose_of_use: string }) => {
+    if (!selected) return;
+    try {
+      await createMutation.mutateAsync({
+        material_id: selected.id,
+        quantity: payload.quantity,
+        purpose_of_use: payload.purpose_of_use || null,
+      });
+      toast.success('Tool request submitted for admin approval.');
+      setSelected(null);
+    } catch (err) {
+      toast.error(extractInventoryApiError(err));
+    }
+  };
+
+  const handleReturn = async (requestId: string) => {
+    try {
+      await returnMutation.mutateAsync(requestId);
+      toast.success('Tool returned. Stock quantity restored.');
+    } catch (err) {
+      toast.error(extractInventoryApiError(err));
+    }
+  };
+
+  return (
+    <div className="space-y-4" data-testid="technician-inventory-page">
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Inventory</h1>
+        <p className="text-sm text-muted-foreground">
+          Request tools from the catalogue. Collected tools can be returned after admin acceptance.
+        </p>
+      </div>
+
+      <InventoryToolTabs
+        tabs={[
+          { id: 'request', label: 'Request Tool' },
+          { id: 'return', label: 'Return Tool' },
+        ]}
+        activeId={tab}
+        onChange={(id) => setTab(id as 'request' | 'return')}
+      />
+
+      {tab === 'return' ? (
+        <ReturnToolTab
+          requests={allRequestsQuery.data?.items ?? []}
+          isLoading={allRequestsQuery.isLoading}
+          search={returnSearch}
+          returningId={returnMutation.isPending ? returnMutation.variables ?? null : null}
+          onSearch={setReturnSearch}
+          onRefresh={() => void allRequestsQuery.refetch()}
+          onReturn={(requestId) => void handleReturn(requestId)}
+        />
+      ) : (
+        <>
+          {materialsQuery.isError && (
+            <Alert type="error" title="Unable to load inventory">
+              {extractInventoryApiError(materialsQuery.error)}
+            </Alert>
+          )}
+
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            <div className="h-[640px] lg:col-span-3">
+              <InventoryCategoryTree
+                categories={categories}
+                isLoading={categoriesQuery.isLoading}
+                selectedCategoryId={categoryId}
+                totalMaterialsCount={categoryId ? undefined : total}
+                canManageCategories={false}
+                onSelectAll={() => {
+                  setCategoryId('');
+                  setPage(1);
+                }}
+                onSelectCategory={(id) => {
+                  setCategoryId((prev) => (prev === id ? '' : id));
+                  setPage(1);
+                }}
+                onRefresh={() => {
+                  void categoriesQuery.refetch();
+                  void materialsQuery.refetch();
+                }}
+                className="h-full"
+              />
+            </div>
+
+            <div className="space-y-3 lg:col-span-9">
+              <div className="flex flex-col gap-2 rounded-md border border-border bg-card px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-sm font-semibold text-foreground">
+                  {categoryId
+                    ? categories.find((c) => c.id === categoryId)?.name ?? 'Category'
+                    : 'All Tools'}
+                </h2>
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search items..."
+                  aria-label="Search tools"
+                  data-testid="technician-inventory-search"
+                  className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs sm:w-56"
+                />
+              </div>
+
+              {materialsQuery.isLoading ? (
+                <div className="space-y-3 rounded-lg border border-border bg-card p-6 shadow-card">
+                  <div className="h-8 animate-pulse rounded bg-muted/60" />
+                  <div className="h-12 animate-pulse rounded bg-muted/50" />
+                </div>
+              ) : materials.length === 0 ? (
+                <div
+                  className="rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center"
+                  data-testid="technician-inventory-empty"
+                >
+                  <p className="text-sm text-muted-foreground">No tools available to request.</p>
+                </div>
+              ) : (
+                <>
+                  <TechnicianInventoryRequestTable
+                    items={materials}
+                    page={page}
+                    pageSize={pageSize}
+                    pendingMaterialIds={pendingMaterialIds}
+                    onRequest={setSelected}
+                  />
+                  <InventoryPaginationBar
+                    page={page}
+                    pageSize={pageSize}
+                    total={total}
+                    onPageChange={setPage}
+                    onPageSizeChange={(size) => {
+                      setPageSize(size);
+                      setPage(1);
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      <StockRequestModal
+        material={selected}
+        isSubmitting={createMutation.isPending}
+        onClose={() => setSelected(null)}
+        onSubmit={(payload) => void handleSubmit(payload)}
+      />
+    </div>
+  );
+}

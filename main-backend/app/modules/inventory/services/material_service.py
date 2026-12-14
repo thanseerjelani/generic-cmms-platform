@@ -107,6 +107,7 @@ class MaterialService:
             material_type=MaterialType(material.material_type),
             category=MaterialCategorySummary.model_validate(material.category),
             unit_of_measure=UomSummary.model_validate(material.unit_of_measure),
+            dimensions=material.dimensions,
             on_hand_quantity=on_hand,
             minimum_quantity=policy.minimum_quantity if policy is not None else None,
             maximum_quantity=policy.maximum_quantity if policy is not None else None,

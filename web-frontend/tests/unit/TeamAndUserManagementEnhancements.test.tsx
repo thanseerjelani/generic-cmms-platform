@@ -159,7 +159,7 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /create team/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /roster/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view team members/i })).toBeInTheDocument();
       expect(screen.getByLabelText(/edit team details/i)).toBeInTheDocument();
     });
   });
@@ -184,7 +184,7 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /create team/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /roster/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view team members/i })).toBeInTheDocument();
       expect(screen.getByLabelText(/edit team details/i)).toBeInTheDocument();
     });
   });
@@ -214,15 +214,16 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
 
     expect(screen.queryByRole('button', { name: /create team/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/edit team details/i)).not.toBeInTheDocument();
+    expect(teamsApi.listTeams).toHaveBeenCalledWith({ user_id: 'usr-op' });
 
     // Roster view is accessible, but management controls inside are hidden
-    fireEvent.click(screen.getByRole('button', { name: /roster/i }));
+    fireEvent.click(screen.getByRole('button', { name: /view team members/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/team roster: mechanical maintenance team/i)).toBeInTheDocument();
+      expect(screen.getByText(/team name: mechanical maintenance team/i)).toBeInTheDocument();
     });
 
-    expect(screen.queryByText(/add user to team roster/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/add user to team/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/remove member/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /set lead/i })).not.toBeInTheDocument();
   });
@@ -380,13 +381,13 @@ describe('Team & User Management Enhancements (Admin & Manager Team Admin, Admin
     render(<TeamsPage />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /roster/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view team members/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /roster/i }));
+    fireEvent.click(screen.getByRole('button', { name: /view team members/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/add user to team roster/i)).toBeInTheDocument();
+      expect(screen.getByText(/add user to team/i)).toBeInTheDocument();
     });
 
     // Add Bob to team
