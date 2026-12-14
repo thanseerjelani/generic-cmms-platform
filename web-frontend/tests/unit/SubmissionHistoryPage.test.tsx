@@ -8,6 +8,7 @@ import { SubmissionHistoryPage } from '@/features/work-orders/pages/SubmissionHi
 const mockListSubmissions = vi.fn();
 const mockGetExecution = vi.fn();
 const mockExecutionQuery = vi.fn();
+let mockCalendarItems: Array<Record<string, unknown>> = [];
 
 let mockPerms = [
   'work_orders.read',
@@ -98,6 +99,7 @@ const sampleExecutionDetail = {
           prompt: 'Check emergency stop button',
           response_type: 'BOOLEAN',
           is_required: true,
+          expected_value: 'Yes',
           display_order: 1,
           photo_evidence_policy: 'REQUIRED',
           video_evidence_policy: 'DISABLED',
@@ -201,7 +203,7 @@ vi.mock('@/features/preventive-maintenance/hooks/usePmQueries', () => ({
     refetch: vi.fn(),
   }),
   usePmCalendarQuery: () => ({
-    data: { items: [], total: 0 },
+    data: { items: mockCalendarItems, total: mockCalendarItems.length },
     isLoading: false,
     isFetching: false,
     isError: false,
@@ -234,6 +236,7 @@ describe('SubmissionHistoryPage', () => {
       'teams.read',
       'checklists.templates.view',
     ];
+    mockCalendarItems = [];
     mockListSubmissions.mockResolvedValue({
       items: [sampleSubmissionRow],
       total: 1,
@@ -265,6 +268,9 @@ describe('SubmissionHistoryPage', () => {
     expect(await screen.findByText('CNC Lathe')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'month' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Download PDF/i })).toBeInTheDocument();
+    const todayCells = document.querySelectorAll('[data-today="true"]');
+    expect(todayCells.length).toBeGreaterThan(0);
+    expect(todayCells[0]?.className).toMatch(/bg-sky-100/);
   });
 
   it('shows Clear and resets to month + today when filters change', async () => {
@@ -297,6 +303,8 @@ describe('SubmissionHistoryPage', () => {
       await screen.findByText(/CNC Lathe \(CNC-01\) — Checkpoints & Responses/i)
     ).toBeInTheDocument();
     expect(screen.getByText('Check emergency stop button')).toBeInTheDocument();
+    expect(screen.getByText('Expected')).toBeInTheDocument();
+    expect(screen.getByText('Yes')).toBeInTheDocument();
     expect(screen.getByText('yes')).toBeInTheDocument();
     expect(screen.getByText('Alex Tech')).toBeInTheDocument();
     expect(screen.getByText('Files')).toBeInTheDocument();
@@ -326,6 +334,36 @@ describe('SubmissionHistoryPage', () => {
     expect(screen.getByText('Non-conforming')).toBeInTheDocument();
     expect(screen.queryByText(/Fully completed/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Partial/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps a due day as Not submitted when the checklist is filed the next day', async () => {
+    mockCalendarItems = [
+      {
+        asset_id: 'asset-1',
+        due_at: '2026-12-10T08:00:00Z',
+        asset_code_snapshot: 'CNC-01',
+        asset_name_snapshot: 'CNC Lathe',
+      },
+    ];
+    mockListSubmissions.mockResolvedValue({
+      items: [
+        {
+          ...sampleSubmissionRow,
+          submitted_at: '2026-12-11T10:00:00Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 200,
+    });
+    renderPage();
+
+    const dueDay = await screen.findByRole('button', {
+      name: /CNC Lathe on 2026-12-10: Not submitted \(today \/ past day\)/i,
+    });
+    expect(dueDay).toBeInTheDocument();
+    fireEvent.click(dueDay);
+    expect(await screen.findByText('Not submitted')).toBeInTheDocument();
   });
 
   it('hides Download in attachments for technicians', async () => {

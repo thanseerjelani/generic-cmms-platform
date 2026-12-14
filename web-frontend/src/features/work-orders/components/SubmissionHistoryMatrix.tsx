@@ -505,10 +505,13 @@ export function SubmissionHistoryMatrix({
 
   const resolveCell = (machine: SubmissionMachineRow, dateKey: string) => {
     const list = indexed.get(cellKey(machine.assetId, dateKey)) ?? [];
+    const dueKeys = dueDateKeysByAsset?.get(machine.assetId);
+    const dueOnDay = Boolean(dueKeys?.has(dateKey));
     const activeFrom = activeFromByAsset.get(machine.assetId);
-    // Indication starts only once the asset has been assigned (first due date).
-    const expectSubmission =
-      list.length > 0 || Boolean(activeFrom && dateKey >= activeFrom);
+    // Due day with no same-day submission stays Not submitted, even if work is filed later.
+    const expectSubmission = dueKeys && dueKeys.size > 0
+      ? dueOnDay
+      : list.length > 0 || Boolean(activeFrom && dateKey >= activeFrom);
 
     if (technicianMode) {
       const status = deriveTechnicianCellStatus(list, {
@@ -795,10 +798,14 @@ export function SubmissionHistoryMatrix({
                     const cell = resolveCell(machine, dateKey);
                     const clickable = cell.status !== 'open';
                     const label = statusLabel(cell.status, technicianMode);
+                    const isToday = dateKey === todayKey;
                     return (
                       <td
                         key={dateKey}
-                        className="border border-slate-200 p-0 text-center align-middle"
+                        data-today={isToday ? 'true' : undefined}
+                        className={`border border-slate-200 p-0 text-center align-middle ${
+                          isToday ? 'bg-sky-100' : ''
+                        }`}
                       >
                         <Tooltip title={label}>
                           <button
@@ -815,7 +822,7 @@ export function SubmissionHistoryMatrix({
                             aria-label={`${machine.assetName} on ${dateKey}: ${label}`}
                             className={`flex h-7 w-full items-center justify-center transition-colors ${
                               clickable
-                                ? 'cursor-pointer hover:bg-primary/10'
+                                ? 'cursor-pointer hover:bg-sky-200/80'
                                 : 'cursor-default'
                             }`}
                           >

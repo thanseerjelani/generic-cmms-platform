@@ -8,6 +8,7 @@ import { inventoryKeys } from '@/features/inventory/api/inventory.keys';
 import type {
   CategoryListParams,
   MaterialListParams,
+  StockRequestListParams,
 } from '@/features/inventory/types/inventory.types';
 
 export function useInventorySummaryQuery(enabled = true) {
@@ -111,6 +112,14 @@ export function useAvailableInventoryFilesQuery(search = '', enabled = true) {
   return useQuery({
     queryKey: inventoryKeys.availableFiles(search),
     queryFn: ({ signal }) => inventoryApi.listAvailableFiles(search || undefined, signal),
+    enabled,
+  });
+}
+
+export function useStockRequestsQuery(params: StockRequestListParams, enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.stockRequestList(params),
+    queryFn: ({ signal }) => inventoryApi.listStockRequests(params, signal),
     enabled,
   });
 }

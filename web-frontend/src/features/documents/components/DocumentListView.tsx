@@ -12,6 +12,7 @@ import {
   Eye,
   MoreVertical,
   Trash2,
+  Truck,
   User,
   Users,
 } from 'lucide-react';
@@ -83,6 +84,7 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
         document_type: (d) => d.document_type,
         related_assets: (d) => d.related_assets.map((a) => a.name).join(', '),
         assigned_user_name: (d) => d.assigned_user_name ?? '',
+        vendor_name: (d) => d.vendor_name ?? '',
         created_at: (d) => d.created_at,
       }),
     [documents, sortField, sortDir],
@@ -165,6 +167,14 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                 </th>
                 <th className="whitespace-nowrap px-4 py-3 bg-card">
                   <SortableTableHeader
+                    label="Vendor"
+                    active={sortField === 'vendor_name'}
+                    direction={sortDir}
+                    onSort={() => handleSort('vendor_name')}
+                  />
+                </th>
+                <th className="whitespace-nowrap px-4 py-3 bg-card">
+                  <SortableTableHeader
                     label="Uploaded"
                     active={sortField === 'created_at'}
                     direction={sortDir}
@@ -227,6 +237,17 @@ export const DocumentListView: React.FC<DocumentListViewProps> = ({
                         <span className="inline-flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">{doc.assigned_user_name}</span>
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {doc.vendor_name ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Truck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{doc.vendor_name}</span>
                         </span>
                       ) : (
                         '—'

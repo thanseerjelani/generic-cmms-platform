@@ -207,7 +207,20 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
     path: '/documents',
     requiredPermissions: ['documents.read'],
     status: 'active',
-    roles: ['ADMIN', 'MANAGER'],
+    roles: ['ADMIN', 'MANAGER', 'TECHNICIAN'],
+  },
+
+  // ── 4B. INVENTORY (TECHNICIAN MAIN MENU) ────────────────────────────────────
+  {
+    id: 'technician-inventory',
+    title: 'Inventory',
+    icon: Package,
+    group: 'INVENTORY',
+    path: '/inventory',
+    requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
+    permissionMatch: 'any',
+    status: 'active',
+    roles: ['TECHNICIAN'],
   },
 
   // ── 5. CONFIGURATION ────────────────────────────────────────────────────────
@@ -246,6 +259,7 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
         requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
         permissionMatch: 'any',
         status: 'active',
+        roles: ['ADMIN', 'MANAGER'],
       },
       {
         id: 'configuration-vendors',
@@ -415,6 +429,7 @@ export function getVisibleNavigation(
     'CORE OPERATIONS',
     'TEAMS',
     'DOCUMENT',
+    'INVENTORY',
     'CONFIGURATION',
     'COMING SOON',
   ];

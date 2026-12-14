@@ -73,6 +73,7 @@ class DocumentOut(BaseModel):
     assigned_user_id: UUID | None = None
     assigned_user_name: str | None = None
     vendor_id: UUID | None = None
+    vendor_name: str | None = None
     related_assets: list[DocumentAssetRef] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

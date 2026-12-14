@@ -16,6 +16,7 @@ import {
   Eye,
   Tag,
   Trash2,
+  Truck,
   Users,
 } from 'lucide-react';
 
@@ -208,6 +209,12 @@ export const DocumentCategoryView: React.FC<DocumentCategoryViewProps> = ({
                               <span className="inline-flex items-center gap-1">
                                 <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
                                 <span>{doc.assigned_user_name}</span>
+                              </span>
+                            )}
+                            {doc.vendor_name && (
+                              <span className="inline-flex items-center gap-1">
+                                <Truck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>{doc.vendor_name}</span>
                               </span>
                             )}
                             <span className="inline-flex items-center gap-1 font-mono tabular-nums">

@@ -118,6 +118,29 @@ describe('Navigation Registry & Role Taxonomies', () => {
     expect(woRoot?.children?.map((c) => c.path)).toEqual(['/work-orders']);
   });
 
+  it('shows Technician the Inventory menu when catalogue view is granted', () => {
+    const groups = getVisibleNavigation(
+      ['TECHNICIAN'],
+      (p) => ['inventory.materials.view', 'inventory.requests.create'].includes(p),
+      { showPlannedModules: false }
+    );
+    const inventory = groups.find((g) => g.group === 'INVENTORY')?.items[0];
+    expect(inventory?.title).toBe('Inventory');
+    expect(inventory?.path).toBe('/inventory');
+    expect(groups.map((g) => g.group)).not.toContain('CONFIGURATION');
+  });
+
+  it('shows Technician the Document menu when documents.read is granted', () => {
+    const groups = getVisibleNavigation(
+      ['TECHNICIAN'],
+      (p) => ['teams.read', 'documents.read', 'work_orders.read'].includes(p),
+      { showPlannedModules: false }
+    );
+    const doc = groups.find((g) => g.group === 'DOCUMENT')?.items[0];
+    expect(doc?.title).toBe('Document');
+    expect(doc?.path).toBe('/documents');
+  });
+
   it('shows Admin the same PM trio: Checklist, Assignments, Submission History', () => {
     const perms = [
       'checklists.templates.view',

@@ -31,10 +31,13 @@ const teamSchema = z.object({
 type TeamFormData = z.infer<typeof teamSchema>;
 
 export function TeamsPage() {
-  const { hasPermission } = useAuthStore();
+  const { user, hasPermission, hasAnyRole } = useAuthStore();
   const canCreate = hasPermission('teams.create');
   const canUpdate = hasPermission('teams.update');
   const canManageMembers = hasPermission('teams.manage_members');
+  /** Technicians only see teams they belong to. */
+  const isTechnicianScoped =
+    hasAnyRole(['TECHNICIAN']) && !hasAnyRole(['ADMIN', 'MANAGER', 'SUPERVISOR']);
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [allUsers, setAllUsers] = useState<UserListItem[]>([]);
@@ -103,8 +106,12 @@ export function TeamsPage() {
     setIsLoading(true);
     try {
       const [teamsData, usersData] = await Promise.all([
-        teamsApi.listTeams(),
-        usersApi.listUsers({ limit: 100 }).catch(() => ({ items: [] })),
+        teamsApi.listTeams(
+          isTechnicianScoped && user?.id ? { user_id: user.id } : undefined
+        ),
+        canManageMembers || canCreate
+          ? usersApi.listUsers({ limit: 100 }).catch(() => ({ items: [] }))
+          : Promise.resolve({ items: [] as UserListItem[] }),
       ]);
       setTeams(teamsData);
       setAllUsers(usersData.items || []);
@@ -116,8 +123,10 @@ export function TeamsPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+    // Reload when the logged-in technician identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTechnicianScoped, user?.id, canManageMembers, canCreate]);
 
   const openCreateTeamModal = () => {
     setEditingTeam(null);
@@ -328,7 +337,9 @@ export function TeamsPage() {
                 ) : teams.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                      No maintenance teams defined. Click &quot;Create Team&quot; to form an operational crew.
+                      {isTechnicianScoped
+                        ? 'You are not assigned to any team.'
+                        : 'No maintenance teams defined. Click "Create Team" to form an operational crew.'}
                     </td>
                   </tr>
                 ) : (
@@ -383,6 +394,7 @@ export function TeamsPage() {
                         size="sm"
                         onClick={() => openMembersDrawer(team)}
                         leftIcon={<Users className="h-3.5 w-3.5" />}
+                        aria-label="View team members"
                       >
                         Members
                       </Button>

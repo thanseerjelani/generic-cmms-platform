@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from app.modules.assets.models.asset import Asset
     from app.modules.attachments.models.file_object import FileObject
     from app.modules.identity.models import User
+    from app.modules.vendors.models.vendor import Vendor
 
 
 class DocumentAsset(Base):
@@ -133,6 +134,13 @@ class Document(Base):
         "User",
         foreign_keys=[assigned_user_id],
         lazy="selectin",
+    )
+    vendor: Mapped[Vendor | None] = relationship(
+        "Vendor",
+        primaryjoin="Document.vendor_id == Vendor.id",
+        foreign_keys=[vendor_id],
+        lazy="selectin",
+        viewonly=True,
     )
     document_assets: Mapped[list[DocumentAsset]] = relationship(
         "DocumentAsset",

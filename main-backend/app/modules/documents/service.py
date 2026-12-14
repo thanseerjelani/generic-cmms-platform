@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import NotFoundError, ValidationError
+from app.modules.access_control.repository import AccessControlRepository
 from app.modules.assets.models.asset import Asset
 from app.modules.attachments.models.file_object import FileContent, FileObject
 from app.modules.documents.models.document import Document, DocumentAsset
@@ -72,8 +73,33 @@ def _display_name(user: User | None) -> str | None:
 class DocumentService:
     """Service for managing documents, multi-file uploads, relations, and summary metrics."""
 
+    _ORG_WIDE_DOCUMENT_ROLES = frozenset({"ADMIN", "MANAGER", "SUPERVISOR"})
+    _ORG_WIDE_DOCUMENT_PERMISSIONS = frozenset(
+        {"documents.create", "documents.update", "documents.delete"}
+    )
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+        self.ac_repo = AccessControlRepository(session)
+
+    async def assigned_only_user_id(self, actor: User) -> UUID | None:
+        """Technicians only see documents assigned to them."""
+        roles = await self.ac_repo.get_user_roles(actor.id)
+        role_codes = {role.code.upper() for role in roles}
+        if role_codes & self._ORG_WIDE_DOCUMENT_ROLES:
+            return None
+        perms = await self.ac_repo.get_effective_permissions(actor.id)
+        if perms & self._ORG_WIDE_DOCUMENT_PERMISSIONS:
+            return None
+        return actor.id
+
+    def _assert_assigned_visible(
+        self, document: Document, assigned_only_user_id: UUID | None
+    ) -> None:
+        if assigned_only_user_id is None:
+            return
+        if document.assigned_user_id != assigned_only_user_id:
+            raise NotFoundError(f"Document with ID {document.id} not found")
 
     def _validate_file_payload(self, file_name: str, file_data: bytes) -> str:
         """Validate file non-emptiness, size limit, and allowed extension."""
@@ -134,6 +160,7 @@ class DocumentService:
                 selectinload(Document.file_object),
                 selectinload(Document.uploader),
                 selectinload(Document.assigned_user),
+                selectinload(Document.vendor),
                 selectinload(Document.document_assets).selectinload(DocumentAsset.asset),
             )
             .where(
@@ -289,6 +316,7 @@ class DocumentService:
                 selectinload(Document.file_object),
                 selectinload(Document.uploader),
                 selectinload(Document.assigned_user),
+                selectinload(Document.vendor),
                 selectinload(Document.document_assets).selectinload(DocumentAsset.asset),
             )
             .where(Document.id.in_(created_ids))
@@ -297,14 +325,25 @@ class DocumentService:
         by_id = {doc.id: doc for doc in result.scalars().all()}
         return [by_id[doc_id] for doc_id in created_ids if doc_id in by_id]
 
-    async def get_document(self, document_id: UUID, organization_id: UUID) -> Document:
+    async def get_document(
+        self,
+        document_id: UUID,
+        organization_id: UUID,
+        assigned_only_user_id: UUID | None = None,
+    ) -> Document:
         """Get a document by ID for an organization."""
         document = await self._load_document_with_relations(document_id, organization_id)
         if document is None:
             raise NotFoundError(f"Document with ID {document_id} not found")
+        self._assert_assigned_visible(document, assigned_only_user_id)
         return document
 
-    async def get_document_for_download(self, document_id: UUID, organization_id: UUID) -> Document:
+    async def get_document_for_download(
+        self,
+        document_id: UUID,
+        organization_id: UUID,
+        assigned_only_user_id: UUID | None = None,
+    ) -> Document:
         """Get a document with binary content loaded for download."""
         stmt = (
             select(Document)
@@ -320,10 +359,19 @@ class DocumentService:
         document = result.scalar_one_or_none()
         if document is None:
             raise NotFoundError(f"Document with ID {document_id} not found")
+        self._assert_assigned_visible(document, assigned_only_user_id)
         return document
 
-    async def get_summary(self, organization_id: UUID) -> DocumentSummaryOut:
+    async def get_summary(
+        self,
+        organization_id: UUID,
+        assigned_only_user_id: UUID | None = None,
+    ) -> DocumentSummaryOut:
         """Compute database-aggregated KPI counts and storage usage for the organization."""
+        totals_where = [Document.organization_id == organization_id]
+        if assigned_only_user_id is not None:
+            totals_where.append(Document.assigned_user_id == assigned_only_user_id)
+
         totals_stmt = (
             select(
                 func.count(Document.id),
@@ -333,15 +381,19 @@ class DocumentService:
             )
             .select_from(Document)
             .join(FileObject, Document.file_object_id == FileObject.id)
-            .where(Document.organization_id == organization_id)
+            .where(*totals_where)
         )
         totals_row = (await self.session.execute(totals_stmt)).one()
+
+        asset_where = [Document.organization_id == organization_id]
+        if assigned_only_user_id is not None:
+            asset_where.append(Document.assigned_user_id == assigned_only_user_id)
 
         asset_specific_stmt = (
             select(func.count(distinct(DocumentAsset.document_id)))
             .select_from(DocumentAsset)
             .join(Document, DocumentAsset.document_id == Document.id)
-            .where(Document.organization_id == organization_id)
+            .where(*asset_where)
         )
         asset_specific_count = (await self.session.execute(asset_specific_stmt)).scalar_one() or 0
 
@@ -417,6 +469,7 @@ class DocumentService:
                 selectinload(Document.file_object),
                 selectinload(Document.uploader),
                 selectinload(Document.assigned_user),
+                selectinload(Document.vendor),
                 selectinload(Document.document_assets).selectinload(DocumentAsset.asset),
             )
             .where(*base_conditions)
@@ -506,6 +559,7 @@ class DocumentService:
             assigned_user_id=doc.assigned_user_id,
             assigned_user_name=_display_name(doc.assigned_user),
             vendor_id=doc.vendor_id,
+            vendor_name=doc.vendor.name if doc.vendor is not None else None,
             related_assets=related_assets,
             created_at=doc.created_at,
             updated_at=doc.updated_at,

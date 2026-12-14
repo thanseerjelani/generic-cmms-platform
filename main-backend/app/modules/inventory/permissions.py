@@ -30,6 +30,8 @@ INVENTORY_STOCK_RETURN = "inventory.stock.return"
 INVENTORY_STOCK_ADJUST = "inventory.stock.adjust"
 
 INVENTORY_TRANSACTIONS_VIEW = "inventory.transactions.view"
+INVENTORY_REQUESTS_CREATE = "inventory.requests.create"
+INVENTORY_REQUESTS_REVIEW = "inventory.requests.review"
 
 ALL_GRANULAR_INVENTORY_PERMISSIONS: tuple[str, ...] = (
     INVENTORY_MATERIALS_VIEW,
@@ -45,6 +47,8 @@ ALL_GRANULAR_INVENTORY_PERMISSIONS: tuple[str, ...] = (
     INVENTORY_STOCK_RETURN,
     INVENTORY_STOCK_ADJUST,
     INVENTORY_TRANSACTIONS_VIEW,
+    INVENTORY_REQUESTS_CREATE,
+    INVENTORY_REQUESTS_REVIEW,
 )
 
 # ── Legacy Inventory Permissions (Seeded in 0002; Preserved for Compatibility) ─

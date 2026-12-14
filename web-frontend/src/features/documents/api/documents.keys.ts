@@ -15,4 +15,5 @@ export const documentKeys = {
   pickers: () => [...documentKeys.all, 'pickers'] as const,
   assetPicker: () => [...documentKeys.pickers(), 'assets'] as const,
   userPicker: () => [...documentKeys.pickers(), 'users'] as const,
+  vendorPicker: () => [...documentKeys.pickers(), 'vendors'] as const,
 };

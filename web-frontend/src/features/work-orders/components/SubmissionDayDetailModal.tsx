@@ -20,6 +20,7 @@ import type {
 import type { WorkOrderCheckpointSnapshot } from '../types/workOrder.types';
 import {
   formatDaySubmitted,
+  isCheckpointResponseMismatch,
   type SubmissionCellStatus,
   type SubmissionMachineRow,
 } from '../utils/submissionHistory.utils';
@@ -47,9 +48,10 @@ function formatResponseDisplay(
   resp: WorkOrderCheckpointResponse | undefined
 ): { text: string; tone: 'yes' | 'no' | 'neutral' } {
   if (!resp) return { text: '—', tone: 'neutral' };
+  const mismatch = isCheckpointResponseMismatch(rule, resp);
   if (rule.response_type === 'BOOLEAN') {
-    if (resp.boolean_value === true) return { text: 'yes', tone: 'yes' };
-    if (resp.boolean_value === false) return { text: 'no', tone: 'no' };
+    if (resp.boolean_value === true) return { text: 'yes', tone: mismatch ? 'no' : 'yes' };
+    if (resp.boolean_value === false) return { text: 'no', tone: mismatch ? 'no' : 'yes' };
     return { text: '—', tone: 'neutral' };
   }
   if (rule.response_type === 'NUMERIC') {
@@ -58,12 +60,12 @@ function formatResponseDisplay(
         resp.numeric_value !== null && resp.numeric_value !== undefined
           ? String(resp.numeric_value)
           : '—',
-      tone: 'neutral',
+      tone: mismatch ? 'no' : 'neutral',
     };
   }
   return {
     text: resp.text_value?.trim() ? resp.text_value : '—',
-    tone: 'neutral',
+    tone: mismatch ? 'no' : 'neutral',
   };
 }
 
@@ -83,6 +85,7 @@ interface FlatRow {
   code: string;
   prompt: string;
   type: string;
+  expectedText: string;
   responseText: string;
   responseTone: 'yes' | 'no' | 'neutral';
   operator: string;
@@ -508,6 +511,7 @@ export function SubmissionDayDetailModal({
           code: rule.checkpoint_code,
           prompt: rule.prompt,
           type: formatType(rule.response_type),
+          expectedText: rule.expected_value?.trim() ? rule.expected_value : '—',
           responseText: display.text,
           responseTone: display.tone,
           operator,
@@ -605,6 +609,7 @@ export function SubmissionDayDetailModal({
                         <th className="px-3 py-2.5">Code</th>
                         <th className="px-3 py-2.5">Checkpoint</th>
                         <th className="px-3 py-2.5">Type</th>
+                        <th className="px-3 py-2.5 text-center">Expected</th>
                         <th className="px-3 py-2.5 text-center">Response</th>
                         <th className="px-3 py-2.5 text-center">Files</th>
                         <th className="px-3 py-2.5">Technician</th>
@@ -630,6 +635,9 @@ export function SubmissionDayDetailModal({
                           </td>
                           <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">
                             {row.type}
+                          </td>
+                          <td className="px-3 py-2.5 text-center text-foreground whitespace-nowrap">
+                            {row.expectedText}
                           </td>
                           <td className="px-3 py-2.5 text-center font-semibold">
                             <span

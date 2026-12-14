@@ -138,6 +138,7 @@ export interface MaterialListItem {
   material_type: MaterialType;
   category: MaterialCategorySummary;
   unit_of_measure: UomSummary;
+  dimensions?: string | null;
   on_hand_quantity: string;
   minimum_quantity: string | null;
   maximum_quantity: string | null;
@@ -150,6 +151,44 @@ export interface MaterialListItem {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export type StockRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED';
+
+export interface StockRequest {
+  id: string;
+  organization_id: string;
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  dimensions?: string | null;
+  material_type?: string | null;
+  purpose_of_use?: string | null;
+  requested_by_user_id: string;
+  requested_by_name: string;
+  quantity: string;
+  returned_quantity: string;
+  remaining_quantity: string;
+  status: StockRequestStatus;
+  reviewed_by_user_id: string | null;
+  reviewed_by_name: string | null;
+  review_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  available_quantity: string | null;
+}
+
+export interface StockRequestListResponse {
+  items: StockRequest[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface StockRequestListParams {
+  status?: StockRequestStatus;
+  page?: number;
+  page_size?: number;
 }
 
 export interface MaterialListResponse {

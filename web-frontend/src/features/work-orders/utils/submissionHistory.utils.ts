@@ -150,6 +150,84 @@ export function deriveTechnicianCellStatus(
   return flags.some((f) => f === 'non_conforming') ? 'non_conforming' : 'conforming';
 }
 
+export function parseBooleanExpected(expectedValue: string | null | undefined): boolean | null {
+  const cleaned = expectedValue?.trim().toLowerCase() ?? '';
+  if (!cleaned) return null;
+  if (cleaned === 'yes' || cleaned === 'true') return true;
+  if (cleaned === 'no' || cleaned === 'false') return false;
+  return null;
+}
+
+/**
+ * Numeric expected values:
+ * - exact number: 7.5
+ * - comparison: >= 2.0
+ * - range: 60 - 80
+ * A reading below or above the expected target is a mismatch.
+ */
+export function matchesNumericExpected(
+  value: number,
+  expectedValue: string | null | undefined
+): boolean {
+  const expected = expectedValue?.trim() ?? '';
+  if (!expected) return true;
+
+  const comparison = expected.match(/^(>=|<=|>|<|=)\s*([+-]?\d+(?:\.\d+)?)$/);
+  if (comparison) {
+    const bound = Number(comparison[2]);
+    if (!Number.isFinite(bound)) return true;
+    if (comparison[1] === '>=') return value >= bound;
+    if (comparison[1] === '<=') return value <= bound;
+    if (comparison[1] === '>') return value > bound;
+    if (comparison[1] === '<') return value < bound;
+    return value === bound;
+  }
+
+  const range = expected.match(
+    /^([+-]?\d+(?:\.\d+)?)\s*(?:-|to|–)\s*([+-]?\d+(?:\.\d+)?)$/i
+  );
+  if (range) {
+    const a = Number(range[1]);
+    const b = Number(range[2]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return true;
+    const min = Math.min(a, b);
+    const max = Math.max(a, b);
+    return value >= min && value <= max;
+  }
+
+  const exact = Number(expected);
+  if (!Number.isFinite(exact)) return true;
+  return value === exact;
+}
+
+function matchesTextExpected(
+  value: string,
+  expectedValue: string | null | undefined
+): boolean {
+  const expected = expectedValue?.trim() ?? '';
+  if (!expected) return true;
+  return value.trim().toLowerCase() === expected.toLowerCase();
+}
+
+/** True when a submitted value is opposite / outside the expected checkpoint target. */
+export function isCheckpointResponseMismatch(
+  rule: { response_type: string; expected_value?: string | null },
+  resp: WorkOrderCheckpointResponse | undefined
+): boolean {
+  if (!resp) return false;
+  if (rule.response_type === 'BOOLEAN') {
+    if (resp.boolean_value === null || resp.boolean_value === undefined) return false;
+    const expectedBool = parseBooleanExpected(rule.expected_value) ?? true;
+    return resp.boolean_value !== expectedBool;
+  }
+  if (rule.response_type === 'NUMERIC') {
+    if (resp.numeric_value === null || resp.numeric_value === undefined) return false;
+    return !matchesNumericExpected(Number(resp.numeric_value), rule.expected_value);
+  }
+  if (!resp.text_value || !resp.text_value.trim()) return false;
+  return !matchesTextExpected(resp.text_value, rule.expected_value);
+}
+
 export function evaluateExecutionConformity(
   detail: WorkOrderExecutionDetail
 ): 'conforming' | 'non_conforming' {
@@ -172,17 +250,28 @@ export function evaluateExecutionConformity(
     if (!resp) return 'non_conforming';
 
     if (rule.response_type === 'BOOLEAN') {
-      if (resp.boolean_value === true) continue;
-      return 'non_conforming'; // no or unanswered
+      if (resp.boolean_value === null || resp.boolean_value === undefined) {
+        return 'non_conforming';
+      }
+      const expectedBool = parseBooleanExpected(rule.expected_value);
+      const requiredBool = expectedBool ?? true;
+      if (resp.boolean_value !== requiredBool) return 'non_conforming';
+      continue;
     }
     if (rule.response_type === 'NUMERIC') {
       if (resp.numeric_value === null || resp.numeric_value === undefined) {
         return 'non_conforming';
       }
-      continue; // any numeric value = tick
+      if (!matchesNumericExpected(Number(resp.numeric_value), rule.expected_value)) {
+        return 'non_conforming';
+      }
+      continue;
     }
     // TEXT
     if (!resp.text_value || !resp.text_value.trim()) return 'non_conforming';
+    if (!matchesTextExpected(resp.text_value, rule.expected_value)) {
+      return 'non_conforming';
+    }
   }
 
   return 'conforming';
