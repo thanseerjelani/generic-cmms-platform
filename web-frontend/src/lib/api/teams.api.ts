@@ -1,5 +1,10 @@
 import apiClient from '@/lib/axios/client';
-import type { Team, TeamMember } from '@/types/api';
+import type { Team, TeamExternalMember, TeamMember, TeamType } from '@/types/api';
+
+export type TeamDetailResponse = Team & {
+  members: TeamMember[];
+  external_members?: TeamExternalMember[];
+};
 
 export const teamsApi = {
   listTeams: async (params?: {
@@ -18,8 +23,8 @@ export const teamsApi = {
     return res.data;
   },
 
-  getTeam: async (teamId: string): Promise<Team & { members: TeamMember[] }> => {
-    const res = await apiClient.get<Team & { members: TeamMember[] }>(`/teams/${teamId}`);
+  getTeam: async (teamId: string): Promise<TeamDetailResponse> => {
+    const res = await apiClient.get<TeamDetailResponse>(`/teams/${teamId}`);
     return res.data;
   },
 
@@ -27,11 +32,16 @@ export const teamsApi = {
     name: string;
     team_code: string;
     description?: string | null;
+    team_type?: TeamType;
     status?: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
     member_user_ids?: string[];
     lead_user_id?: string | null;
-  }): Promise<Team & { members?: TeamMember[] }> => {
-    const res = await apiClient.post<Team & { members?: TeamMember[] }>('/teams', payload);
+    external_members?: Array<{
+      full_name: string;
+      role_label?: 'LEAD' | 'SUPERVISOR' | 'MEMBER';
+    }>;
+  }): Promise<TeamDetailResponse> => {
+    const res = await apiClient.post<TeamDetailResponse>('/teams', payload);
     return res.data;
   },
 
@@ -61,9 +71,16 @@ export const teamsApi = {
 
   addMember: async (
     teamId: string,
-    payload: { user_id: string; membership_role?: 'LEAD' | 'SUPERVISOR' | 'MEMBER' }
-  ): Promise<TeamMember> => {
-    const res = await apiClient.post<TeamMember>(`/teams/${teamId}/members`, payload);
+    payload: {
+      user_id?: string;
+      full_name?: string;
+      membership_role?: 'LEAD' | 'SUPERVISOR' | 'MEMBER';
+    }
+  ): Promise<TeamDetailResponse | TeamMember> => {
+    const res = await apiClient.post<TeamDetailResponse | TeamMember>(
+      `/teams/${teamId}/members`,
+      payload
+    );
     return res.data;
   },
 

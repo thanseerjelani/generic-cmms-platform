@@ -6,6 +6,7 @@ import { Check, Copy, Mail, Plus, RotateCw, X, XCircle } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { EmailField, NameField, PhoneField, SelectField, TextField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { usersApi } from '@/lib/api/users.api';
 import { userInviteSchema, type UserInviteFormData } from '@/lib/validation';
@@ -322,16 +323,11 @@ export function InvitationsPage() {
       </div>
 
       {/* Modal Dialog */}
-      {inviteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-            onClick={() => setInviteModalOpen(false)}
-          />
-
-          {/* Panel */}
-          <div className="relative w-full sm:max-w-lg rounded-t-2xl sm:rounded-lg border border-border bg-card shadow-xl z-10 flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
+      <Modal
+        isOpen={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
+        className="sm:max-w-lg w-full p-0 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh] space-y-0"
+      >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-border px-5 py-4 shrink-0">
               <h2 className="font-display text-base font-bold text-foreground">
@@ -464,9 +460,7 @@ export function InvitationsPage() {
                 Dispatch Invitation
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 }

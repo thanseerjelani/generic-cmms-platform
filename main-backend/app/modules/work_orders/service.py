@@ -46,6 +46,7 @@ from app.modules.identity.models import (
     Organization,
     OrganizationSetting,
     Team,
+    TeamExternalMember,
     TeamMembership,
     User,
 )
@@ -71,7 +72,10 @@ from app.modules.work_orders.models import (
     WorkOrderOrigin,
     WorkOrderStatusHistory,
 )
-from app.modules.work_orders.permissions import WORK_ORDER_SCOPED_VIEW_PERMISSIONS
+from app.modules.work_orders.permissions import (
+    WORK_ORDER_SCOPED_VIEW_PERMISSIONS,
+    WORK_ORDERS_EXECUTE_OVERRIDE,
+)
 from app.modules.work_orders.repository import WorkOrderRepository
 from app.modules.work_orders.schemas import (
     InternalPmWorkOrderLookupResponse,
@@ -190,6 +194,12 @@ class WorkOrderService:
         user_team_ids = set(team_rows)
         return has_scoped_view, scoped_location_ids, user_team_ids
 
+    async def _has_execution_override(self, user: User) -> bool:
+        """Return True when the user holds ``work_orders.execute_override``."""
+        ac_repo = AccessControlRepository(self.session)
+        perms = await ac_repo.get_effective_permissions(user.id)
+        return WORK_ORDERS_EXECUTE_OVERRIDE in perms
+
     def _is_user_assigned(
         self,
         wo: WorkOrder,
@@ -298,6 +308,20 @@ class WorkOrderService:
                 if for_pm_generation:
                     raise PmWorkOrderGenerationRejectedError("ASSIGNEE_TEAM_INACTIVE", msg)
                 raise WorkOrderValidationError(msg)
+            if team.team_type == "EXTERNAL":
+                ext_member_id = (
+                    await self.session.execute(
+                        select(TeamExternalMember.id)
+                        .where(TeamExternalMember.team_id == team.id)
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if ext_member_id is None:
+                    msg = "External team must contain at least one member."
+                    if for_pm_generation:
+                        raise PmWorkOrderGenerationRejectedError("ASSIGNEE_TEAM_EMPTY", msg)
+                    raise WorkOrderValidationError(msg)
+                return
             active_member_id = (
                 await self.session.execute(
                     select(TeamMembership.user_id)
@@ -1673,7 +1697,10 @@ class WorkOrderService:
             )
 
             _, _, user_team_ids = await self._resolve_user_scope(user)
-            if not self._is_user_assigned(wo, user_id=user.id, user_team_ids=user_team_ids):
+            has_override = await self._has_execution_override(user)
+            if not has_override and not self._is_user_assigned(
+                wo, user_id=user.id, user_team_ids=user_team_ids
+            ):
                 raise AuthorizationError(
                     "Only the directly assigned technician or an active member of the assigned "
                     "team may complete a checklist-backed Work Order."

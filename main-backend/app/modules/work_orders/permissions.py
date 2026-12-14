@@ -12,6 +12,7 @@ WORK_ORDERS_COMPLETE = "work_orders.complete"
 WORK_ORDERS_VERIFY = "work_orders.verify"
 WORK_ORDERS_CLOSE = "work_orders.close"
 WORK_ORDERS_CANCEL = "work_orders.cancel"
+WORK_ORDERS_EXECUTE_OVERRIDE = "work_orders.execute_override"
 
 # Permissions granting scoped org/location read visibility across Work Orders
 # (as opposed to personal/team ASSIGNED_ONLY visibility for technicians).
@@ -23,5 +24,6 @@ WORK_ORDER_SCOPED_VIEW_PERMISSIONS: frozenset[str] = frozenset(
         WORK_ORDERS_CLOSE,
         WORK_ORDERS_CANCEL,
         WORK_ORDERS_UPDATE,
+        WORK_ORDERS_EXECUTE_OVERRIDE,
     }
 )

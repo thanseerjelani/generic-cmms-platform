@@ -43,6 +43,7 @@ from app.modules.identity.models import (
     Organization,
     OrganizationSetting,
     Team,
+    TeamExternalMember,
     TeamMembership,
     User,
 )
@@ -712,6 +713,22 @@ async def validate_pm_assignment(
             elif team.status != "ACTIVE":
                 assignee_error_code = "TEAM_INACTIVE"
                 assignee_error = f"Assigned maintenance team is not active (status: {team.status})."
+            elif team.team_type == "EXTERNAL":
+                ext_member_id = (
+                    await db.execute(
+                        select(TeamExternalMember.id)
+                        .where(TeamExternalMember.team_id == team.id)
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if ext_member_id is None:
+                    assignee_error_code = "TEAM_HAS_NO_ACTIVE_MEMBERS"
+                    assignee_error = (
+                        "External maintenance team must contain at least one member."
+                    )
+                else:
+                    assignee_valid = True
+                    assignee_display_name = team.name
             else:
                 active_member_id = (
                     await db.execute(

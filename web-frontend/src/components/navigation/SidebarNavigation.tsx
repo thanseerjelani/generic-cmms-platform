@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
+import { ChevronRight, Clock } from 'lucide-react';
 
 import type { NavigationGroup, NavigationItem } from '@/config/navigation';
 
@@ -164,25 +164,34 @@ export function SidebarNavigation({
           }`}
         >
           <Icon
-            className={`h-4.5 w-4.5 shrink-0 ${
+            className={`h-4.5 w-4.5 shrink-0 transition-colors ${
               childActive ? 'text-white' : 'text-slate-400 group-hover:text-white'
             }`}
           />
           <span className="flex-1 truncate text-sm font-medium tracking-tight">{item.title}</span>
-          {isOpen ? (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          )}
+          <ChevronRight
+            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+              isOpen ? 'rotate-90 text-slate-200' : ''
+            }`}
+          />
         </button>
 
-        {isOpen && (
-          <div className="relative ml-4 space-y-0.5 border-l border-slate-700/80 pl-2">
-            {item.children!.map((child) => (
-              <div key={child.id}>{renderNavLink(child, true)}</div>
-            ))}
+        <div
+          aria-hidden={!isOpen}
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            isOpen
+              ? 'grid-rows-[1fr] opacity-100'
+              : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="relative ml-4 space-y-0.5 border-l border-slate-700/80 pl-2 pt-0.5">
+              {item.children!.map((child) => (
+                <div key={child.id}>{renderNavLink(child, true)}</div>
+              ))}
+            </div>
           </div>
-        )}
+        </div>
       </div>
     );
   };
@@ -209,11 +218,11 @@ export function SidebarNavigation({
                     <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-xs font-mono font-bold text-slate-300">
                       {items.length}
                     </span>
-                    {plannedOpen ? (
-                      <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                    )}
+                    <ChevronRight
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${
+                        plannedOpen ? 'rotate-90 text-slate-200' : ''
+                      }`}
+                    />
                   </div>
                 </button>
               ) : (

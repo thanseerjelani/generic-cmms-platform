@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Alert } from '@/components/feedback/Alert';
 import { TextField, TextareaField } from '@/components/forms';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { Tooltip } from '@/components/ui/Tooltip';
 import {
   SortableTableHeader,
@@ -14,12 +15,12 @@ import {
   sortTableItems,
   type SortDirection,
 } from '@/components/ui/TablePagination';
-import { teamsApi } from '@/lib/api/teams.api';
+import { teamsApi, type TeamDetailResponse } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
 import { confirmAction } from '@/store/confirm.store';
 import { toast } from '@/store/toast.store';
-import type { Team, TeamMember, UserListItem } from '@/types/api';
+import type { Team, TeamType, UserListItem } from '@/types/api';
 
 const teamSchema = z.object({
   team_code: z.string().min(1, 'Team code is required').max(40),
@@ -74,14 +75,23 @@ export function TeamsPage() {
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [isSubmittingTeam, setIsSubmittingTeam] = useState(false);
+  const [teamType, setTeamType] = useState<TeamType>('INTERNAL');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedLeadId, setSelectedLeadId] = useState<string>('');
   const [candidateUserIdToAdd, setCandidateUserIdToAdd] = useState<string>('');
+  const [externalMembersDraft, setExternalMembersDraft] = useState<
+    Array<{ full_name: string; role_label: 'LEAD' | 'SUPERVISOR' | 'MEMBER' }>
+  >([]);
+  const [externalNameInput, setExternalNameInput] = useState('');
+  const [externalRoleInput, setExternalRoleInput] = useState<'LEAD' | 'SUPERVISOR' | 'MEMBER'>(
+    'MEMBER'
+  );
 
   // Members Drawer / Modal
-  const [selectedTeam, setSelectedTeam] = useState<(Team & { members: TeamMember[] }) | null>(null);
+  const [selectedTeam, setSelectedTeam] = useState<TeamDetailResponse | null>(null);
   const [membersDrawerOpen, setMembersDrawerOpen] = useState(false);
   const [selectedUserIdToAdd, setSelectedUserIdToAdd] = useState('');
+  const [externalMemberNameToAdd, setExternalMemberNameToAdd] = useState('');
   const [selectedRoleToAdd, setSelectedRoleToAdd] = useState<'LEAD' | 'SUPERVISOR' | 'MEMBER'>('MEMBER');
   const [isAddingMember, setIsAddingMember] = useState(false);
 
@@ -130,9 +140,13 @@ export function TeamsPage() {
 
   const openCreateTeamModal = () => {
     setEditingTeam(null);
+    setTeamType('INTERNAL');
     setSelectedMemberIds([]);
     setSelectedLeadId('');
     setCandidateUserIdToAdd('');
+    setExternalMembersDraft([]);
+    setExternalNameInput('');
+    setExternalRoleInput('MEMBER');
     reset({
       team_code: '',
       name: '',
@@ -144,6 +158,7 @@ export function TeamsPage() {
 
   const openEditTeamModal = (team: Team) => {
     setEditingTeam(team);
+    setTeamType(team.team_type ?? 'INTERNAL');
     reset({
       team_code: team.team_code,
       name: team.name,
@@ -151,6 +166,17 @@ export function TeamsPage() {
       status: team.status,
     });
     setTeamModalOpen(true);
+  };
+
+  const addExternalDraftMember = () => {
+    const trimmed = externalNameInput.trim();
+    if (!trimmed) return;
+    setExternalMembersDraft((prev) => [
+      ...prev,
+      { full_name: trimmed, role_label: externalRoleInput },
+    ]);
+    setExternalNameInput('');
+    setExternalRoleInput('MEMBER');
   };
 
   const onTeamSubmit = async (data: TeamFormData) => {
@@ -169,8 +195,20 @@ export function TeamsPage() {
           name: data.name,
           description: data.description || null,
           status: data.status,
-          member_user_ids: canManageMembers && selectedMemberIds.length > 0 ? selectedMemberIds : undefined,
-          lead_user_id: canManageMembers && selectedLeadId ? selectedLeadId : null,
+          ...(teamType === 'EXTERNAL'
+            ? {
+                team_type: 'EXTERNAL' as const,
+                ...(canManageMembers && externalMembersDraft.length > 0
+                  ? { external_members: externalMembersDraft }
+                  : {}),
+              }
+            : {
+                member_user_ids:
+                  canManageMembers && selectedMemberIds.length > 0
+                    ? selectedMemberIds
+                    : undefined,
+                lead_user_id: canManageMembers && selectedLeadId ? selectedLeadId : null,
+              }),
         });
       }
       setTeamModalOpen(false);
@@ -187,6 +225,9 @@ export function TeamsPage() {
     try {
       const full = await teamsApi.getTeam(team.id);
       setSelectedTeam(full);
+      setSelectedUserIdToAdd('');
+      setExternalMemberNameToAdd('');
+      setSelectedRoleToAdd('MEMBER');
       setMembersDrawerOpen(true);
     } catch {
       setError('Failed to load team roster.');
@@ -194,17 +235,29 @@ export function TeamsPage() {
   };
 
   const handleAddMember = async () => {
-    if (!selectedTeam || !selectedUserIdToAdd) return;
+    if (!selectedTeam) return;
+    const isExternal = selectedTeam.team_type === 'EXTERNAL';
+    if (isExternal ? !externalMemberNameToAdd.trim() : !selectedUserIdToAdd) return;
+
     setIsAddingMember(true);
     try {
-      await teamsApi.addMember(selectedTeam.id, {
-        user_id: selectedUserIdToAdd,
-        membership_role: selectedRoleToAdd,
-      });
+      await teamsApi.addMember(
+        selectedTeam.id,
+        isExternal
+          ? {
+              full_name: externalMemberNameToAdd.trim(),
+              membership_role: selectedRoleToAdd,
+            }
+          : {
+              user_id: selectedUserIdToAdd,
+              membership_role: selectedRoleToAdd,
+            }
+      );
       // Refresh team details
       const updated = await teamsApi.getTeam(selectedTeam.id);
       setSelectedTeam(updated);
       setSelectedUserIdToAdd('');
+      setExternalMemberNameToAdd('');
       await loadData();
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
@@ -355,7 +408,18 @@ export function TeamsPage() {
                             {team.team_code}
                           </td>
                     <td className="px-4 py-3 font-medium text-foreground">
-                      <div>{team.name}</div>
+                      <div className="flex items-center gap-2">
+                        <span>{team.name}</span>
+                        <span
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                            team.team_type === 'EXTERNAL'
+                              ? 'bg-warning/10 text-warning border border-warning/30'
+                              : 'bg-info/10 text-info border border-info/30'
+                          }`}
+                        >
+                          {team.team_type === 'EXTERNAL' ? 'External' : 'Internal'}
+                        </span>
+                      </div>
                       {team.description && (
                         <div className="text-[11px] text-muted-foreground truncate max-w-xs">
                           {team.description}
@@ -437,10 +501,11 @@ export function TeamsPage() {
       </div>
 
       {/* ── Create / Edit Team Modal ────────────────────────────────────────── */}
-      {teamModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setTeamModalOpen(false)} />
-          <div className="relative w-full max-w-lg rounded-lg border border-border bg-card p-6 shadow-lg z-10 space-y-4 max-h-[90vh] overflow-y-auto">
+      <Modal
+        isOpen={teamModalOpen}
+        onClose={() => setTeamModalOpen(false)}
+        className="max-w-lg w-full max-h-[90vh] overflow-y-auto"
+      >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h2 className="font-display text-base font-bold text-foreground">
                 {editingTeam ? 'Edit Team Details' : 'Create Operational Team'}
@@ -482,7 +547,131 @@ export function TeamsPage() {
                 {...register('description')}
               />
 
-              {!editingTeam && canManageMembers && (
+              {!editingTeam && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-foreground">Team Source</label>
+                  <div className="inline-flex w-full rounded-lg border border-border bg-muted/40 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setTeamType('INTERNAL')}
+                      className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                        teamType === 'INTERNAL'
+                          ? 'bg-card text-foreground shadow-sm border border-border/60'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Internal (Organization Users)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTeamType('EXTERNAL')}
+                      className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                        teamType === 'EXTERNAL'
+                          ? 'bg-card text-foreground shadow-sm border border-border/60'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      External (Outside Members)
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {teamType === 'EXTERNAL'
+                      ? 'Add outside contractor/vendor member names directly. No system login accounts are created.'
+                      : 'Select active employees from your organization.'}
+                  </p>
+                </div>
+              )}
+
+              {!editingTeam && canManageMembers && teamType === 'EXTERNAL' && (
+                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono font-semibold uppercase text-muted-foreground">
+                      External Team Members ({externalMembersDraft.length})
+                    </span>
+                    <Users className="h-3.5 w-3.5 text-warning" />
+                  </div>
+
+                  <div className="flex min-w-0 items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label="External member name"
+                      placeholder="Enter member full name..."
+                      value={externalNameInput}
+                      onChange={(e) => setExternalNameInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addExternalDraftMember();
+                        }
+                      }}
+                      className="min-w-0 flex-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <select
+                      aria-label="External member role"
+                      value={externalRoleInput}
+                      onChange={(e) =>
+                        setExternalRoleInput(e.target.value as 'LEAD' | 'SUPERVISOR' | 'MEMBER')
+                      }
+                      className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <option value="MEMBER">Member</option>
+                      <option value="SUPERVISOR">Supervisor</option>
+                      <option value="LEAD">Team Lead</option>
+                    </select>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="shrink-0"
+                      disabled={!externalNameInput.trim()}
+                      onClick={addExternalDraftMember}
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    >
+                      Add
+                    </Button>
+                  </div>
+
+                  {externalMembersDraft.length === 0 ? (
+                    <div className="rounded border border-dashed border-border py-2 text-center text-[11px] text-muted-foreground">
+                      Add one or more external member names to assign this team to machines or work orders.
+                    </div>
+                  ) : (
+                    <div className="max-h-32 overflow-y-auto space-y-1 rounded border border-border bg-card p-1.5">
+                      {externalMembersDraft.map((ext, idx) => (
+                        <div
+                          key={`${ext.full_name}-${idx}`}
+                          className="flex items-center justify-between rounded bg-muted/50 px-2 py-1 text-xs"
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <span className="font-medium text-foreground truncate">
+                              {ext.full_name}
+                            </span>
+                            <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary uppercase">
+                              {ext.role_label}
+                            </span>
+                          </div>
+                          <Tooltip title="Remove member">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExternalMembersDraft((prev) =>
+                                  prev.filter((_, itemIdx) => itemIdx !== idx)
+                                )
+                              }
+                              aria-label={`Remove ${ext.full_name}`}
+                              className="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Tooltip>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!editingTeam && canManageMembers && teamType === 'INTERNAL' && (
                 <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-mono font-semibold uppercase text-muted-foreground">
@@ -630,23 +819,32 @@ export function TeamsPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* ── Team Members / Roster Modal ────────────────────────────────────── */}
-      {membersDrawerOpen && selectedTeam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-            onClick={() => setMembersDrawerOpen(false)}
-          />
-          <div className="relative w-full max-w-2xl rounded-lg border border-border bg-card p-6 shadow-xl z-10 space-y-5 max-h-[85vh] flex flex-col">
+      <Modal
+        isOpen={membersDrawerOpen && Boolean(selectedTeam)}
+        onClose={() => setMembersDrawerOpen(false)}
+        className="max-w-2xl w-full max-h-[85vh] flex flex-col"
+      >
+        {selectedTeam && (
+          <>
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h2 className="font-display text-base font-bold text-foreground">
-                  Team Name: {selectedTeam.name}
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-base font-bold text-foreground">
+                    Team Name: {selectedTeam.name}
+                  </h2>
+                  <span
+                    className={`inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      selectedTeam.team_type === 'EXTERNAL'
+                        ? 'bg-warning/10 text-warning border border-warning/30'
+                        : 'bg-info/10 text-info border border-info/30'
+                    }`}
+                  >
+                    {selectedTeam.team_type === 'EXTERNAL' ? 'External' : 'Internal'}
+                  </span>
+                </div>
                 <span className="font-mono text-xs text-muted-foreground">
                   {selectedTeam.team_code}
                 </span>
@@ -664,23 +862,42 @@ export function TeamsPage() {
             {canManageMembers && (
               <div className="rounded-md border border-border bg-muted/20 p-3 space-y-3">
                 <span className="text-[11px] font-mono font-semibold uppercase text-muted-foreground">
-                  Add User to Team
+                  {selectedTeam.team_type === 'EXTERNAL'
+                    ? 'Add External Member (No Login Required)'
+                    : 'Add User to Team'}
                 </span>
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <select
-                    className="flex-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    value={selectedUserIdToAdd}
-                    onChange={(e) => setSelectedUserIdToAdd(e.target.value)}
-                  >
-                    <option value="">Select available user...</option>
-                    {allUsers
-                      .filter((u) => !selectedTeam.members.some((m) => m.user_id === u.id))
-                      .map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.full_name} ({u.email}) — {u.roles.join(', ')}
-                        </option>
-                      ))}
-                  </select>
+                  {selectedTeam.team_type === 'EXTERNAL' ? (
+                    <input
+                      type="text"
+                      aria-label="External member name"
+                      placeholder="Enter member full name..."
+                      className="flex-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      value={externalMemberNameToAdd}
+                      onChange={(e) => setExternalMemberNameToAdd(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleAddMember();
+                        }
+                      }}
+                    />
+                  ) : (
+                    <select
+                      className="flex-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      value={selectedUserIdToAdd}
+                      onChange={(e) => setSelectedUserIdToAdd(e.target.value)}
+                    >
+                      <option value="">Select available user...</option>
+                      {allUsers
+                        .filter((u) => !selectedTeam.members.some((m) => m.user_id === u.id))
+                        .map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.full_name} ({u.email}) — {u.roles.join(', ')}
+                          </option>
+                        ))}
+                    </select>
+                  )}
 
                   <select
                     className="rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -697,7 +914,11 @@ export function TeamsPage() {
                   <Button
                     variant="primary"
                     size="sm"
-                    disabled={!selectedUserIdToAdd}
+                    disabled={
+                      selectedTeam.team_type === 'EXTERNAL'
+                        ? !externalMemberNameToAdd.trim()
+                        : !selectedUserIdToAdd
+                    }
                     isLoading={isAddingMember}
                     onClick={handleAddMember}
                     leftIcon={<UserPlus className="h-3.5 w-3.5" />}
@@ -709,6 +930,68 @@ export function TeamsPage() {
             )}
 
             {/* Members List */}
+            {selectedTeam.team_type === 'EXTERNAL' ? (
+              <div className="flex-1 overflow-y-auto rounded-md border border-border">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
+                    <tr>
+                      <th className="px-3 py-2.5">External Member Name</th>
+                      <th className="px-3 py-2.5">Role in Team</th>
+                      <th className="px-3 py-2.5">Account</th>
+                      {canManageMembers && <th className="px-3 py-2.5 text-right">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {(selectedTeam.external_members ?? []).length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="p-6 text-center text-muted-foreground">
+                          No external members added to this team yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      (selectedTeam.external_members ?? []).map((ext) => (
+                        <tr key={ext.id} className="hover:bg-muted/30">
+                          <td className="px-3 py-2.5 font-medium text-foreground">
+                            {ext.full_name}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                ext.role_label === 'LEAD'
+                                  ? 'bg-warning/10 text-warning border border-warning/30'
+                                  : ext.role_label === 'SUPERVISOR'
+                                    ? 'bg-info/10 text-info border border-info/30'
+                                    : 'bg-muted text-muted-foreground border border-border'
+                              }`}
+                            >
+                              {ext.role_label === 'LEAD' && <Crown className="h-2.5 w-2.5" />}
+                              {ext.role_label}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-muted-foreground">
+                            External (No Login)
+                          </td>
+                          {canManageMembers && (
+                            <td className="px-3 py-2.5 text-right">
+                              <Tooltip title="Remove member">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMember(ext.id)}
+                                  aria-label={`Remove ${ext.full_name}`}
+                                  className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </Tooltip>
+                            </td>
+                          )}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
             <div className="flex-1 overflow-y-auto rounded-md border border-border">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-border bg-muted/40 font-mono text-[11px] font-semibold text-muted-foreground uppercase">
@@ -786,6 +1069,7 @@ export function TeamsPage() {
                 </tbody>
               </table>
             </div>
+            )}
 
             <div className="flex justify-end pt-2 border-t border-border">
               <Button
@@ -796,9 +1080,9 @@ export function TeamsPage() {
                 Close
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -87,7 +87,6 @@ async def test_stage_5_2_execution_apis_authorization_concurrency_and_lifecycle(
     tech_hdr = {"Authorization": f"Bearer {fx['tech_token']}"}
     other_tech_hdr = {"Authorization": f"Bearer {fx['other_tech_token']}"}
     sup_hdr = {"Authorization": f"Bearer {fx['supervisor_token']}"}
-    mgr_hdr = {"Authorization": f"Bearer {fx['manager_token']}"}
     other_org_hdr = {"Authorization": f"Bearer {fx['other_org_mgr_token']}"}
 
     client = real_db_client
@@ -128,10 +127,10 @@ async def test_stage_5_2_execution_apis_authorization_concurrency_and_lifecycle(
         await client.post(f"/api/v1/work-orders/{wo_id}/start", headers=tech_hdr, json={})
     ).status_code == 200
 
-    # 3. OD-5.3: Supervisor/Manager without assignment cannot save or submit (403)
-    r_mgr_save = await client.put(
+    # 3. Unassigned Supervisor without execution override cannot save or submit (403)
+    r_sup_save = await client.put(
         f"/api/v1/work-orders/{wo_id}/execution/responses",
-        headers=mgr_hdr,
+        headers=sup_hdr,
         json={
             "responses": [
                 {
@@ -142,7 +141,7 @@ async def test_stage_5_2_execution_apis_authorization_concurrency_and_lifecycle(
             ]
         },
     )
-    assert r_mgr_save.status_code == 403
+    assert r_sup_save.status_code == 403
 
     # 4. Draft save + optimistic concurrency
     r_draft = await client.put(
@@ -749,5 +748,158 @@ async def test_stage_5_2_completion_failure_rolls_back_submitted_responses(
         assert wo_after.status == WorkOrderStatus.IN_PROGRESS.value
         assert resp_after.status == "DRAFT"
         assert resp_after.submitted_at is None
+
+    await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_manager_execution_override_on_technician_assigned_wo(
+    clean_db: None,
+    real_db_client: AsyncClient,
+) -> None:
+    """Manager can start, save responses, upload evidence, submit, and close any scoped WO."""
+    fx = await _seed_wo_core_fixture(require_verification=False)
+    settings = get_settings()
+    engine = create_async_engine(settings.async_database_url)
+    sf = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+    consumer = CoreWorkOrderCommandConsumer(sf, settings=settings)
+
+    env = _make_pm_command_envelope(
+        fx,
+        event_id=uuid4(),
+        pm_occurrence_id=uuid4(),
+        idempotency_key=f"s52-mgr-override:{uuid4().hex}",
+        assignee_type="USER",
+        assignee_user_id=fx["tech_id"],
+        assignee_team_id=None,
+    )
+    env["payload"]["checkpoint_rules"][0]["is_required"] = True
+    env["payload"]["checkpoint_rules"][0]["photo_evidence_policy"] = "OPTIONAL"
+    assert (
+        await consumer.process_raw_message(
+            json.dumps(env).encode("utf-8"),
+        )
+    ) == "ACK"
+
+    async with sf() as session:
+        await session.execute(
+            text(
+                """
+                INSERT INTO core.permissions (
+                    code, module_code, resource_code, action_code, description,
+                    assignable_to_custom_roles
+                ) VALUES (
+                    'work_orders.execute_override',
+                    'work_orders',
+                    'work_orders',
+                    'execute_override',
+                    'Override assignment restriction to execute and complete any scoped Work Order',
+                    TRUE
+                )
+                ON CONFLICT (code) DO NOTHING;
+                """
+            )
+        )
+        for perm_code in (
+            "work_orders.start",
+            "work_orders.complete",
+            "work_orders.verify",
+            "work_orders.execute_override",
+        ):
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO core.role_permissions (role_id, permission_id)
+                    SELECT r.id, p.id
+                    FROM core.roles r
+                    JOIN core.permissions p ON p.code = :perm_code
+                    WHERE r.code = 'MANAGER'
+                    ON CONFLICT (role_id, permission_id) DO NOTHING;
+                    """
+                ),
+                {"perm_code": perm_code},
+            )
+        await session.commit()
+
+        wo = (
+            await session.execute(select(WorkOrder).options(selectinload(WorkOrder.checklist)))
+        ).scalar_one()
+        wo_id = str(wo.id)
+        assert wo.checklist is not None
+        cp_rule = wo.checklist.checkpoint_rules_snapshot[0]
+        ver_id = str(cp_rule["checklist_template_version_id"])
+        cp_id = str(cp_rule["template_checkpoint_id"])
+
+    client = real_db_client
+    mgr_hdr = {"Authorization": f"Bearer {fx['manager_token']}"}
+    sup_hdr = {"Authorization": f"Bearer {fx['supervisor_token']}"}
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+        b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
+        b"\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+    # Unassigned Supervisor is still denied write override (403)
+    assert (
+        await client.put(
+            f"/api/v1/work-orders/{wo_id}/execution/responses",
+            headers=sup_hdr,
+            json={
+                "responses": [
+                    {
+                        "checklist_template_version_id": ver_id,
+                        "template_checkpoint_id": cp_id,
+                        "boolean_value": True,
+                    }
+                ]
+            },
+        )
+    ).status_code == 403
+
+    # Manager starts, saves draft, uploads evidence, submits, and closes Technician's WO
+    assert (
+        await client.post(f"/api/v1/work-orders/{wo_id}/start", headers=mgr_hdr, json={})
+    ).status_code == 200
+    assert (
+        await client.put(
+            f"/api/v1/work-orders/{wo_id}/execution/responses",
+            headers=mgr_hdr,
+            json={
+                "responses": [
+                    {
+                        "checklist_template_version_id": ver_id,
+                        "template_checkpoint_id": cp_id,
+                        "boolean_value": True,
+                    }
+                ]
+            },
+        )
+    ).status_code == 200
+    assert (
+        await client.post(
+            f"/api/v1/work-orders/{wo_id}/execution/evidence",
+            headers=mgr_hdr,
+            data={
+                "checklist_template_version_id": ver_id,
+                "template_checkpoint_id": cp_id,
+                "evidence_type": "PHOTO",
+            },
+            files={"file": ("mgr_proof.png", png_bytes, "image/png")},
+        )
+    ).status_code == 201
+    submit_res = await client.post(
+        f"/api/v1/work-orders/{wo_id}/execution/submit",
+        headers=mgr_hdr,
+        json={"notes": "Manager override completion"},
+    )
+    assert submit_res.status_code == 200
+    assert submit_res.json()["status"] == "COMPLETED"
+    close_res = await client.post(
+        f"/api/v1/work-orders/{wo_id}/close",
+        headers=mgr_hdr,
+        json={"notes": "Closed by manager"},
+    )
+    assert close_res.status_code == 200
+    assert close_res.json()["status"] == "CLOSED"
 
     await engine.dispose()

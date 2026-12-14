@@ -340,12 +340,22 @@ export interface AcceptInvitationRequest {
 
 // ── Teams ──────────────────────────────────────────────────────────────────
 
+export type TeamType = 'INTERNAL' | 'EXTERNAL';
+
+export interface TeamExternalMember {
+  id: string;
+  full_name: string;
+  role_label: 'LEAD' | 'SUPERVISOR' | 'MEMBER';
+  created_at: string;
+}
+
 export interface Team {
   id: string;
   organization_id: string;
   team_code: string;
   name: string;
   description: string | null;
+  team_type?: TeamType;
   team_lead_user_id: string | null;
   team_lead_name?: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
