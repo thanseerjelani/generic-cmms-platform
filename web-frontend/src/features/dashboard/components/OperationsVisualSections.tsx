@@ -36,7 +36,7 @@ export function OperationsHighlightRow({
 
   if (variant === 'supervisor') {
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 sm:[&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
         {ops.canReadWorkOrders && (
           <RatioHighlightCard
             title="Work Orders in Queue"
@@ -78,7 +78,7 @@ export function OperationsHighlightRow({
 
   if (variant === 'manager') {
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 sm:[&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
         {ops.canReadAssets && (
           <RatioHighlightCard
             title="Total Assets"
@@ -119,7 +119,7 @@ export function OperationsHighlightRow({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 sm:[&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
       {org?.canReadUsers && (
         <RatioHighlightCard
           title="Total Users"
@@ -179,7 +179,7 @@ export function ModuleDonutRow({
     (assetSummary?.inactive_assets ?? 0) + (assetSummary?.decommissioned_assets ?? 0);
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
       {includeAssets && ops.canReadAssets && (
         <ModuleDonutCard
           title="Asset Health"

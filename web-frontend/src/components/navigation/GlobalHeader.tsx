@@ -97,25 +97,25 @@ export function GlobalHeader({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card/90 px-2.5 backdrop-blur-md transition-colors sm:px-6 lg:px-8">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
         <button
           type="button"
           onClick={onToggleMobileMenu}
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-navigation-drawer"
           aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-all lg:hidden"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-all hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        <h1 className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
+        <h1 className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-lg">
           {pageTitle}
         </h1>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
         <ThemeToggle />
 
         <NotificationsMenu />
@@ -128,7 +128,7 @@ export function GlobalHeader({
             type="button"
             onClick={toggleFullscreen}
             aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors dark:text-slate-200"
+            className="hidden h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:text-slate-200 sm:inline-flex"
           >
             {isFullscreen ? (
               <ExitFullscreenIcon className="h-5 w-5" />

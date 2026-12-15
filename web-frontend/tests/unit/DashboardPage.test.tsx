@@ -437,6 +437,8 @@ describe('DashboardPage — Clean MaintOps Visual Hierarchy', () => {
     renderDashboard();
 
     expect(screen.getByText('Welcome back, Harshith')).toBeInTheDocument();
+    expect(screen.queryByText('Online')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
 
     await waitFor(() => {
       // Top overall summary highlight cards
@@ -466,6 +468,12 @@ describe('DashboardPage — Clean MaintOps Visual Hierarchy', () => {
     fireEvent.mouseLeave(screen.getByText('Open / Assigned'));
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
+    // Tap/click on a donut legend item toggles tooltip for mobile/tablet touchscreens
+    fireEvent.click(screen.getByText('Open / Assigned'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/Open \/ Assigned:\s*4 \(33%\)/);
+    fireEvent.click(screen.getByText('Open / Assigned'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
     // Switch Overview metric group filter to Organization
     fireEvent.click(screen.getByRole('tab', { name: 'Organization' }));
     expect(screen.getByText('User Accounts')).toBeInTheDocument();
@@ -476,20 +484,21 @@ describe('DashboardPage — Clean MaintOps Visual Hierarchy', () => {
 
     // Customize & add an extra KPI card from the Work Orders & PM group selector
     const selectorBtn = screen.getByTestId('overview-metrics-selector-btn-work-pm');
-    expect(selectorBtn).toHaveTextContent('5 metrics');
+    expect(selectorBtn).toHaveTextContent('Customize');
     fireEvent.click(selectorBtn);
-    expect(screen.getByTestId('overview-metrics-selector-popover-work-pm')).toBeInTheDocument();
+    const popover = screen.getByTestId('overview-metrics-selector-popover-work-pm');
+    expect(popover).toHaveTextContent('Select KPI cards (5/10)');
 
     fireEvent.click(screen.getByTestId('toggle-overview-card-work-pm-wo-in-progress'));
     expect(screen.getAllByText('In Progress WOs')).toHaveLength(2);
-    expect(selectorBtn).toHaveTextContent('6 metrics');
+    expect(popover).toHaveTextContent('Select KPI cards (6/10)');
 
     // Reset back to default 5 metrics and close popover
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(popover).toHaveTextContent('Select KPI cards (5/10)');
     fireEvent.click(selectorBtn);
     expect(screen.queryByTestId('overview-metrics-selector-popover-work-pm')).not.toBeInTheDocument();
     expect(screen.queryByText('In Progress WOs')).not.toBeInTheDocument();
-    expect(selectorBtn).toHaveTextContent('5 metrics');
 
     // Switch bottom Operational Stats tabs
     fireEvent.click(screen.getByRole('tab', { name: 'Urgent Work Orders' }));

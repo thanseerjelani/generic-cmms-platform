@@ -234,9 +234,9 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {canViewPm && (
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" size="sm" asChild className="min-h-[40px] flex-1 sm:min-h-0 sm:flex-none">
               <Link to="/pm/assignments">
                 <CalendarClock className="mr-1.5 h-3.5 w-3.5 text-info" />
                 PM Schedule
@@ -244,7 +244,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             </Button>
           )}
           {canViewTeams && (
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" size="sm" asChild className="min-h-[40px] flex-1 sm:min-h-0 sm:flex-none">
               <Link to="/teams">
                 <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
                 Teams
@@ -257,6 +257,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             size="sm"
             onClick={() => void queueQuery.refetch()}
             disabled={queueQuery.isFetching || !canReadWorkOrders}
+            className="min-h-[40px] flex-1 sm:min-h-0 sm:flex-none"
           >
             <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', queueQuery.isFetching && 'animate-spin')} />
             Refresh
@@ -271,7 +272,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
       ) : (
         <>
           {/* Technician Workbench KPI Summary */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             <button
               type="button"
               onClick={() => {
@@ -356,8 +357,12 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
           </div>
 
           {/* Queue Tabs + Total Badge */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 shadow-card">
-            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Technician queue views">
+          <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-card sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div
+              className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:pb-0"
+              role="tablist"
+              aria-label="Technician queue views"
+            >
               {QUEUE_TABS.map((tab) => {
                 const active = queueTab === tab.id;
                 return (
@@ -371,7 +376,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                       setPage(1);
                     }}
                     className={cn(
-                      'min-h-[36px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                      'min-h-[40px] shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px]',
                       active
                         ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -390,7 +395,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
           {/* Filter Controls */}
           <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-card p-3 shadow-card sm:grid-cols-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-2.5 top-3.5 h-3.5 w-3.5 text-muted-foreground sm:top-2.5" />
               <input
                 type="text"
                 aria-label="Search assigned work orders"
@@ -400,7 +405,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                   setPage(1);
                 }}
                 placeholder="Search WO # or title..."
-                className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="h-11 w-full rounded-md border border-border bg-background pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary sm:h-9"
               />
             </div>
 
@@ -411,7 +416,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPriorityFilter(e.target.value as WorkOrderPriority | '');
                 setPage(1);
               }}
-              className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+              className="h-11 rounded-md border border-border bg-background px-2.5 text-xs text-foreground sm:h-9"
             >
               <option value="">All Priorities</option>
               <option value="LOW">LOW</option>
@@ -427,7 +432,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setAssignmentKind(e.target.value as AssignmentKindFilter);
                 setPage(1);
               }}
-              className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+              className="h-11 rounded-md border border-border bg-background px-2.5 text-xs text-foreground sm:h-9"
             >
               <option value="ALL">Direct &amp; Team Assignments</option>
               <option value="USER">Direct Only</option>
@@ -537,7 +542,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
                       <Button
                         type="button"
                         size="sm"
@@ -545,7 +550,7 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                         isLoading={pendingWoId === wo.id}
                         disabled={pendingWoId !== null && pendingWoId !== wo.id}
                         onClick={() => void handlePrimaryAction(wo)}
-                        className="min-h-[40px] gap-1.5"
+                        className="min-h-[44px] w-full justify-center gap-1.5 sm:min-h-[40px] sm:w-auto"
                       >
                         {renderActionLabel(wo)}
                       </Button>
