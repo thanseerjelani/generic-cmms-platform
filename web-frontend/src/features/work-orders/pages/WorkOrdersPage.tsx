@@ -1,10 +1,10 @@
 import {
-  ArrowRight,
   ClipboardList,
   LayoutGrid,
   LayoutList,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -21,7 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 
-import { WorkOrderStatusBadge } from '../components/WorkOrderStatusBadge';
+import { WorkOrderCard } from '../components/WorkOrderCard';
 import { useWorkOrdersListQuery } from '../hooks/useWorkOrderQueries';
 import type {
   WorkOrderListParams,
@@ -32,12 +32,7 @@ import type {
   WorkOrderViewTab,
   WorkType,
 } from '../types/workOrder.types';
-import {
-  formatDateTime,
-  formatSourceLabel,
-  getPriorityBadgeClass,
-  VIEW_TAB_STATUSES,
-} from '../utils/workOrderStatus';
+import { VIEW_TAB_STATUSES } from '../utils/workOrderStatus';
 
 const VIEW_TABS: Array<{ id: WorkOrderViewTab; label: string }> = [
   { id: 'ALL', label: 'All Work Orders' },
@@ -81,6 +76,12 @@ export function WorkOrdersPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const permissions = user?.effective_permissions ?? [];
+  const roles = user?.roles ?? [];
+  const isTechnicianOnly =
+    roles.includes('TECHNICIAN') &&
+    !roles.includes('ADMIN') &&
+    !roles.includes('MANAGER') &&
+    !roles.includes('SUPERVISOR');
 
   const [viewTab, setViewTab] = useState<WorkOrderViewTab>('ALL');
   const [searchInput, setSearchInput] = useState('');
@@ -92,6 +93,7 @@ export function WorkOrdersPage() {
   const [assigneeFilter, setAssigneeFilter] = useState('');
   const [dueFrom, setDueFrom] = useState('');
   const [dueTo, setDueTo] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(!isTechnicianOnly);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [sortBy, setSortBy] = useState<WorkOrderSortBy>('created_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -162,61 +164,70 @@ export function WorkOrdersPage() {
     setPage(1);
   };
 
-  const hasFilters = Boolean(
-    searchInput ||
-      statusFilter ||
-      priorityFilter ||
-      workTypeFilter ||
-      sourceTypeFilter ||
-      assetFilter ||
-      assigneeFilter ||
-      dueFrom ||
-      dueTo
-  );
+  const activeFilterCount = [
+    searchInput.trim(),
+    statusFilter,
+    priorityFilter,
+    workTypeFilter,
+    sourceTypeFilter,
+    assetFilter,
+    assigneeFilter,
+    dueFrom,
+    dueTo,
+  ].filter(Boolean).length;
 
   const errorStatus = (listQuery.error as { response?: { status?: number } } | null)?.response
     ?.status;
 
   return (
     <div className="space-y-4">
-      {/* View Tabs & Header Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-card">
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Work Order views">
-          {VIEW_TABS.map((tab) => {
-            const active = viewTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setViewTab(tab.id);
-                  setStatusFilter('');
-                  setPage(1);
-                }}
-                className={cn(
-                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+      {/* Command Bar: View Tabs + Layout Switcher + Sort + Refresh */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-card">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1"
+            role="tablist"
+            aria-label="Work Order views"
+          >
+            {VIEW_TABS.map((tab) => {
+              const active = viewTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setViewTab(tab.id);
+                    setStatusFilter('');
+                    setPage(1);
+                  }}
+                  className={cn(
+                    'min-h-[34px] rounded-md px-3 py-1.5 text-xs font-semibold transition-all',
+                    active
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:bg-card hover:text-foreground'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="rounded-md border border-border bg-muted/40 px-2.5 py-1 font-mono text-xs tabular-nums text-muted-foreground">
+            <strong className="text-foreground">{total}</strong> total
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {hasFilters && (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeFilterCount > 0 && (
             <Button type="button" size="sm" variant="ghost" onClick={resetFilters}>
               <X className="mr-1 h-3.5 w-3.5" />
-              Clear Filters
+              Clear ({activeFilterCount})
             </Button>
           )}
           <div
-            className="inline-flex rounded-md border border-border bg-background p-0.5"
+            className="inline-flex rounded-lg border border-border bg-background p-0.5"
             role="group"
             aria-label="Work Order layout view"
           >
@@ -226,9 +237,9 @@ export function WorkOrdersPage() {
               aria-pressed={viewMode === 'list'}
               title="List view"
               className={cn(
-                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
                 viewMode === 'list'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -241,9 +252,9 @@ export function WorkOrdersPage() {
               aria-pressed={viewMode === 'grid'}
               title="Grid view"
               className={cn(
-                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
                 viewMode === 'grid'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -260,7 +271,7 @@ export function WorkOrdersPage() {
               setSortDir(dir);
               setPage(1);
             }}
-            className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+            className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
           >
             <option value="created_at:desc">Latest First</option>
             <option value="due_at:asc">Due Date (Earliest)</option>
@@ -280,154 +291,198 @@ export function WorkOrdersPage() {
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-card p-3 shadow-card md:grid-cols-4 xl:grid-cols-8">
-        <div className="relative md:col-span-2">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input
-            type="search"
-            aria-label="Search work orders"
-            value={searchInput}
+      {/* Role-Aware Filter Toolbar */}
+      <div className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-card">
+        {/* Primary Filter Row */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+          <div className={cn('relative', isTechnicianOnly ? 'lg:col-span-5' : 'lg:col-span-4')}>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              aria-label="Search work orders"
+              value={searchInput}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search WO number, title, or machine..."
+              className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
             onChange={(e) => {
-              setSearchInput(e.target.value);
+              setStatusFilter(e.target.value as WorkOrderStatus | '');
               setPage(1);
             }}
-            placeholder="Search WO number or title..."
-            className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-          />
+            className="h-10 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:border-primary focus:outline-none lg:col-span-2"
+          >
+            <option value="">All Statuses</option>
+            {STATUS_OPTIONS.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by priority"
+            value={priorityFilter}
+            onChange={(e) => {
+              setPriorityFilter(e.target.value as WorkOrderPriority | '');
+              setPage(1);
+            }}
+            className="h-10 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:border-primary focus:outline-none lg:col-span-2"
+          >
+            <option value="">All Priorities</option>
+            {PRIORITY_OPTIONS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
+          {!isTechnicianOnly && (
+            <select
+              aria-label="Filter by asset"
+              value={assetFilter}
+              onChange={(e) => {
+                setAssetFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-10 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:border-primary focus:outline-none lg:col-span-2"
+            >
+              <option value="">All Machines</option>
+              {(assetsQuery.data?.items ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.asset_code})
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className={cn('flex items-center justify-end', isTechnicianOnly ? 'lg:col-span-3' : 'lg:col-span-2')}>
+            <Button
+              type="button"
+              size="sm"
+              variant={showAdvancedFilters ? 'secondary' : 'outline'}
+              onClick={() => setShowAdvancedFilters((prev) => !prev)}
+              className="h-10 w-full gap-1.5"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {showAdvancedFilters ? 'Hide Filters' : 'More Filters'}
+            </Button>
+          </div>
         </div>
 
-        <select
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as WorkOrderStatus | '');
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-        >
-          <option value="">All Statuses</option>
-          {STATUS_OPTIONS.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
+        {/* Secondary / Advanced Filters Row */}
+        {showAdvancedFilters && (
+          <div className="grid grid-cols-1 gap-2.5 border-t border-border/60 pt-2.5 sm:grid-cols-2 lg:grid-cols-12">
+            {isTechnicianOnly && (
+              <select
+                aria-label="Filter by asset"
+                value={assetFilter}
+                onChange={(e) => {
+                  setAssetFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground lg:col-span-3"
+              >
+                <option value="">All Machines</option>
+                {(assetsQuery.data?.items ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.asset_code})
+                  </option>
+                ))}
+              </select>
+            )}
 
-        <select
-          aria-label="Filter by priority"
-          value={priorityFilter}
-          onChange={(e) => {
-            setPriorityFilter(e.target.value as WorkOrderPriority | '');
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-        >
-          <option value="">All Priorities</option>
-          {PRIORITY_OPTIONS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+            <select
+              aria-label="Filter by type"
+              value={workTypeFilter}
+              onChange={(e) => {
+                setWorkTypeFilter(e.target.value as WorkType | '');
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground lg:col-span-2"
+            >
+              <option value="">All Types</option>
+              {WORK_TYPE_OPTIONS.map((wt) => (
+                <option key={wt} value={wt}>
+                  {wt}
+                </option>
+              ))}
+            </select>
 
-        <select
-          aria-label="Filter by type"
-          value={workTypeFilter}
-          onChange={(e) => {
-            setWorkTypeFilter(e.target.value as WorkType | '');
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-        >
-          <option value="">All Types</option>
-          {WORK_TYPE_OPTIONS.map((wt) => (
-            <option key={wt} value={wt}>
-              {wt}
-            </option>
-          ))}
-        </select>
+            <select
+              aria-label="Filter by source"
+              value={sourceTypeFilter}
+              onChange={(e) => {
+                setSourceTypeFilter(e.target.value as WorkOrderSourceType | '');
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground lg:col-span-2"
+            >
+              <option value="">All Sources</option>
+              {SOURCE_TYPE_OPTIONS.map((src) => (
+                <option key={src} value={src}>
+                  {src}
+                </option>
+              ))}
+            </select>
 
-        <select
-          aria-label="Filter by source"
-          value={sourceTypeFilter}
-          onChange={(e) => {
-            setSourceTypeFilter(e.target.value as WorkOrderSourceType | '');
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-        >
-          <option value="">All Sources</option>
-          {SOURCE_TYPE_OPTIONS.map((src) => (
-            <option key={src} value={src}>
-              {src}
-            </option>
-          ))}
-        </select>
+            {!isTechnicianOnly && (
+              <select
+                aria-label="Filter by assignee"
+                value={assigneeFilter}
+                onChange={(e) => {
+                  setAssigneeFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground lg:col-span-3"
+              >
+                <option value="">All Assignees</option>
+                {(usersQuery.data?.items ?? []).map((u) => (
+                  <option key={`USER:${u.id}`} value={`USER:${u.id}`}>
+                    Tech: {u.full_name || u.email}
+                  </option>
+                ))}
+                {(teamsQuery.data ?? []).map((t) => (
+                  <option key={`TEAM:${t.id}`} value={`TEAM:${t.id}`}>
+                    Team: {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
-        <select
-          aria-label="Filter by asset"
-          value={assetFilter}
-          onChange={(e) => {
-            setAssetFilter(e.target.value);
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-        >
-          <option value="">All Machines</option>
-          {(assetsQuery.data?.items ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name} ({a.asset_code})
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filter by assignee"
-          value={assigneeFilter}
-          onChange={(e) => {
-            setAssigneeFilter(e.target.value);
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-        >
-          <option value="">All Assignees</option>
-          {(usersQuery.data?.items ?? []).map((u) => (
-            <option key={`USER:${u.id}`} value={`USER:${u.id}`}>
-              Tech: {u.full_name || u.email}
-            </option>
-          ))}
-          {(teamsQuery.data ?? []).map((t) => (
-            <option key={`TEAM:${t.id}`} value={`TEAM:${t.id}`}>
-              Team: {t.name}
-            </option>
-          ))}
-        </select>
-
-        <div className="flex items-center gap-1.5 md:col-span-2">
-          <span className="shrink-0 text-[11px] text-muted-foreground">Due:</span>
-          <input
-            type="date"
-            aria-label="Due from"
-            value={dueFrom}
-            onChange={(e) => {
-              setDueFrom(e.target.value);
-              setPage(1);
-            }}
-            className="h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground"
-          />
-          <span className="text-xs text-muted-foreground">→</span>
-          <input
-            type="date"
-            aria-label="Due to"
-            value={dueTo}
-            onChange={(e) => {
-              setDueTo(e.target.value);
-              setPage(1);
-            }}
-            className="h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground"
-          />
-        </div>
+            <div className="flex items-center gap-1.5 sm:col-span-2 lg:col-span-5">
+              <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Due:</span>
+              <input
+                type="date"
+                aria-label="Due from"
+                value={dueFrom}
+                onChange={(e) => {
+                  setDueFrom(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground"
+              />
+              <span className="text-xs text-muted-foreground">→</span>
+              <input
+                type="date"
+                aria-label="Due to"
+                value={dueTo}
+                onChange={(e) => {
+                  setDueTo(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Error / Access Denied State */}
@@ -442,164 +497,45 @@ export function WorkOrdersPage() {
       {/* Work Orders List / Grid View */}
       <div className="space-y-3">
         {listQuery.isLoading ? (
-          <div className="rounded-lg border border-border bg-card p-10 text-center text-xs text-muted-foreground shadow-card">
+          <div className="rounded-xl border border-border bg-card p-10 text-center text-xs text-muted-foreground shadow-card">
             Loading Work Orders...
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-lg border border-border bg-card p-12 text-center shadow-card">
-            <ClipboardList className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-            <div className="text-sm font-medium text-foreground">No Work Orders found</div>
+          <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center shadow-card">
+            <ClipboardList className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+            <div className="text-sm font-semibold text-foreground">No Work Orders found</div>
             <p className="mt-1 text-xs text-muted-foreground">
               Adjust your view tab or filters to inspect other Work Order records.
             </p>
           </div>
         ) : viewMode === 'list' ? (
           <div className="space-y-2.5" data-testid="work-orders-list-view">
-            {items.map((wo) => {
-              const assigneeLabel =
-                wo.assignee_name ||
-                (wo.active_assignment?.assignee_type === 'TEAM'
-                  ? 'Team Assigned'
-                  : wo.active_assignment?.assignee_type === 'USER'
-                    ? 'Technician Assigned'
-                    : 'Unassigned');
-
-              return (
-                <div
-                  key={wo.id}
-                  tabIndex={0}
-                  role="button"
-                  onClick={() => navigate(`/work-orders/${wo.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/work-orders/${wo.id}`);
-                    }
-                  }}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card transition-all cursor-pointer hover:border-primary/40 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-ring sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">
-                        {wo.work_order_number}
-                      </span>
-                      <WorkOrderStatusBadge status={wo.status} />
-                      <span
-                        className={cn(
-                          'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
-                          getPriorityBadgeClass(wo.priority)
-                        )}
-                      >
-                        {wo.priority}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
-                        {formatSourceLabel(wo.source_type)} · {wo.work_type}
-                      </span>
-                    </div>
-
-                    <div className="truncate text-sm font-semibold text-foreground">{wo.title}</div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
-                      <span>
-                        Machine:{' '}
-                        <strong className="text-foreground">
-                          {wo.asset_name || wo.asset_id}
-                        </strong>
-                        {wo.asset_code ? ` (${wo.asset_code})` : ''}
-                      </span>
-                      <span>Assignee: {assigneeLabel}</span>
-                      <span>Due: {formatDateTime(wo.due_at)}</span>
-                      <span>Created: {formatDateTime(wo.created_at)}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-primary">
-                    <span>View</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </div>
-                </div>
-              );
-            })}
+            {items.map((wo) => (
+              <WorkOrderCard
+                key={wo.id}
+                workOrder={wo}
+                layout="list"
+                onOpen={(id) => navigate(`/work-orders/${id}`)}
+              />
+            ))}
           </div>
         ) : (
           <div
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
             data-testid="work-orders-grid-view"
           >
-            {items.map((wo) => {
-              const assigneeLabel =
-                wo.assignee_name ||
-                (wo.active_assignment?.assignee_type === 'TEAM'
-                  ? 'Team Assigned'
-                  : wo.active_assignment?.assignee_type === 'USER'
-                    ? 'Technician Assigned'
-                    : 'Unassigned');
-
-              return (
-                <div
-                  key={wo.id}
-                  tabIndex={0}
-                  role="button"
-                  onClick={() => navigate(`/work-orders/${wo.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/work-orders/${wo.id}`);
-                    }
-                  }}
-                  className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-card p-4 shadow-card transition-all cursor-pointer hover:border-primary/40 hover:shadow-card-hover focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">
-                        {wo.work_order_number}
-                      </span>
-                      <WorkOrderStatusBadge status={wo.status} />
-                    </div>
-
-                    <div className="line-clamp-2 text-sm font-semibold text-foreground">
-                      {wo.title}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
-                          getPriorityBadgeClass(wo.priority)
-                        )}
-                      >
-                        {wo.priority}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
-                        {formatSourceLabel(wo.source_type)} · {wo.work_type}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 border-t border-border/70 pt-2.5 font-mono text-[11px] text-muted-foreground">
-                    <div className="truncate">
-                      Machine:{' '}
-                      <strong className="text-foreground">
-                        {wo.asset_name || wo.asset_id}
-                      </strong>
-                      {wo.asset_code ? ` (${wo.asset_code})` : ''}
-                    </div>
-                    <div className="truncate">Assignee: {assigneeLabel}</div>
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span>Due: {formatDateTime(wo.due_at)}</span>
-                      <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-primary">
-                        View
-                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {items.map((wo) => (
+              <WorkOrderCard
+                key={wo.id}
+                workOrder={wo}
+                layout="grid"
+                onOpen={(id) => navigate(`/work-orders/${id}`)}
+              />
+            ))}
           </div>
         )}
 
-        <div className="rounded-lg border border-border bg-card shadow-card overflow-hidden">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
           <TablePagination
             page={page}
             pageSize={pageSize}

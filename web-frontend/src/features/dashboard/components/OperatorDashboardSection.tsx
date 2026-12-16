@@ -5,14 +5,14 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Play,
-  RefreshCw,
   RotateCcw,
   Search,
   Users,
   Wrench,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
@@ -26,7 +26,11 @@ import type {
   WorkOrderStatus,
   WorkOrderSummary,
 } from '@/features/work-orders/types/workOrder.types';
-import { formatDateTime, getPriorityBadgeClass } from '@/features/work-orders/utils/workOrderStatus';
+import {
+  formatDateTime,
+  formatSourceLabel,
+  getPriorityBadgeClass,
+} from '@/features/work-orders/utils/workOrderStatus';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 
@@ -46,12 +50,43 @@ const QUEUE_TABS: { id: TechnicianQueueTab; label: string; statuses?: WorkOrderS
   { id: 'ALL', label: 'All Assigned' },
 ];
 
-export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProps) {
+function getTaskLeftAccent(wo: WorkOrderSummary, overdue: boolean): string {
+  if (overdue) return 'border-l-destructive';
+  switch (wo.status) {
+    case 'IN_PROGRESS':
+      return 'border-l-info';
+    case 'ON_HOLD':
+      return 'border-l-warning';
+    case 'COMPLETED':
+    case 'VERIFIED':
+    case 'CLOSED':
+      return 'border-l-success';
+    case 'CANCELLED':
+      return 'border-l-muted-foreground';
+    default:
+      return 'border-l-primary';
+  }
+}
+
+function formatFriendlyDueLabel(iso: string | null | undefined, todayStartMs: number): string {
+  if (!iso) return 'No due date';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const dueStart = new Date(d);
+  dueStart.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((dueStart.getTime() - todayStartMs) / 86400000);
+  const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (diffDays === 0) return `Today · ${timeStr}`;
+  if (diffDays === -1) return `Yesterday · ${timeStr}`;
+  if (diffDays === 1) return `Tomorrow · ${timeStr}`;
+  return formatDateTime(iso);
+}
+
+export function OperatorDashboardSection(_props: OperatorDashboardProps) {
   const navigate = useNavigate();
   const { hasPermission } = useAuthStore();
   const canReadWorkOrders = hasPermission('work_orders.read');
   const canStartWork = hasPermission('work_orders.start');
-  const canViewPm = hasPermission('pm.occurrences.view');
 
   const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('READY');
   const [searchInput, setSearchInput] = useState('');
@@ -131,6 +166,11 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
   }, [queueQuery.data?.items]);
 
   const total = queueQuery.data?.total ?? 0;
+  const readyCount = readyCountQuery.data?.total ?? 0;
+  const inProgressCount = inProgressCountQuery.data?.total ?? 0;
+  const overdueCount = overdueCountQuery.data?.total ?? 0;
+  const completedCount = completedCountQuery.data?.total ?? 0;
+
   const errorStatus = (queueQuery.error as { response?: { status?: number } } | null)?.response
     ?.status;
 
@@ -181,87 +221,71 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
     navigate(`/work-orders/${wo.id}/execute`);
   };
 
-  const renderActionLabel = (wo: WorkOrderSummary) => {
+  const getPrimaryActionConfig = (wo: WorkOrderSummary) => {
     if (
       (wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
       canStartWork &&
       (!wo.requires_approval || wo.approved_at)
     ) {
-      return (
-        <>
-          <Play className="h-3.5 w-3.5" />
-          Start Work
-        </>
-      );
+      return {
+        variant: 'primary' as const,
+        content: (
+          <>
+            <Play className="h-4 w-4" />
+            Start Work
+          </>
+        ),
+      };
     }
     if (wo.status === 'IN_PROGRESS') {
-      return (
-        <>
-          <ArrowRight className="h-3.5 w-3.5" />
-          Continue Work
-        </>
-      );
+      return {
+        variant: 'primary' as const,
+        content: (
+          <>
+            <ArrowRight className="h-4 w-4" />
+            Continue Work
+          </>
+        ),
+      };
     }
     if (wo.status === 'ON_HOLD' && canStartWork) {
-      return (
-        <>
-          <RotateCcw className="h-3.5 w-3.5" />
-          Resume Work
-        </>
-      );
+      return {
+        variant: 'warning' as const,
+        content: (
+          <>
+            <RotateCcw className="h-4 w-4" />
+            Resume Work
+          </>
+        ),
+      };
     }
-    return (
-      <>
-        <ArrowRight className="h-3.5 w-3.5" />
-        View
-      </>
-    );
+    return {
+      variant: 'outline' as const,
+      content: (
+        <>
+          <ArrowRight className="h-4 w-4" />
+          View
+        </>
+      ),
+    };
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+    <div className="space-y-5">
+      {/* Compact Shop-Floor Section Heading */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-            <Wrench className="h-4 w-4" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+            <Wrench className="h-4.5 w-4.5" />
           </div>
           <div>
-            <h2 className="font-display text-sm font-bold tracking-tight text-foreground uppercase">
+            <h2 className="font-display text-base font-bold tracking-tight text-foreground">
               Technician Execution Queue
             </h2>
-            <p className="text-[11px] text-muted-foreground">
-              Work Orders assigned directly to you or your active maintenance teams
+            <p className="text-xs text-muted-foreground">
+              Your assigned machines and daily shop-floor tasks
             </p>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {canViewPm && (
-            <Button variant="outline" size="sm" asChild className="min-h-[40px] flex-1 sm:min-h-0 sm:flex-none">
-              <Link to="/pm/assignments">
-                <CalendarClock className="mr-1.5 h-3.5 w-3.5 text-info" />
-                PM Schedule
-              </Link>
-            </Button>
-          )}
-          {canViewTeams && (
-            <Button variant="outline" size="sm" asChild className="min-h-[40px] flex-1 sm:min-h-0 sm:flex-none">
-              <Link to="/teams">
-                <Users className="mr-1.5 h-3.5 w-3.5 text-primary" />
-                Teams
-              </Link>
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void queueQuery.refetch()}
-            disabled={queueQuery.isFetching || !canReadWorkOrders}
-            className="min-h-[40px] flex-1 sm:min-h-0 sm:flex-none"
-          >
-            <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', queueQuery.isFetching && 'animate-spin')} />
-            Refresh
-          </Button>
         </div>
       </div>
 
@@ -271,28 +295,8 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
         </Alert>
       ) : (
         <>
-          {/* Technician Workbench KPI Summary */}
+          {/* Large, Touch-Friendly Shop-Floor KPI Tiles */}
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-            <button
-              type="button"
-              onClick={() => {
-                setQueueTab('IN_PROGRESS');
-                setPage(1);
-              }}
-              className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-info/50',
-                queueTab === 'IN_PROGRESS' ? 'border-info ring-1 ring-info/30' : 'border-foreground/25 dark:border-border'
-              )}
-            >
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>In Progress</span>
-                <Play className="h-3.5 w-3.5 text-info" />
-              </div>
-              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
-                {inProgressCountQuery.data?.total ?? 0}
-              </div>
-            </button>
-
             <button
               type="button"
               onClick={() => {
@@ -300,16 +304,50 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-primary/50',
-                queueTab === 'READY' ? 'border-primary ring-1 ring-primary/30' : 'border-foreground/25 dark:border-border'
+                'group relative flex min-h-[104px] flex-col justify-between rounded-xl border bg-card p-4 text-left shadow-card transition-all hover:shadow-card-hover',
+                queueTab === 'READY'
+                  ? 'border-primary bg-primary/[0.04] ring-2 ring-primary/25'
+                  : 'border-border hover:border-primary/40'
               )}
             >
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Ready to Start</span>
-                <ClipboardList className="h-3.5 w-3.5 text-primary" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">Ready to Start</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <ClipboardList className="h-4 w-4" />
+                </span>
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
-                {readyCountQuery.data?.total ?? 0}
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className="font-mono text-3xl font-bold tabular-nums text-foreground">
+                  {readyCount}
+                </span>
+                <span className="text-[11px] text-muted-foreground">Waiting</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQueueTab('IN_PROGRESS');
+                setPage(1);
+              }}
+              className={cn(
+                'group relative flex min-h-[104px] flex-col justify-between rounded-xl border bg-card p-4 text-left shadow-card transition-all hover:shadow-card-hover',
+                queueTab === 'IN_PROGRESS'
+                  ? 'border-info bg-info/[0.05] ring-2 ring-info/25'
+                  : 'border-border hover:border-info/40'
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">In Progress</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-info/10 text-info">
+                  <Play className="h-4 w-4" />
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className="font-mono text-3xl font-bold tabular-nums text-foreground">
+                  {inProgressCount}
+                </span>
+                <span className="text-[11px] text-muted-foreground">Active now</span>
               </div>
             </button>
 
@@ -320,18 +358,32 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-destructive/50',
+                'group relative flex min-h-[104px] flex-col justify-between rounded-xl border bg-card p-4 text-left shadow-card transition-all hover:shadow-card-hover',
                 queueTab === 'OVERDUE'
-                  ? 'border-destructive ring-1 ring-destructive/30'
-                  : 'border-foreground/25 dark:border-border'
+                  ? 'border-destructive bg-destructive/[0.06] ring-2 ring-destructive/25'
+                  : overdueCount > 0
+                    ? 'border-destructive/40 bg-destructive/[0.03] hover:border-destructive/60'
+                    : 'border-border hover:border-destructive/40'
               )}
             >
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Overdue</span>
-                <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">Overdue</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                </span>
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-destructive">
-                {overdueCountQuery.data?.total ?? 0}
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span
+                  className={cn(
+                    'font-mono text-3xl font-bold tabular-nums',
+                    overdueCount > 0 ? 'text-destructive' : 'text-foreground'
+                  )}
+                >
+                  {overdueCount}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {overdueCount > 0 ? 'Needs attention' : 'All caught up'}
+                </span>
               </div>
             </button>
 
@@ -342,102 +394,111 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
                 setPage(1);
               }}
               className={cn(
-                'rounded-lg border bg-card p-3.5 text-left shadow-card-hover dark:shadow-card transition-all hover:border-success/50',
-                queueTab === 'COMPLETED' ? 'border-success ring-1 ring-success/30' : 'border-foreground/25 dark:border-border'
+                'group relative flex min-h-[104px] flex-col justify-between rounded-xl border bg-card p-4 text-left shadow-card transition-all hover:shadow-card-hover',
+                queueTab === 'COMPLETED'
+                  ? 'border-success bg-success/[0.05] ring-2 ring-success/25'
+                  : 'border-border hover:border-success/40'
               )}
             >
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Completed</span>
-                <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">Completed</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-success/10 text-success">
+                  <CheckCircle2 className="h-4 w-4" />
+                </span>
               </div>
-              <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground">
-                {completedCountQuery.data?.total ?? 0}
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className="font-mono text-3xl font-bold tabular-nums text-foreground">
+                  {completedCount}
+                </span>
+                <span className="text-[11px] text-muted-foreground">Finished</span>
               </div>
             </button>
           </div>
 
-          {/* Queue Tabs + Total Badge */}
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-card sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div
-              className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:pb-0"
-              role="tablist"
-              aria-label="Technician queue views"
-            >
-              {QUEUE_TABS.map((tab) => {
-                const active = queueTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setQueueTab(tab.id);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      'min-h-[40px] shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px]',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+          {/* Simplified Filter & Queue Switcher Bar */}
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-card">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div
+                className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:pb-0"
+                role="tablist"
+                aria-label="Technician queue views"
+              >
+                {QUEUE_TABS.map((tab) => {
+                  const active = queueTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setQueueTab(tab.id);
+                        setPage(1);
+                      }}
+                      className={cn(
+                        'min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all sm:min-h-[38px]',
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="self-start rounded-md bg-muted/60 px-2.5 py-1 font-mono text-xs tabular-nums text-muted-foreground sm:self-auto">
+                Showing <strong className="text-foreground">{total}</strong>{' '}
+                {total === 1 ? 'task' : 'tasks'}
+              </span>
             </div>
-            <span className="font-mono text-xs text-muted-foreground">
-              Total matching: <strong className="text-foreground">{total}</strong>
-            </span>
-          </div>
 
-          {/* Filter Controls */}
-          <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-card p-3 shadow-card sm:grid-cols-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-3.5 h-3.5 w-3.5 text-muted-foreground sm:top-2.5" />
-              <input
-                type="text"
-                aria-label="Search assigned work orders"
-                value={searchInput}
+            <div className="grid grid-cols-1 gap-2.5 border-t border-border/60 pt-3 sm:grid-cols-12">
+              <div className="relative sm:col-span-6">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  aria-label="Search assigned work orders"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setSearchInput(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search by machine name, task, or WO number..."
+                  className="min-h-[42px] w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+
+              <select
+                aria-label="Filter queue by assignment type"
+                value={assignmentKind}
                 onChange={(e) => {
-                  setSearchInput(e.target.value);
+                  setAssignmentKind(e.target.value as AssignmentKindFilter);
                   setPage(1);
                 }}
-                placeholder="Search WO # or title..."
-                className="h-11 w-full rounded-md border border-border bg-background pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary sm:h-9"
-              />
+                className="min-h-[42px] rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:col-span-3"
+              >
+                <option value="ALL">My Direct &amp; Team Tasks</option>
+                <option value="USER">Assigned to Me</option>
+                <option value="TEAM">Assigned to My Team</option>
+              </select>
+
+              <select
+                aria-label="Filter queue by priority"
+                value={priorityFilter}
+                onChange={(e) => {
+                  setPriorityFilter(e.target.value as WorkOrderPriority | '');
+                  setPage(1);
+                }}
+                className="min-h-[42px] rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:col-span-3"
+              >
+                <option value="">All Priorities</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
             </div>
-
-            <select
-              aria-label="Filter queue by priority"
-              value={priorityFilter}
-              onChange={(e) => {
-                setPriorityFilter(e.target.value as WorkOrderPriority | '');
-                setPage(1);
-              }}
-              className="h-11 rounded-md border border-border bg-background px-2.5 text-xs text-foreground sm:h-9"
-            >
-              <option value="">All Priorities</option>
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
-
-            <select
-              aria-label="Filter queue by assignment type"
-              value={assignmentKind}
-              onChange={(e) => {
-                setAssignmentKind(e.target.value as AssignmentKindFilter);
-                setPage(1);
-              }}
-              className="h-11 rounded-md border border-border bg-background px-2.5 text-xs text-foreground sm:h-9"
-            >
-              <option value="ALL">Direct &amp; Team Assignments</option>
-              <option value="USER">Direct Only</option>
-              <option value="TEAM">Team Only</option>
-            </select>
           </div>
 
           {actionError && <Alert type="error">{actionError}</Alert>}
@@ -462,97 +523,129 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
             </Alert>
           )}
 
-          {/* Responsive Queue List */}
-          <div className="space-y-2.5">
+          {/* Clean, Machine-First Shop-Floor Task Cards */}
+          <div className="space-y-3">
             {queueQuery.isLoading ? (
-              <div className="rounded-lg border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-card">
-                Loading assigned Work Orders...
+              <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground shadow-card">
+                Loading your tasks...
               </div>
             ) : items.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border bg-card p-8 text-center shadow-card">
-                <ClipboardList className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-                <div className="text-sm font-medium text-foreground">
-                  No assigned Work Orders in this queue
+              <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center shadow-card">
+                <CheckCircle2 className="mx-auto mb-2.5 h-8 w-8 text-success/70" />
+                <div className="text-base font-semibold text-foreground">
+                  No tasks in {activeTabDef?.label ?? 'this queue'}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Switch queue tabs or adjust search and priority filters.
+                  Switch to another tab above or clear your search filter to check other tasks.
                 </p>
               </div>
             ) : (
               items.map((wo) => {
                 const overdue = isOverdue(wo);
-                const assignmentLabel =
-                  wo.active_assignment?.assignee_type === 'TEAM' ? 'Team' : 'Direct';
+                const isTeam = wo.active_assignment?.assignee_type === 'TEAM';
+                const assignmentLabel = isTeam ? 'Team' : 'Direct';
+                const actionCfg = getPrimaryActionConfig(wo);
+                const dueLabel = formatFriendlyDueLabel(wo.due_at, todayStartMs);
 
                 return (
                   <div
                     key={wo.id}
                     className={cn(
-                      'flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-card transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:justify-between',
-                      overdue ? 'border-destructive/50' : 'border-border'
+                      'flex flex-col gap-4 rounded-xl border border-l-4 bg-card p-4 shadow-card transition-all hover:shadow-card-hover sm:flex-row sm:items-center sm:justify-between sm:p-5',
+                      getTaskLeftAccent(wo, overdue),
+                      overdue
+                        ? 'border-destructive/40 bg-destructive/[0.02]'
+                        : 'border-border hover:border-primary/40'
                     )}
                   >
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      {/* Top Meta Strip */}
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-primary">
+                        <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
                           {wo.work_order_number}
                         </span>
                         <WorkOrderStatusBadge status={wo.status} />
+                        {overdue && (
+                          <span className="inline-flex items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-destructive">
+                            <AlertTriangle className="h-3 w-3" />
+                            OVERDUE
+                          </span>
+                        )}
                         <span
                           className={cn(
-                            'inline-flex rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium',
+                            'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-semibold',
                             getPriorityBadgeClass(wo.priority)
                           )}
                         >
                           {wo.priority}
                         </span>
-                        <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                        <span className="inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-2 py-0.5 font-mono text-[10px] font-medium text-foreground">
+                          {isTeam && <Users className="h-3 w-3 text-muted-foreground" />}
                           {assignmentLabel}
                         </span>
-                        <span className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {wo.source_type}
+                        <span className="rounded border border-border bg-muted/40 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                          {formatSourceLabel(wo.source_type)}
                         </span>
-                        {overdue && (
-                          <span className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-destructive">
-                            <AlertTriangle className="h-3 w-3" />
-                            OVERDUE
-                          </span>
-                        )}
                         {(wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
                           wo.requires_approval &&
                           !wo.approved_at && (
-                            <span className="inline-flex items-center gap-1 rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-warning">
+                            <span className="inline-flex items-center gap-1 rounded border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-warning">
                               Approval Needed
                             </span>
                           )}
                       </div>
 
-                      <div className="text-sm font-semibold text-foreground">{wo.title}</div>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
-                        <span>
-                          Machine:{' '}
-                          <strong className="text-foreground">
+                      {/* Prominent Machine Name + Task Title */}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-foreground">
+                            <Wrench className="h-4 w-4 shrink-0 text-primary" />
                             {wo.asset_name || wo.asset_id}
-                          </strong>
-                          {wo.asset_code ? ` (${wo.asset_code})` : ''}
+                          </span>
+                          {wo.asset_code && (
+                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                              {wo.asset_code}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground">{wo.title}</p>
+                      </div>
+
+                      {/* Friendly Schedule Info */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 font-mono tabular-nums',
+                            overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'
+                          )}
+                        >
+                          {overdue ? (
+                            <Clock className="h-3.5 w-3.5" />
+                          ) : (
+                            <CalendarClock className="h-3.5 w-3.5" />
+                          )}
+                          Due: {dueLabel}
                         </span>
-                        <span>Due: {formatDateTime(wo.due_at)}</span>
-                        {wo.assignee_name && <span>Assignee: {wo.assignee_name}</span>}
+                        {wo.assignee_name && (
+                          <span className="text-muted-foreground">
+                            Assigned to: <strong className="text-foreground">{wo.assignee_name}</strong>
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+                    {/* Single Big Tactile Primary CTA */}
+                    <div className="flex w-full shrink-0 items-center sm:w-auto sm:pl-4">
                       <Button
                         type="button"
-                        size="sm"
-                        variant={wo.status === 'IN_PROGRESS' ? 'primary' : 'outline'}
+                        size="lg"
+                        variant={actionCfg.variant}
                         isLoading={pendingWoId === wo.id}
                         disabled={pendingWoId !== null && pendingWoId !== wo.id}
                         onClick={() => void handlePrimaryAction(wo)}
-                        className="min-h-[44px] w-full justify-center gap-1.5 sm:min-h-[40px] sm:w-auto"
+                        className="min-h-[48px] w-full justify-center gap-2 px-5 text-sm font-semibold sm:w-auto sm:min-w-[152px]"
                       >
-                        {renderActionLabel(wo)}
+                        {actionCfg.content}
                       </Button>
                     </div>
                   </div>
@@ -562,16 +655,18 @@ export function OperatorDashboardSection({ canViewTeams }: OperatorDashboardProp
           </div>
 
           {total > pageSize && (
-            <TablePagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              onPageSizeChange={(next) => {
-                setPageSize(next);
-                setPage(1);
-              }}
-            />
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+              <TablePagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next);
+                  setPage(1);
+                }}
+              />
+            </div>
           )}
         </>
       )}

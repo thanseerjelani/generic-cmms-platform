@@ -149,6 +149,7 @@ class PmAuthorizeResponse(BaseModel):
     is_globally_location_scoped: bool = True
     visibility_scope: Literal["ORG_SCOPED", "ASSIGNED_ONLY"] = "ASSIGNED_ONLY"
     accessible_asset_ids: list[UUID] | None = None
+    archived_asset_ids: list[UUID] = Field(default_factory=list)
 
 
 class PmValidateAssignmentRequest(BaseModel):
@@ -485,6 +486,16 @@ async def _evaluate_user_auth(
         5,
     ]
 
+    archived_rows = (
+        await db.execute(
+            select(Asset.id).where(
+                Asset.organization_id == user.organization_id,
+                Asset.archived_at.is_not(None),
+            )
+        )
+    ).scalars()
+    archived_asset_ids = list(archived_rows)
+
     auth_res = PmAuthorizeResponse(
         authorized=True,
         status_code=200,
@@ -498,6 +509,7 @@ async def _evaluate_user_auth(
         is_globally_location_scoped=is_global_scope,
         visibility_scope=visibility_scope,
         accessible_asset_ids=accessible_asset_ids,
+        archived_asset_ids=archived_asset_ids,
     )
     return auth_res, user, org, scoped_location_ids
 

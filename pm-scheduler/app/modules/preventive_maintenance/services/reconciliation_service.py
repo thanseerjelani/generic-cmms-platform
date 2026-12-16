@@ -42,6 +42,7 @@ from app.modules.preventive_maintenance.enums import (
     OccurrenceStatus,
     OccurrenceTriggerReason,
     OutboxStatus,
+    ScheduleStatus,
     SkippedCycleReason,
 )
 from app.modules.preventive_maintenance.exceptions import OccurrenceNotFoundError
@@ -504,10 +505,24 @@ class PmReconciliationService:
         ):
             return occ
 
-        occ.status = OccurrenceStatus.GENERATION_FAILED.value
-        occ.is_open = True
-        occ.last_generation_error = f"{payload.error_code}: {payload.reason}"[:1000]
-        occ.updated_at = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        error_msg = f"{payload.error_code}: {payload.reason}"[:1000]
+        occ.last_generation_error = error_msg
+        occ.updated_at = now
+        if payload.error_code == "ASSET_ARCHIVED":
+            occ.status = OccurrenceStatus.CANCELLED.value
+            occ.is_open = False
+            occ.cancelled_at = now
+            occ.cancellation_reason = error_msg
+            for occ_rule in occ.checkpoint_rules:
+                occ_rule.is_open = False
+            if _schedule.status == ScheduleStatus.ACTIVE.value:
+                _schedule.status = ScheduleStatus.PAUSED.value
+                _schedule.paused_at = now
+                _schedule.updated_at = now
+        else:
+            occ.status = OccurrenceStatus.GENERATION_FAILED.value
+            occ.is_open = True
         await self.session.flush()
         if commit:
             await self.session.commit()

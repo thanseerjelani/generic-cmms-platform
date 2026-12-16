@@ -76,8 +76,11 @@ function computeCalendarWindow(
 
 export function PmAssignmentsPage() {
   const { user } = useAuthStore();
-  const canCreate = user?.effective_permissions?.includes('pm.assignments.create') ?? false;
-  const canReadWorkOrders = user?.effective_permissions?.includes('work_orders.read') ?? false;
+  const perms = user?.effective_permissions ?? [];
+  const canCreate = perms.includes('pm.assignments.create');
+  const canReadWorkOrders = perms.includes('work_orders.read');
+  const canReadAssets = perms.includes('assets.read');
+  const canReadChecklists = perms.includes('checklists.templates.view');
 
   const [viewMode, setViewMode] = useState<PmCalendarViewMode>('MONTH');
   const [cadenceFilter, setCadenceFilter] = useState<PmIntervalUnit | 'ALL'>('ALL');
@@ -129,8 +132,58 @@ export function PmAssignmentsPage() {
   const calendarQuery = usePmCalendarQuery(calendarParams);
   const todayQuery = usePmTodaySummaryQuery(todayParams);
   const batchesQuery = useAssignmentBatchesQuery({ page: 1, page_size: 20 });
-  const assetsQuery = usePmAssignableAssetsQuery();
-  const catalogQuery = usePublishedChecklistsCatalogQuery();
+  const assetsQuery = usePmAssignableAssetsQuery(canReadAssets);
+  const catalogQuery = usePublishedChecklistsCatalogQuery(canReadChecklists);
+
+  const machineFilterOptions = useMemo(() => {
+    if (canReadAssets && assetsQuery.data?.items) {
+      return assetsQuery.data.items.map((a) => ({
+        id: a.id,
+        label: `${a.name} (${a.asset_code})`,
+      }));
+    }
+    const map = new Map<string, string>();
+    for (const item of calendarQuery.data?.items ?? []) {
+      if (!item.asset_id || map.has(item.asset_id)) continue;
+      const name = item.asset_name_snapshot || item.asset_code_snapshot || item.asset_id;
+      const code = item.asset_code_snapshot ? ` (${item.asset_code_snapshot})` : '';
+      map.set(item.asset_id, `${name}${code}`);
+    }
+    return Array.from(map.entries())
+      .map(([id, label]) => ({ id, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [canReadAssets, assetsQuery.data?.items, calendarQuery.data?.items]);
+
+  const checklistFilterOptions = useMemo(() => {
+    if (canReadChecklists && catalogQuery.data) {
+      return catalogQuery.data.map((cat) => ({
+        id: cat.checklistId,
+        label: cat.checklistName,
+      }));
+    }
+    const map = new Map<string, string>();
+    for (const item of calendarQuery.data?.items ?? []) {
+      for (const src of item.checklist_sources_snapshot ?? []) {
+        const srcName =
+          src.checklist_template_name_snapshot ||
+          src.checklist_template_code_snapshot ||
+          'Checklist';
+        if (src.checklist_template_id && !map.has(src.checklist_template_id)) {
+          map.set(src.checklist_template_id, srcName);
+        }
+      }
+      if (
+        item.checklist_template_id &&
+        item.checklist_template_name_snapshot &&
+        !map.has(item.checklist_template_id)
+      ) {
+        map.set(item.checklist_template_id, item.checklist_template_name_snapshot);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([id, label]) => ({ id, label }))
+      .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
+  }, [canReadChecklists, catalogQuery.data, calendarQuery.data?.items]);
   const selectedWoQuery = useWorkOrderDetailQuery(
     selectedItem?.work_order_id,
     Boolean(selectedItem?.work_order_id) && canReadWorkOrders
@@ -205,9 +258,9 @@ export function PmAssignmentsPage() {
                 className="h-9 min-w-[155px] max-w-[200px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
               >
                 <option value="">All machines</option>
-                {(assetsQuery.data?.items ?? []).map((asset) => (
+                {machineFilterOptions.map((asset) => (
                   <option key={asset.id} value={asset.id}>
-                    {asset.name} ({asset.asset_code})
+                    {asset.label}
                   </option>
                 ))}
               </select>
@@ -220,9 +273,9 @@ export function PmAssignmentsPage() {
               className="h-9 min-w-[150px] max-w-[190px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
             >
               <option value="">All checklists</option>
-              {(catalogQuery.data ?? []).map((cat) => (
-                <option key={cat.checklistId} value={cat.checklistId}>
-                  {cat.checklistName}
+              {checklistFilterOptions.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label}
                 </option>
               ))}
             </select>

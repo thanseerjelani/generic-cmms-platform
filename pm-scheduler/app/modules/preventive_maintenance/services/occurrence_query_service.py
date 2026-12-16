@@ -498,8 +498,16 @@ class PmOccurrenceQueryService:
             caller_team_ids=auth.team_ids,
             accessible_asset_ids=auth.accessible_asset_ids,
         )
+        archived_asset_set = set(auth.archived_asset_ids)
         covered_rule_dates: set[tuple[UUID, UUID, date]] = set()
         for occ in occurrences:
+            if occ.asset_id in archived_asset_set:
+                continue
+            if (
+                occ.status == OccurrenceStatus.GENERATION_FAILED.value
+                and (occ.last_generation_error or "").startswith("ASSET_ARCHIVED:")
+            ):
+                continue
             occ_tz = validate_iana_timezone(
                 str((occ.schedule_config_snapshot or {}).get("timezone") or "UTC")
             )
@@ -624,6 +632,8 @@ class PmOccurrenceQueryService:
             max_projection_steps = MAX_CALENDAR_RANGE_DAYS + 2
             for sched, rule in rule_pairs:
                 assert rule.next_due_at is not None
+                if sched.asset_id in archived_asset_set:
+                    continue
                 if checklist_template_id is not None and rule.checklist_template_id != checklist_template_id:
                     continue
                 if interval_unit is not None and IntervalUnit(rule.interval_unit) != interval_unit:
