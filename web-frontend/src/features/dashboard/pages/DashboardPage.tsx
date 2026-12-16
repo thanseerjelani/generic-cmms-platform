@@ -62,13 +62,13 @@ export function DashboardPage() {
         <Button
           type="button"
           variant="outline"
-          size={isTechnicianOnly ? 'md' : 'sm'}
+          size="icon"
           onClick={() => void refreshDashboard()}
           aria-label="Refresh"
           title="Refresh dashboard"
-          className="h-9 w-9 shrink-0 p-0"
+          className={isTechnicianOnly ? 'h-10 w-10 shrink-0' : 'shrink-0'}
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className="h-4 w-4 shrink-0" />
         </Button>
       </div>
 
