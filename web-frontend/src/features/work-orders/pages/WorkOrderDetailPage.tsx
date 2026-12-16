@@ -1,4 +1,15 @@
-import { AlertTriangle, ArrowLeft, CalendarDays, Layers, Paperclip, Wrench } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarClock,
+  CalendarDays,
+  ClipboardCheck,
+  Layers,
+  Paperclip,
+  User,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -12,6 +23,7 @@ import { EvidenceAttachmentList } from '../components/EvidenceAttachmentList';
 import { EvidencePreviewModal } from '../components/EvidencePreviewModal';
 import { WorkOrderActionBar } from '../components/WorkOrderActionBar';
 import { WorkOrderChecklistSnapshotPanel } from '../components/WorkOrderChecklistSnapshotPanel';
+import { WorkOrderLifecycleStepper } from '../components/WorkOrderLifecycleStepper';
 import { WorkOrderLifecycleTimeline } from '../components/WorkOrderLifecycleTimeline';
 import { WorkOrderStatusBadge } from '../components/WorkOrderStatusBadge';
 import {
@@ -46,6 +58,7 @@ export function WorkOrderDetailPage() {
     Boolean(wo?.checklist) && canRead
   );
   const uploadedEvidence = executionQuery.data?.evidence ?? [];
+  const recordedResponses = executionQuery.data?.responses ?? [];
   const errorStatus = (detailQuery.error as { response?: { status?: number } } | null)?.response
     ?.status;
 
@@ -65,7 +78,7 @@ export function WorkOrderDetailPage() {
 
   if (detailQuery.isLoading) {
     return (
-      <div className="rounded-lg border border-border bg-card p-6 text-xs text-muted-foreground shadow-card">
+      <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-card">
         Loading Work Order details...
       </div>
     );
@@ -91,6 +104,8 @@ export function WorkOrderDetailPage() {
     );
   }
 
+  const overdue = isWorkOrderOverdue(wo.due_at, wo.status);
+  const isTeam = wo.active_assignment?.assignee_type === 'TEAM';
   const originSnap = wo.origin?.origin_snapshot ?? {};
   const occCode =
     typeof originSnap.pm_occurrence_code === 'string' ? originSnap.pm_occurrence_code : null;
@@ -103,7 +118,8 @@ export function WorkOrderDetailPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Top Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-card">
         <div className="flex flex-wrap items-center gap-2">
           <Link to="/work-orders">
             <Button type="button" size="sm" variant="outline">
@@ -113,7 +129,8 @@ export function WorkOrderDetailPage() {
           </Link>
           {wo.checklist && (
             <Link to={`/work-orders/${wo.id}/execute`}>
-              <Button type="button" size="sm" variant="primary">
+              <Button type="button" size="sm" variant="primary" className="gap-1.5">
+                <ClipboardCheck className="h-3.5 w-3.5" />
                 {wo.status === 'IN_PROGRESS' ? 'Execute Checklist' : 'View Execution'}
               </Button>
             </Link>
@@ -136,134 +153,180 @@ export function WorkOrderDetailPage() {
 
       {feedbackMsg && <Alert type="success">{feedbackMsg}</Alert>}
       {actionErr && <Alert type="error">{actionErr}</Alert>}
-      {isWorkOrderOverdue(wo.due_at, wo.status) && wo.due_at && (
+      {overdue && wo.due_at && (
         <Alert type="error">{formatOverdueBannerMessage(wo.due_at)}</Alert>
       )}
 
-      {/* Overview Header Card */}
-      <section className="rounded-lg border border-border bg-card p-5 shadow-card">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-          <div className="space-y-1">
+      {/* Overview Hero Card */}
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-card">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/80 pb-4">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-bold text-primary">
+              <span className="rounded-md bg-primary/10 px-2.5 py-0.5 font-mono text-sm font-bold text-primary">
                 {wo.work_order_number}
               </span>
               <WorkOrderStatusBadge status={wo.status} />
-              {isWorkOrderOverdue(wo.due_at, wo.status) && (
-                <span className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
+              {overdue && (
+                <span className="inline-flex items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
                   <AlertTriangle className="h-3 w-3" />
                   OVERDUE
                 </span>
               )}
               <span
                 className={cn(
-                  'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium',
+                  'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-semibold',
                   getPriorityBadgeClass(wo.priority)
                 )}
               >
                 {wo.priority}
               </span>
-              <span className="rounded border border-border bg-muted/50 px-2 py-0.5 font-mono text-[10px] text-foreground">
+              <span className="rounded border border-border bg-muted/50 px-2 py-0.5 font-mono text-[10px] font-medium text-foreground">
                 {formatSourceLabel(wo.source_type)} · {wo.work_type}
               </span>
             </div>
-            <h1 className="font-display text-lg font-semibold tracking-tight text-foreground">
+            <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
               {wo.title}
             </h1>
-            {wo.description && <p className="text-xs text-muted-foreground">{wo.description}</p>}
-          </div>
-
-          <div className="text-right font-mono text-[11px] text-muted-foreground space-y-0.5">
-            <div>Created: {formatDateTime(wo.created_at)}</div>
-            <div>Due: {formatDateTime(wo.due_at)}</div>
-            {wo.completed_at && <div>Completed: {formatDateTime(wo.completed_at)}</div>}
-            {wo.verified_at && <div>Verified: {formatDateTime(wo.verified_at)}</div>}
-            {wo.closed_at && <div>Closed: {formatDateTime(wo.closed_at)}</div>}
-            {wo.cancelled_at && <div>Cancelled: {formatDateTime(wo.cancelled_at)}</div>}
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 text-xs md:grid-cols-3">
-          <div className="rounded-md border border-border bg-muted/30 p-3">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <Wrench className="h-3.5 w-3.5" />
-              Asset
-            </div>
-            <div className="mt-1 font-medium text-foreground">
-              {wo.asset_name || wo.asset_id}
-            </div>
-            {wo.asset_code && (
-              <div className="font-mono text-[11px] text-muted-foreground">{wo.asset_code}</div>
+            {wo.description && (
+              <p className="text-sm text-muted-foreground leading-relaxed">{wo.description}</p>
             )}
           </div>
 
-          <div className="rounded-md border border-border bg-muted/30 p-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="rounded-lg border border-border/80 bg-muted/30 px-3.5 py-2.5 text-right font-mono text-[11px] tabular-nums text-muted-foreground space-y-1">
+            <div>
+              Due:{' '}
+              <strong className={overdue ? 'text-destructive' : 'text-foreground'}>
+                {formatDateTime(wo.due_at)}
+              </strong>
+            </div>
+            <div>Created: {formatDateTime(wo.created_at)}</div>
+            {wo.completed_at && (
+              <div className="text-success">Completed: {formatDateTime(wo.completed_at)}</div>
+            )}
+            {wo.verified_at && (
+              <div className="text-success">Verified: {formatDateTime(wo.verified_at)}</div>
+            )}
+            {wo.closed_at && <div>Closed: {formatDateTime(wo.closed_at)}</div>}
+            {wo.cancelled_at && (
+              <div className="text-destructive">Cancelled: {formatDateTime(wo.cancelled_at)}</div>
+            )}
+          </div>
+        </div>
+
+        {/* Visual Lifecycle Stepper */}
+        <WorkOrderLifecycleStepper
+          status={wo.status}
+          requiresVerification={wo.requires_verification}
+        />
+
+        {/* Structured Metadata Grid */}
+        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border border-border/80 bg-muted/25 p-3.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Wrench className="h-3.5 w-3.5 text-primary" />
+              Machine / Asset
+            </div>
+            <div className="mt-1.5 text-sm font-semibold text-foreground">
+              {wo.asset_name || wo.asset_id}
+            </div>
+            {wo.asset_code && (
+              <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                {wo.asset_code}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-border/80 bg-muted/25 p-3.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {isTeam ? (
+                <Users className="h-3.5 w-3.5 text-primary" />
+              ) : (
+                <User className="h-3.5 w-3.5 text-primary" />
+              )}
               Assigned To
             </div>
-            <div className="mt-1 font-medium text-foreground">
+            <div className="mt-1.5 text-sm font-semibold text-foreground">
               {wo.assignee_name || 'Unassigned'}
             </div>
             {wo.active_assignment && (
-              <div className="font-mono text-[11px] text-muted-foreground">
-                {wo.active_assignment.assignee_type} · Assigned{' '}
+              <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                {wo.active_assignment.assignee_type} ·{' '}
                 {formatDateTime(wo.active_assignment.assigned_at)}
               </div>
             )}
           </div>
 
-          <div className="rounded-md border border-border bg-muted/30 p-3">
+          <div className="rounded-lg border border-border/80 bg-muted/25 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <Layers className="h-3.5 w-3.5" />
-              Verification & Origin
+              <CalendarClock className="h-3.5 w-3.5 text-primary" />
+              Schedule &amp; Policy
             </div>
-            <div className="mt-1 text-foreground">
+            <div className="mt-1.5 text-foreground">
               Verification:{' '}
-              <span className="font-mono font-medium">
+              <span className="font-mono font-semibold">
                 {wo.requires_verification ? 'REQUIRED' : 'NOT REQUIRED'}
               </span>
             </div>
-            {wo.origin?.source_type === 'PM_OCCURRENCE' && (
-              <div className="mt-1 space-y-0.5 font-mono text-[11px] text-muted-foreground">
-                <div>
-                  Occurrence: {occCode || wo.pm_occurrence_id || '—'}
+            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+              Approval: {wo.requires_approval ? (wo.approved_at ? 'APPROVED' : 'PENDING') : 'OFF'}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border/80 bg-muted/25 p-3.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Layers className="h-3.5 w-3.5 text-primary" />
+              Work Origin
+            </div>
+            {wo.origin?.source_type === 'PM_OCCURRENCE' ? (
+              <div className="mt-1.5 space-y-0.5 font-mono text-[11px] text-muted-foreground">
+                <div className="font-semibold text-foreground">
+                  {occCode || wo.pm_occurrence_id || 'PM Occurrence'}
                 </div>
                 {schedCode && <div>Schedule: {schedCode}</div>}
                 {batchCode && <div>Batch: {batchCode}</div>}
                 <Link
                   to="/pm/assignments"
-                  className="mt-1 inline-flex items-center gap-1 text-primary hover:underline"
+                  className="mt-1 inline-flex items-center gap-1 font-sans text-xs font-medium text-primary hover:underline"
                 >
                   <CalendarDays className="h-3 w-3" />
                   View in PM Assignments
                 </Link>
               </div>
+            ) : (
+              <div className="mt-1.5 text-sm font-semibold text-foreground">
+                {formatSourceLabel(wo.source_type)} · {wo.work_type}
+              </div>
             )}
           </div>
         </div>
 
+        {wo.completion_notes && (
+          <div className="rounded-lg border border-success/30 bg-success/[0.04] px-4 py-3 text-xs">
+            <div className="font-semibold text-success">Completion Notes</div>
+            <p className="mt-1 text-foreground">{wo.completion_notes}</p>
+          </div>
+        )}
+
         {wo.cancellation_reason && (
-          <Alert type="warning" className="mt-4">
-            Cancellation Reason: {wo.cancellation_reason}
-          </Alert>
+          <Alert type="warning">Cancellation Reason: {wo.cancellation_reason}</Alert>
         )}
       </section>
 
       {/* Uploaded Execution Evidence Gallery (In-App View + Download) */}
       {uploadedEvidence.length > 0 && (
-        <section className="rounded-lg border border-border bg-card shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
             <div className="flex items-center gap-2">
               <Paperclip className="h-4 w-4 text-primary" />
-              <h2 className="font-display text-sm font-semibold text-foreground">
+              <h2 className="font-display text-sm font-bold tracking-tight text-foreground">
                 Uploaded Execution Evidence
               </h2>
-              <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground tabular-nums">
+              <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
                 {uploadedEvidence.length} file{uploadedEvidence.length === 1 ? '' : 's'}
               </span>
             </div>
             <span className="text-xs text-muted-foreground">
-              Click any item to view inside the app or download the original
+              Click any item to preview inside the app or download the original
             </span>
           </div>
           <div className="p-4">
@@ -278,8 +341,12 @@ export function WorkOrderDetailPage() {
         </section>
       )}
 
-      {/* Checklist & Checkpoint Snapshot (Read-Only) */}
-      <WorkOrderChecklistSnapshotPanel checklist={wo.checklist} />
+      {/* Highlighted Checkpoints & Recorded Answers */}
+      <WorkOrderChecklistSnapshotPanel
+        checklist={wo.checklist}
+        responses={recordedResponses}
+        evidence={uploadedEvidence}
+      />
 
       {/* Persisted Core Lifecycle History */}
       <WorkOrderLifecycleTimeline history={wo.status_history} />

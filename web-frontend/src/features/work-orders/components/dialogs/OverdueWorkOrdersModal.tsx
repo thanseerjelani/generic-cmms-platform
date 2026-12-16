@@ -108,47 +108,51 @@ export function OverdueWorkOrdersModal() {
           </button>
         </div>
 
-        <div className="max-h-[380px] divide-y divide-border overflow-y-auto px-5 py-2">
+        <div className="max-h-[400px] divide-y divide-border overflow-y-auto px-5 py-2">
           {overdueItems.map((wo) => (
             <div
               key={wo.id}
-              className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-primary">
+                  <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
                     {wo.work_order_number}
                   </span>
                   <WorkOrderStatusBadge status={wo.status} />
                   {wo.due_at && (
-                    <span className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-destructive">
-                      <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
                       {formatOverdueAge(wo.due_at)}
                     </span>
                   )}
                 </div>
-                <div className="truncate text-sm font-medium text-foreground">{wo.title}</div>
-                <div className="font-mono text-[11px] text-muted-foreground">
-                  Machine: {wo.asset_name || wo.asset_code || wo.asset_id}
-                  {wo.due_at ? ` · Due ${new Date(wo.due_at).toLocaleString()}` : ''}
+                <div className="truncate text-sm font-bold text-foreground">
+                  {wo.asset_name || wo.asset_code || wo.asset_id}
                 </div>
+                <div className="truncate text-xs text-muted-foreground">{wo.title}</div>
+                {wo.due_at && (
+                  <div className="font-mono text-[11px] text-destructive/90 tabular-nums">
+                    Due {new Date(wo.due_at).toLocaleString()}
+                  </div>
+                )}
               </div>
 
               <Button
                 type="button"
-                size="sm"
-                variant={wo.status === 'IN_PROGRESS' ? 'primary' : 'outline'}
+                size="md"
+                variant="primary"
                 onClick={() => handleOpenWorkOrder(wo)}
-                className="shrink-0 gap-1.5"
+                className="min-h-[44px] w-full shrink-0 gap-1.5 sm:w-auto sm:min-w-[116px]"
               >
                 {wo.status === 'IN_PROGRESS' ? (
                   <>
-                    <Play className="h-3.5 w-3.5" />
+                    <Play className="h-4 w-4" />
                     Continue
                   </>
                 ) : (
                   <>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-4 w-4" />
                     Open
                   </>
                 )}

@@ -42,6 +42,7 @@ class CoreAuthContext(BaseModel):
     is_globally_location_scoped: bool = True
     visibility_scope: Literal["ORG_SCOPED", "ASSIGNED_ONLY"] = "ASSIGNED_ONLY"
     accessible_asset_ids: list[UUID] | None = None
+    archived_asset_ids: list[UUID] = Field(default_factory=list)
 
 
 class CoreCheckpointSnapshot(BaseModel):

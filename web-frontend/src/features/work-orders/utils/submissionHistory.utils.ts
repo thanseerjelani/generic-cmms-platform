@@ -71,18 +71,19 @@ export function submittedDateKey(iso: string): string {
 }
 
 /**
- * Today and past days can show compliance marks.
- * Future days stay open. (No 5 PM cutoff.)
+ * A day is closed once midnight (00:00) of the next day has passed.
+ * Today stays open while unsubmitted; past days are closed.
  */
 export function isDayClosed(dateKey: string, now = new Date()): boolean {
-  return dateKey <= toDateKey(now);
+  return dateKey < toDateKey(now);
 }
 
 /**
  * Admin cell status:
  * - Fully completed = every checkpoint on the asset that day is OK / true
  * - Partial = any checkpoint is no / wrong / incomplete
- * - Not submitted = expected but no submission (includes today)
+ * - Not submitted = expected on a closed (past) day with no submission
+ * - Open = today (while unsubmitted) or future day
  */
 export function deriveCellStatus(
   submissions: WorkOrderSubmissionSummary[],
@@ -100,8 +101,8 @@ export function deriveCellStatus(
   }
 ): SubmissionCellStatus {
   if (opts.isBreakdown) return 'breakdown';
-  if (!isDayClosed(opts.dateKey, opts.now)) return 'open';
   if (submissions.length === 0) {
+    if (!isDayClosed(opts.dateKey, opts.now)) return 'open';
     return opts.expectSubmission === false ? 'open' : 'missing';
   }
 
@@ -134,9 +135,8 @@ export function deriveTechnicianCellStatus(
     conformityByWorkOrderId?: Map<string, 'conforming' | 'non_conforming'>;
   }
 ): SubmissionCellStatus {
-  if (!isDayClosed(opts.dateKey, opts.now)) return 'open';
-
   if (submissions.length === 0) {
+    if (!isDayClosed(opts.dateKey, opts.now)) return 'open';
     return opts.expectSubmission ? 'non_conforming' : 'open';
   }
 
@@ -204,7 +204,7 @@ export function matchesNumericExpected(
   return value === exact;
 }
 
-function matchesTextExpected(
+export function matchesTextExpected(
   value: string,
   expectedValue: string | null | undefined
 ): boolean {

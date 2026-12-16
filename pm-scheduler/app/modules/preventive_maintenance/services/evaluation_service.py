@@ -29,7 +29,6 @@ from app.modules.preventive_maintenance.code_generator import generate_occurrenc
 from app.modules.preventive_maintenance.domain.recurrence import (
     compute_missed_cycle_details,
     compute_next_due_after_skip,
-    compute_next_due_from_completion,
     resolve_rule_grid_anchor_utc,
 )
 from app.modules.preventive_maintenance.enums import (
@@ -570,17 +569,28 @@ class PmEvaluationService:
                 ):
                     sched_rule.last_completed_at = completion_utc
                 sched_rule.last_missed_at = None
-                next_from_completion = compute_next_due_from_completion(
-                    qualifying_completion_at_utc=completion_utc,
-                    interval_value=sched_rule.interval_value,
-                    interval_unit=sched_rule.interval_unit,
-                    tz_name=schedule.timezone,
-                )
+                rule_due_utc = _normalize_utc(occ_rule.rule_due_at)
                 if (
                     sched_rule.next_due_at is None
-                    or next_from_completion > _normalize_utc(sched_rule.next_due_at)
+                    or _normalize_utc(sched_rule.next_due_at) <= rule_due_utc
                 ):
-                    sched_rule.next_due_at = next_from_completion
+                    grid_anchor = resolve_rule_grid_anchor_utc(
+                        effective_start_date=schedule.effective_start_date,
+                        first_due_mode=schedule.first_due_mode,
+                        first_due_at_utc=sched_rule.first_due_at,
+                        last_completed_at_utc=sched_rule.last_completed_at,
+                        rule_due_at_utc=rule_due_utc,
+                        tz_name=schedule.timezone,
+                    )
+                    sched_rule.next_due_at = compute_next_due_after_skip(
+                        rule_due_at_utc=rule_due_utc,
+                        skipped_at_utc=max(completion_utc, rule_due_utc),
+                        interval_value=sched_rule.interval_value,
+                        interval_unit=sched_rule.interval_unit,
+                        tz_name=schedule.timezone,
+                        grid_anchor_utc=grid_anchor,
+                        frequency_type=sched_rule.frequency_type,
+                    )
 
         now_utc = self.clock()
         occurrence.status = OccurrenceStatus.COMPLETED.value
