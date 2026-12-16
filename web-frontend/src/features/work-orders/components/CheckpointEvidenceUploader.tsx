@@ -127,33 +127,36 @@ export function CheckpointEvidenceUploader({
   };
 
   return (
-    <div className="mt-3 rounded-md border border-border/80 bg-muted/20 p-3 space-y-2.5">
+    <div className="rounded-lg border border-border/80 bg-muted/25 p-3 space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
         {policyEntries.map((entry) => {
           const Icon = entry.icon;
           const count = evidence.filter((ev) => ev.evidence_type === entry.type).length;
           const missingReq = entry.policy === 'REQUIRED' && count === 0;
+          const satisfiedReq = entry.policy === 'REQUIRED' && count > 0;
           const inputId = `ev-${checklistTemplateVersionId}-${templateCheckpointId}-${entry.type}`;
 
           return (
-            <div key={entry.type} className="flex items-center gap-1.5">
+            <div key={entry.type} className="flex flex-wrap items-center gap-2">
               <span
                 className={
                   missingReq
-                    ? 'inline-flex items-center gap-1 rounded border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[10px] font-medium text-warning'
-                    : 'inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground'
+                    ? 'inline-flex items-center gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-warning'
+                    : satisfiedReq
+                      ? 'inline-flex items-center gap-1.5 rounded-md border border-success/40 bg-success/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-success'
+                      : 'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 font-mono text-[11px] text-muted-foreground'
                 }
               >
-                <Icon className="h-3 w-3" />
+                <Icon className="h-3.5 w-3.5" />
                 {entry.label}: {entry.policy} ({count})
               </span>
 
               {isEditable && (
                 <label
                   htmlFor={inputId}
-                  className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-primary hover:text-primary transition-colors"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-primary/35 bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm hover:bg-primary hover:text-primary-foreground transition-colors"
                 >
-                  <Upload className="h-3 w-3" />
+                  <Upload className="h-3.5 w-3.5" />
                   Upload {entry.label}
                   <input
                     id={inputId}

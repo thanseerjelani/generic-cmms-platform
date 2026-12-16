@@ -41,28 +41,28 @@ def test_option_a_daily_weekly_and_monthly_preserve_grid_not_skip_timestamp() ->
         tz_name="UTC",
         grid_anchor_utc=anchor,
     )
-    assert next_due == datetime(2026, 7, 1, 0, 0, tzinfo=timezone.utc)
+    assert next_due == datetime(2026, 7, 1, 8, 0, tzinfo=timezone.utc)
     assert next_due != datetime(2026, 7, 15, 14, 30, tzinfo=timezone.utc)
 
-    # Daily skipped overdue by 3 days -> preserves midnight local Asia/Kolkata (+05:30)
+    # Daily skipped overdue by 3 days -> preserves 08:00 AM local Asia/Kolkata (+05:30)
     ist = ZoneInfo("Asia/Kolkata")
     daily_anchor = resolve_rule_grid_anchor_utc(
         effective_start_date=date(2026, 12, 9),
         first_due_mode=FirstDueMode.INTERVAL_AFTER_EFFECTIVE,
-        first_due_at_utc=datetime(2026, 12, 10, 0, 0, tzinfo=ist).astimezone(timezone.utc),
+        first_due_at_utc=datetime(2026, 12, 10, 8, 0, tzinfo=ist).astimezone(timezone.utc),
         last_completed_at_utc=None,
-        rule_due_at_utc=datetime(2026, 12, 10, 0, 0, tzinfo=ist).astimezone(timezone.utc),
+        rule_due_at_utc=datetime(2026, 12, 10, 8, 0, tzinfo=ist).astimezone(timezone.utc),
         tz_name="Asia/Kolkata",
     )
     daily_next = compute_next_due_after_skip(
-        rule_due_at_utc=datetime(2026, 12, 10, 0, 0, tzinfo=ist).astimezone(timezone.utc),
+        rule_due_at_utc=datetime(2026, 12, 10, 8, 0, tzinfo=ist).astimezone(timezone.utc),
         skipped_at_utc=datetime(2026, 12, 13, 16, 45, tzinfo=ist).astimezone(timezone.utc),
         interval_value=1,
         interval_unit=IntervalUnit.DAY,
         tz_name="Asia/Kolkata",
         grid_anchor_utc=daily_anchor,
     )
-    assert daily_next.astimezone(ist) == datetime(2026, 12, 14, 0, 0, tzinfo=ist)
+    assert daily_next.astimezone(ist) == datetime(2026, 12, 14, 8, 0, tzinfo=ist)
 
     # Weekly anchored on Monday 08:00 UTC, skipped Thursday -> next Monday 08:00 UTC
     weekly_due = datetime(2026, 6, 1, 8, 0, tzinfo=timezone.utc)  # Monday
@@ -95,7 +95,7 @@ def test_option_a_month_end_29_30_31_and_leap_year_feb_29_anchoring() -> None:
         tz_name="UTC",
         grid_anchor_utc=anchor_31,
     )
-    assert next_31 == datetime(2026, 3, 31, 0, 0, tzinfo=timezone.utc)
+    assert next_31 == datetime(2026, 3, 31, 8, 0, tzinfo=timezone.utc)
 
     # Skipped April 5 on the same 31st anchor -> April 30 (clamped)
     next_31_apr = compute_next_due_after_skip(
@@ -106,7 +106,7 @@ def test_option_a_month_end_29_30_31_and_leap_year_feb_29_anchoring() -> None:
         tz_name="UTC",
         grid_anchor_utc=anchor_31,
     )
-    assert next_31_apr == datetime(2026, 4, 30, 0, 0, tzinfo=timezone.utc)
+    assert next_31_apr == datetime(2026, 4, 30, 8, 0, tzinfo=timezone.utc)
 
     # 30th monthly anchor: Jan 30 -> Feb 28 -> skipped Mar 2 -> Mar 30
     anchor_30 = datetime(2026, 1, 30, 0, 0, tzinfo=timezone.utc)

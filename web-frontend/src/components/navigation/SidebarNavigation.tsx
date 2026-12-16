@@ -86,16 +86,14 @@ export function SidebarNavigation({
         onClick={onItemClick}
         aria-label={item.title}
         className={({ isActive }) =>
-          `group flex items-center gap-3 rounded-xl transition-all duration-150 ${
-            !sidebarOpen
-              ? 'justify-center px-2 py-2.5'
-              : nested
-                ? 'px-3 py-2'
-                : 'px-3 py-2.5'
-          } ${
-            isActive
-              ? 'bg-primary text-white font-semibold shadow-md'
-              : 'text-slate-200 hover:bg-slate-800/80 hover:text-white font-medium'
+          `group flex items-center gap-3 rounded-xl transition-all duration-150 ${!sidebarOpen
+            ? 'justify-center px-2 py-2.5'
+            : nested
+              ? 'px-3 py-2'
+              : 'px-3 py-2.5'
+          } ${isActive
+            ? 'bg-primary text-white font-semibold shadow-md'
+            : 'text-slate-200 hover:bg-slate-800/80 hover:text-white font-medium'
           }`
         }
       >
@@ -103,16 +101,14 @@ export function SidebarNavigation({
           <>
             <div className="relative shrink-0">
               <Icon
-                className={`${nested ? 'h-4 w-4' : 'h-4.5 w-4.5'} shrink-0 transition-transform group-hover:scale-110 ${
-                  isActive ? 'text-white' : 'text-slate-400 group-hover:text-white'
-                }`}
+                className={`${nested ? 'h-4 w-4' : 'h-4.5 w-4.5'} shrink-0 transition-transform group-hover:scale-110 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-white'
+                  }`}
               />
             </div>
             {sidebarOpen && (
               <span
-                className={`truncate font-medium tracking-tight ${
-                  nested ? 'text-xs' : 'text-sm'
-                }`}
+                className={`truncate font-medium tracking-tight ${nested ? 'text-xs' : 'text-sm'
+                  }`}
               >
                 {item.title}
               </span>
@@ -157,32 +153,28 @@ export function SidebarNavigation({
           type="button"
           onClick={() => toggleMenu(item.id)}
           aria-expanded={isOpen}
-          className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all duration-150 ${
-            childActive && !isOpen
-              ? 'bg-slate-800/60 text-white font-semibold'
-              : 'text-slate-200 hover:bg-slate-800/80 hover:text-white font-medium'
-          }`}
+          className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all duration-150 ${childActive && !isOpen
+            ? 'bg-slate-800/60 text-white font-semibold'
+            : 'text-slate-200 hover:bg-slate-800/80 hover:text-white font-medium'
+            }`}
         >
           <Icon
-            className={`h-4.5 w-4.5 shrink-0 transition-colors ${
-              childActive ? 'text-white' : 'text-slate-400 group-hover:text-white'
-            }`}
+            className={`h-4.5 w-4.5 shrink-0 transition-colors ${childActive ? 'text-white' : 'text-slate-400 group-hover:text-white'
+              }`}
           />
           <span className="flex-1 truncate text-sm font-medium tracking-tight">{item.title}</span>
           <ChevronRight
-            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
-              isOpen ? 'rotate-90 text-slate-200' : ''
-            }`}
+            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-90 text-slate-200' : ''
+              }`}
           />
         </button>
 
         <div
           aria-hidden={!isOpen}
-          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-            isOpen
-              ? 'grid-rows-[1fr] opacity-100'
-              : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
-          }`}
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isOpen
+            ? 'grid-rows-[1fr] opacity-100'
+            : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
+            }`}
         >
           <div className="overflow-hidden">
             <div className="relative ml-4 space-y-0.5 border-l border-slate-700/80 pl-2 pt-0.5">
@@ -219,9 +211,8 @@ export function SidebarNavigation({
                       {items.length}
                     </span>
                     <ChevronRight
-                      className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${
-                        plannedOpen ? 'rotate-90 text-slate-200' : ''
-                      }`}
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-200 ${plannedOpen ? 'rotate-90 text-slate-200' : ''
+                        }`}
                     />
                   </div>
                 </button>
@@ -236,9 +227,8 @@ export function SidebarNavigation({
                     const label = `${item.title}${item.badge ? ` (${item.badge})` : ''}`;
                     const plannedItem = (
                       <div
-                        className={`flex items-center gap-3 rounded-lg px-2.5 py-1.5 cursor-not-allowed opacity-50 ${
-                          !sidebarOpen ? 'justify-center' : ''
-                        }`}
+                        className={`flex items-center gap-3 rounded-lg px-2.5 py-1.5 cursor-not-allowed opacity-50 ${!sidebarOpen ? 'justify-center' : ''
+                          }`}
                         aria-label={label}
                       >
                         <Icon className="h-4 w-4 shrink-0 text-slate-400" />

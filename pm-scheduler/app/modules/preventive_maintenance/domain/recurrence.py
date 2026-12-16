@@ -35,6 +35,7 @@ from app.modules.preventive_maintenance.exceptions import (
 MIN_INTERVAL_VALUE: int = 1
 MAX_INTERVAL_VALUE: int = 9999
 _MAX_CORRECTION_STEPS: int = 4
+DEFAULT_PM_GENERATION_TIME: time = time(8, 0, 0)
 
 
 def validate_iana_timezone(tz_name: str) -> ZoneInfo:
@@ -191,8 +192,10 @@ def compute_first_due_at(
     """Compute initial ``first_due_at`` UTC instant anchored to ``effective_start_date``.
 
     All active checkpoint rules start on ``effective_start_date`` at local
-    ``00:00:00`` in ``tz_name`` (converted to UTC). If ``effective_start_date``
-    is today or in the past, the rule is immediately eligible upon activation.
+    ``08:00:00`` in ``tz_name`` (converted to UTC) so daily morning PM Work
+    Orders generate before the shop-floor shift begins. If ``effective_start_date``
+    is today or in the past (and current local time is >= 08:00), the rule is
+    immediately eligible upon activation.
     """
     if isinstance(effective_start_date, datetime) or not isinstance(effective_start_date, date):
         raise RecurrenceCalculationError("effective_start_date must be a calendar date.")
@@ -215,7 +218,7 @@ def compute_first_due_at(
             "Allowed: INTERVAL_AFTER_EFFECTIVE, IMMEDIATE."
         ) from exc
 
-    anchor_naive = datetime.combine(effective_start_date, time(0, 0, 0))
+    anchor_naive = datetime.combine(effective_start_date, DEFAULT_PM_GENERATION_TIME)
     return _resolve_local_wall_to_utc(anchor_naive, tz)
 
 
@@ -360,31 +363,20 @@ def resolve_rule_grid_anchor_utc(
 ) -> datetime:
     """Resolve the authoritative schedule grid anchor for Option A cadence preservation.
 
-    Priority:
-    1. ``last_completed_at_utc`` when the rule has previously completed (rolling completion
-       establishes the active cadence anchor, preserving month-end / leap-day day-of-month).
-    2. Local ``00:00:00`` of ``effective_start_date`` in ``tz_name`` when
-       ``first_due_mode == INTERVAL_AFTER_EFFECTIVE`` (preserving e.g. 29th/30th/31st or
-       Feb 29 anchors across clamped months/years).
-    3. ``first_due_at_utc`` (for ``IMMEDIATE`` mode) or ``rule_due_at_utc`` as fallback.
+    Anchors the cadence grid at local ``08:00:00`` of ``effective_start_date``
+    in ``tz_name`` (preserving e.g. 29th/30th/31st or Feb 29 anchors across
+    clamped months/years and keeping daily/weekly generation at 08:00 AM
+    regardless of when a technician completes a Work Order).
     """
     rule_due_norm = _require_aware_utc(rule_due_at_utc, "rule_due_at_utc")
-    if last_completed_at_utc is not None:
-        return _require_aware_utc(last_completed_at_utc, "last_completed_at_utc")
+    _ = first_due_mode
+    _ = first_due_at_utc
+    _ = last_completed_at_utc
+    _ = rule_due_norm
 
-    mode = (
-        first_due_mode
-        if isinstance(first_due_mode, FirstDueMode)
-        else FirstDueMode(str(first_due_mode))
-    )
-    if mode == FirstDueMode.INTERVAL_AFTER_EFFECTIVE:
-        tz = validate_iana_timezone(tz_name)
-        anchor_naive = datetime.combine(effective_start_date, time(0, 0, 0))
-        return _resolve_local_wall_to_utc(anchor_naive, tz)
-
-    if first_due_at_utc is not None:
-        return _require_aware_utc(first_due_at_utc, "first_due_at_utc")
-    return rule_due_norm
+    tz = validate_iana_timezone(tz_name)
+    anchor_naive = datetime.combine(effective_start_date, DEFAULT_PM_GENERATION_TIME)
+    return _resolve_local_wall_to_utc(anchor_naive, tz)
 
 
 def compute_next_due_after_skip(

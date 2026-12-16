@@ -2,18 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   Play,
   RotateCcw,
   Save,
   Send,
+  ShieldCheck,
+  User,
+  Wrench,
 } from 'lucide-react';
 import { Link, useBeforeUnload, useParams } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { ChecklistExecutionSection } from '../components/ChecklistExecutionSection';
 import type { LocalCheckpointDraft } from '../components/CheckpointResponseControl';
@@ -35,6 +40,7 @@ import type {
 import {
   formatDateTime,
   formatOverdueBannerMessage,
+  formatSourceLabel,
   getPriorityBadgeClass,
   isWorkOrderOverdue,
 } from '../utils/workOrderStatus';
@@ -63,6 +69,7 @@ export function WorkOrderExecutionPage() {
   const [submitMissing, setSubmitMissing] = useState<MissingCheckpointItem[]>([]);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [completionNotes, setCompletionNotes] = useState('');
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
 
   const data = execQuery.data;
   const wo = data?.work_order;
@@ -112,6 +119,7 @@ export function WorkOrderExecutionPage() {
     setErrorMsg(null);
     setConflictBanner(null);
     setSubmitMissing([]);
+    setHighlightedKey(null);
   }, [workOrderId]);
 
   const handleDraftChange = (key: string, patch: Partial<LocalCheckpointDraft>) => {
@@ -257,15 +265,20 @@ export function WorkOrderExecutionPage() {
   };
 
   const handleJumpToCheckpoint = (versionId: string, checkpointId: string) => {
+    const key = checkpointKey(versionId, checkpointId);
+    setHighlightedKey(key);
     const el = document.getElementById(`cp-${versionId}-${checkpointId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+    window.setTimeout(() => {
+      setHighlightedKey((current) => (current === key ? null : current));
+    }, 2200);
   };
 
   if (execQuery.isLoading) {
     return (
-      <div className="rounded-lg border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-card">
+      <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground shadow-card">
         Loading Work Order execution workspace...
       </div>
     );
@@ -293,12 +306,22 @@ export function WorkOrderExecutionPage() {
     );
   }
 
-  const effectiveMissing = submitMissing.length > 0 ? submitMissing : data.completeness.missing_items;
+  const effectiveMissing =
+    submitMissing.length > 0 ? submitMissing : data.completeness.missing_items;
+  const overdue = isWorkOrderOverdue(wo.due_at, wo.status);
+  const canStartNow =
+    (wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
+    canStart &&
+    (!wo.requires_approval || Boolean(wo.approved_at));
+  const needsApproval =
+    (wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
+    wo.requires_approval &&
+    !wo.approved_at;
 
   return (
-    <div className="space-y-4">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={cn('space-y-4', isEditable && 'pb-24')}>
+      {/* Top Navigation & Start/Resume Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-card">
         <div className="flex flex-wrap items-center gap-2">
           <Link to="/">
             <Button type="button" variant="outline" size="sm">
@@ -314,45 +337,43 @@ export function WorkOrderExecutionPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
-            wo.requires_approval &&
-            !wo.approved_at && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
-                Approval Needed
-              </span>
-            )}
-          {(wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
-            canStart &&
-            (!wo.requires_approval || wo.approved_at) && (
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                isLoading={actionMutation.isPending}
-                onClick={async () => {
-                  setErrorMsg(null);
-                  try {
-                    await actionMutation.mutateAsync({ workOrderId: wo.id, action: 'start' });
-                    setFeedbackMsg('Work Order started.');
-                  } catch (err: unknown) {
-                    setErrorMsg(
-                      (err as { response?: { data?: { message?: string } } })?.response?.data
-                        ?.message || 'Unable to start Work Order.'
-                    );
-                  }
-                }}
-              >
-                <Play className="mr-1.5 h-3.5 w-3.5" />
-                Start Work
-              </Button>
-            )}
+          {needsApproval && (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+              Approval Needed
+            </span>
+          )}
+          {canStartNow && (
+            <Button
+              type="button"
+              size="md"
+              variant="primary"
+              isLoading={actionMutation.isPending}
+              className="min-h-[42px] gap-1.5 px-5 font-semibold"
+              onClick={async () => {
+                setErrorMsg(null);
+                try {
+                  await actionMutation.mutateAsync({ workOrderId: wo.id, action: 'start' });
+                  setFeedbackMsg('Work Order started.');
+                } catch (err: unknown) {
+                  setErrorMsg(
+                    (err as { response?: { data?: { message?: string } } })?.response?.data
+                      ?.message || 'Unable to start Work Order.'
+                  );
+                }
+              }}
+            >
+              <Play className="h-4 w-4" />
+              Start Work
+            </Button>
+          )}
 
           {wo.status === 'ON_HOLD' && canStart && (
             <Button
               type="button"
-              size="sm"
-              variant="primary"
+              size="md"
+              variant="warning"
               isLoading={actionMutation.isPending}
+              className="min-h-[42px] gap-1.5 px-5 font-semibold"
               onClick={async () => {
                 setErrorMsg(null);
                 try {
@@ -366,34 +387,9 @@ export function WorkOrderExecutionPage() {
                 }
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4" />
               Resume Work
             </Button>
-          )}
-
-          {isEditable && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                isLoading={saveMutation.isPending}
-                onClick={() => void handleSaveDraft(false)}
-              >
-                <Save className="mr-1.5 h-3.5 w-3.5" />
-                Save Draft{hasDirtyChanges ? ' *' : ''}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                isLoading={submitMutation.isPending}
-                onClick={() => setConfirmSubmitOpen(true)}
-              >
-                <Send className="mr-1.5 h-3.5 w-3.5" />
-                Submit &amp; Complete
-              </Button>
-            </>
           )}
         </div>
       </div>
@@ -402,80 +398,92 @@ export function WorkOrderExecutionPage() {
       {conflictBanner && <Alert type="warning">{conflictBanner}</Alert>}
       {errorMsg && <Alert type="error">{errorMsg}</Alert>}
 
-      {/* Machine & Work Order Context Header */}
-      <section className="rounded-lg border border-border bg-card p-5 shadow-card space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-          <div className="space-y-1">
+      {/* Machine-First Execution Context Card */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-card space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/80 pb-4">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-bold text-primary">
+              <span className="rounded-md bg-primary/10 px-2.5 py-0.5 font-mono text-sm font-bold text-primary">
                 {wo.work_order_number}
               </span>
               <WorkOrderStatusBadge status={wo.status} />
-              {isWorkOrderOverdue(wo.due_at, wo.status) && (
-                <span className="inline-flex items-center gap-1 rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
+              {overdue && (
+                <span className="inline-flex items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-destructive">
                   <AlertTriangle className="h-3 w-3" />
                   OVERDUE
                 </span>
               )}
               <span
-                className={`inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${getPriorityBadgeClass(
-                  wo.priority
-                )}`}
+                className={cn(
+                  'inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-semibold',
+                  getPriorityBadgeClass(wo.priority)
+                )}
               >
                 {wo.priority}
               </span>
-              <span className="rounded border border-border bg-muted/50 px-2 py-0.5 font-mono text-[10px] text-foreground">
-                {wo.source_type} · {wo.work_type}
+              <span className="rounded border border-border bg-muted/50 px-2 py-0.5 font-mono text-[10px] font-medium text-foreground">
+                {formatSourceLabel(wo.source_type)} · {wo.work_type}
               </span>
             </div>
-            <h1 className="font-display text-lg font-semibold tracking-tight text-foreground">
-              {wo.title}
-            </h1>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Wrench className="h-5 w-5 shrink-0 text-primary" />
+              <h1 className="font-display text-xl font-bold tracking-tight text-foreground">
+                {wo.asset_name || wo.asset_id}
+              </h1>
+              {wo.asset_code && (
+                <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
+                  {wo.asset_code}
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">{wo.title}</p>
           </div>
-          <div className="text-right font-mono text-[11px] text-muted-foreground space-y-0.5">
-            <div>Due: {formatDateTime(wo.due_at)}</div>
+
+          <div className="rounded-lg border border-border/80 bg-muted/30 px-3.5 py-2.5 text-right font-mono text-[11px] tabular-nums text-muted-foreground space-y-1">
+            <div className="flex items-center justify-end gap-1.5">
+              <CalendarClock className="h-3.5 w-3.5" />
+              Due:{' '}
+              <strong className={overdue ? 'text-destructive' : 'text-foreground'}>
+                {formatDateTime(wo.due_at)}
+              </strong>
+            </div>
             <div>Scheduled: {formatDateTime(wo.scheduled_start_at)}</div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
-          <div className="rounded-md border border-border bg-muted/30 p-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Machine / Asset
-            </div>
-            <div className="mt-1 font-semibold text-foreground">
-              {wo.asset_name || wo.asset_id}
-            </div>
-            {wo.asset_code && (
-              <div className="font-mono text-[11px] text-muted-foreground">{wo.asset_code}</div>
-            )}
-          </div>
-
-          <div className="rounded-md border border-border bg-muted/30 p-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Assigned To
-            </div>
-            <div className="mt-1 font-semibold text-foreground">
-              {wo.assignee_name || user?.full_name || 'Assigned'}
-            </div>
-            {wo.active_assignment && (
-              <div className="font-mono text-[11px] text-muted-foreground">
-                {wo.active_assignment.assignee_type}
+        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+          <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-muted/25 p-3">
+            <User className="h-4 w-4 shrink-0 text-primary" />
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Assigned To
               </div>
-            )}
+              <div className="mt-0.5 text-sm font-semibold text-foreground">
+                {wo.assignee_name || user?.full_name || 'Assigned'}
+                {wo.active_assignment && (
+                  <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">
+                    ({wo.active_assignment.assignee_type})
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="rounded-md border border-border bg-muted/30 p-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Verification Policy
-            </div>
-            <div className="mt-1 font-mono font-semibold text-foreground">
-              {wo.requires_verification ? 'REQUIRED (Supervisor)' : 'NOT REQUIRED'}
+          <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-muted/25 p-3">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Verification Policy
+              </div>
+              <div className="mt-0.5 font-mono text-xs font-semibold text-foreground">
+                {wo.requires_verification ? 'REQUIRED (Supervisor)' : 'NOT REQUIRED'}
+              </div>
             </div>
           </div>
         </div>
 
-        {isWorkOrderOverdue(wo.due_at, wo.status) && wo.due_at && (
+        {overdue && wo.due_at && (
           <Alert type="error">{formatOverdueBannerMessage(wo.due_at)}</Alert>
         )}
 
@@ -484,19 +492,17 @@ export function WorkOrderExecutionPage() {
             type={
               wo.status === 'COMPLETED' || wo.status === 'VERIFIED' || wo.status === 'CLOSED'
                 ? 'success'
-                : (wo.status === 'OPEN' || wo.status === 'ASSIGNED') &&
-                    wo.requires_approval &&
-                    !wo.approved_at
+                : needsApproval
                   ? 'warning'
                   : 'info'
             }
           >
             {wo.status === 'OPEN' || wo.status === 'ASSIGNED'
-              ? wo.requires_approval && !wo.approved_at
+              ? needsApproval
                 ? 'Approval needed: a Manager or Supervisor must approve this Work Order before execution can start.'
-                : 'Read-only preview: click Start Work to begin entering checkpoint responses and uploading evidence.'
+                : 'Read-only preview: click Start Work above to begin entering checkpoint responses and uploading evidence.'
               : wo.status === 'ON_HOLD'
-                ? 'Work Order is ON HOLD. Resume Work to continue checkpoint execution.'
+                ? 'Work Order is ON HOLD. Resume Work above to continue checkpoint execution.'
                 : `Work Order is ${wo.status}. Execution responses and evidence are locked read-only.`}
           </Alert>
         )}
@@ -508,7 +514,7 @@ export function WorkOrderExecutionPage() {
         onJumpToCheckpoint={handleJumpToCheckpoint}
       />
 
-      {/* Multi-Checklist Grouped Execution */}
+      {/* Multi-Checklist Grouped Highlighted Checkpoints */}
       {checklist ? (
         <ChecklistExecutionSection
           workOrderId={wo.id}
@@ -518,12 +524,13 @@ export function WorkOrderExecutionPage() {
           evidenceByKey={evidenceByKey}
           missingItems={effectiveMissing}
           isEditable={isEditable}
+          highlightedCheckpointKey={highlightedKey}
           onDraftChange={handleDraftChange}
         />
       ) : (
-        <section className="rounded-lg border border-border bg-card p-6 text-center shadow-card">
-          <ClipboardCheck className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-          <div className="text-sm font-medium text-foreground">
+        <section className="rounded-xl border border-border bg-card p-8 text-center shadow-card">
+          <ClipboardCheck className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+          <div className="text-sm font-semibold text-foreground">
             Manual Work Order (No Checklist Attached)
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -534,6 +541,62 @@ export function WorkOrderExecutionPage() {
 
       {/* Lifecycle History */}
       <WorkOrderLifecycleTimeline history={wo.status_history} />
+
+      {/* Sticky Shop-Floor Execution Dock (Save Draft & Submit & Complete) */}
+      {isEditable && (
+        <div className="sticky bottom-3 z-20 rounded-xl border border-border bg-card/95 p-3.5 shadow-card-elevated backdrop-blur">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5 text-xs">
+              {data.completeness.ready_for_submission ? (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-success">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  All required checkpoints ready — tap Submit &amp; Complete
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <ClipboardCheck className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="font-mono tabular-nums">
+                    <strong className="text-foreground">
+                      {data.completeness.required_answered}/{data.completeness.required_checkpoints}
+                    </strong>{' '}
+                    required saved
+                  </span>
+                  {hasDirtyChanges && (
+                    <span className="rounded bg-warning/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-warning">
+                      Unsaved changes
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                size="md"
+                variant="outline"
+                isLoading={saveMutation.isPending}
+                onClick={() => void handleSaveDraft(false)}
+                className="min-h-[44px] flex-1 gap-1.5 sm:flex-none"
+              >
+                <Save className="h-4 w-4" />
+                Save Draft{hasDirtyChanges ? ' *' : ''}
+              </Button>
+              <Button
+                type="button"
+                size="md"
+                variant="primary"
+                isLoading={submitMutation.isPending}
+                onClick={() => setConfirmSubmitOpen(true)}
+                className="min-h-[44px] flex-1 gap-1.5 px-5 font-semibold sm:flex-none"
+              >
+                <Send className="h-4 w-4" />
+                Submit &amp; Complete
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Submit Confirmation Dialog */}
       <ConfirmDialog
@@ -555,7 +618,7 @@ export function WorkOrderExecutionPage() {
             value={completionNotes}
             onChange={(e) => setCompletionNotes(e.target.value)}
             placeholder="Summarize maintenance observations..."
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
           {!data.completeness.ready_for_submission && (
             <div className="flex items-center gap-1.5 text-[11px] text-warning">

@@ -1,4 +1,14 @@
 import { useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Lock,
+  PauseCircle,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
@@ -113,6 +123,7 @@ export function WorkOrderActionBar({
               })
             }
           >
+            <Check className="mr-1.5 h-3.5 w-3.5" />
             Approve
           </Button>
         )}
@@ -124,6 +135,7 @@ export function WorkOrderActionBar({
             isLoading={mutation.isPending}
             onClick={() => void execute('start')}
           >
+            <Play className="mr-1.5 h-3.5 w-3.5" />
             Start
           </Button>
         )}
@@ -135,6 +147,7 @@ export function WorkOrderActionBar({
             isLoading={mutation.isPending}
             onClick={() => void execute('resume')}
           >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             Resume
           </Button>
         )}
@@ -153,6 +166,7 @@ export function WorkOrderActionBar({
               });
             }}
           >
+            <PauseCircle className="mr-1.5 h-3.5 w-3.5" />
             Hold
           </Button>
         )}
@@ -171,6 +185,7 @@ export function WorkOrderActionBar({
               })
             }
           >
+            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
             Complete
           </Button>
         )}
@@ -189,6 +204,7 @@ export function WorkOrderActionBar({
               })
             }
           >
+            <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
             Verify
           </Button>
         )}
@@ -207,6 +223,7 @@ export function WorkOrderActionBar({
               })
             }
           >
+            <Lock className="mr-1.5 h-3.5 w-3.5" />
             Close
           </Button>
         )}
@@ -225,6 +242,7 @@ export function WorkOrderActionBar({
               });
             }}
           >
+            <XCircle className="mr-1.5 h-3.5 w-3.5" />
             Cancel
           </Button>
         )}
