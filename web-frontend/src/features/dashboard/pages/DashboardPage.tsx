@@ -32,24 +32,18 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-5 sm:space-y-6 animate-fade-in">
       {/* Slim Command Header */}
-      <div className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-3 border-b border-border/70 pb-4 sm:items-center">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            <h1 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-2xl">
               Welcome back, {user?.full_name ?? 'Operator'}
             </h1>
             {!isTechnicianOnly && (
-              <>
-                <span className="inline-flex items-center rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
-                  {roleSummary}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-success/30 bg-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-success">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                  Online
-                </span>
-              </>
+              <span className="inline-flex items-center rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                {roleSummary}
+              </span>
             )}
           </div>
           {isTechnicianOnly ? (
@@ -70,10 +64,11 @@ export function DashboardPage() {
           variant="outline"
           size={isTechnicianOnly ? 'md' : 'sm'}
           onClick={() => void refreshDashboard()}
-          className="self-start sm:self-auto"
+          aria-label="Refresh"
+          title="Refresh dashboard"
+          className="h-9 w-9 shrink-0 p-0"
         >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-          Refresh
+          <RefreshCw className="h-4 w-4" />
         </Button>
       </div>
 

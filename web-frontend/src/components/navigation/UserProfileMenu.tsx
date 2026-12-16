@@ -56,7 +56,7 @@ export function UserProfileMenu({ user, onLogout }: UserProfileMenuProps) {
           aria-haspopup="menu"
           aria-expanded={isOpen}
           aria-label="User account menu"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors dark:text-slate-200"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors dark:text-slate-200 sm:h-10 sm:w-10"
         >
           <UserIcon className="h-5 w-5" strokeWidth={1.75} />
         </button>

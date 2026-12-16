@@ -113,9 +113,10 @@ function GroupMetricSelector({
         aria-expanded={selectorOpen}
         aria-haspopup="dialog"
         data-testid={`overview-metrics-selector-btn-${groupId}`}
-        className="h-7 px-2.5 font-mono text-[11px] tabular-nums"
+        aria-label={`Customize ${groupLabel}`}
+        className="h-7 shrink-0 px-2.5 text-[11px] font-medium"
       >
-        {selectedIds.length} metrics
+        Customize
       </Button>
 
       {selectorOpen && (
@@ -123,7 +124,7 @@ function GroupMetricSelector({
           role="dialog"
           aria-label={`Select KPI cards for ${groupLabel}`}
           data-testid={`overview-metrics-selector-popover-${groupId}`}
-          className="absolute right-0 top-full z-30 mt-2 w-72 animate-fade-in-fast rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-card-elevated"
+          className="absolute right-0 top-full z-30 mt-2 w-[min(18rem,calc(100vw-2rem))] animate-fade-in-fast rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-card-elevated"
         >
           <div className="mb-1 flex items-center justify-between border-b border-border px-2 py-1.5">
             <span className="text-xs font-semibold text-foreground">
@@ -141,7 +142,7 @@ function GroupMetricSelector({
             )}
           </div>
 
-          <div className="max-h-72 space-y-0.5 overflow-y-auto">
+          <div className="max-h-[min(18rem,60vh)] space-y-0.5 overflow-y-auto">
             {availableCards.map((card) => {
               const checked = selectedIds.includes(card.id);
               return (
@@ -278,7 +279,7 @@ export function GroupedOverviewSection({
 
         {resolvedGroups.length > 1 && (
           <div
-            className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-1"
+            className="flex w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted/40 p-1 sm:w-auto sm:inline-flex"
             role="tablist"
             aria-label="Overview metric groups"
           >
@@ -288,7 +289,7 @@ export function GroupedOverviewSection({
               aria-selected={selectedGroupId === 'ALL'}
               onClick={() => setSelectedGroupId('ALL')}
               className={cn(
-                'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                'min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0',
                 selectedGroupId === 'ALL'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
@@ -304,7 +305,7 @@ export function GroupedOverviewSection({
                 aria-selected={selectedGroupId === group.id}
                 onClick={() => setSelectedGroupId(group.id)}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                  'min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0',
                   selectedGroupId === group.id
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -321,8 +322,9 @@ export function GroupedOverviewSection({
         {displayedGroups.map((group) => (
           <div key={group.id} className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {group.label}
+              <h3 className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">
+                <span className="sm:hidden">{group.shortLabel}</span>
+                <span className="hidden sm:inline">{group.label}</span>
               </h3>
 
               <GroupMetricSelector
@@ -336,7 +338,7 @@ export function GroupedOverviewSection({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4 xl:grid-cols-5 lg:gap-4">
               {group.visibleCards.map((card) => (
                 <OverviewStatCard
                   key={card.id}

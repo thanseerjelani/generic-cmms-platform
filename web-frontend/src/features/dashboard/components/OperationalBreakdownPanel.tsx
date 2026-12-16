@@ -86,14 +86,14 @@ export function OperationalBreakdownPanel({
   ];
 
   return (
-    <div className="rounded-lg border border-foreground/25 dark:border-border bg-card p-5 shadow-card-hover dark:shadow-card">
+    <div className="rounded-lg border border-foreground/25 dark:border-border bg-card p-4 shadow-card-hover dark:shadow-card sm:p-5">
       {/* Header + Segmented Toggle */}
       <div className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
             <BarChart3 className="h-4 w-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-sm font-semibold text-foreground">Operational Stats</h3>
             <p className="text-xs text-muted-foreground">
               Work order priority &amp; trigger mix, asset criticality, and open items needing action
@@ -102,7 +102,7 @@ export function OperationalBreakdownPanel({
         </div>
 
         <div
-          className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-1"
+          className="flex w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted/40 p-1 sm:w-auto sm:inline-flex"
           role="tablist"
           aria-label="Operational breakdown view"
         >
@@ -116,7 +116,7 @@ export function OperationalBreakdownPanel({
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  'min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0',
                   activeTab === tab.id
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -131,12 +131,12 @@ export function OperationalBreakdownPanel({
       {/* Tab Body */}
       <div className="mt-4">
         {activeTab === 'METRICS' && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
             {ops.canReadWorkOrders && (
-              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-4">
-                <div className="flex items-center justify-between">
+              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    <ClipboardList className="h-3.5 w-3.5 text-primary" />
+                    <ClipboardList className="h-3.5 w-3.5 shrink-0 text-primary" />
                     <span>Active Work Orders by Priority</span>
                   </div>
                   <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -174,15 +174,15 @@ export function OperationalBreakdownPanel({
             )}
 
             {showAssetsTab && ops.canReadAssets && (
-              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-4">
-                <div className="flex items-center justify-between">
+              <div className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    <Wrench className="h-3.5 w-3.5 text-warning" />
+                    <Wrench className="h-3.5 w-3.5 shrink-0 text-warning" />
                     <span>Assets by Criticality</span>
                   </div>
                   <Link
                     to="/locations/isometric"
-                    className="text-xs font-medium text-primary hover:underline"
+                    className="whitespace-nowrap text-xs font-medium text-primary hover:underline"
                   >
                     Open Floor View →
                   </Link>
@@ -315,11 +315,11 @@ export function OperationalBreakdownPanel({
                     <Link
                       key={asset.id}
                       to={`/assets/${asset.id}`}
-                      className="flex items-center justify-between gap-3 py-2.5 text-xs transition-colors hover:bg-muted/30"
+                      className="flex flex-col gap-2 py-3 text-xs transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-primary">
+                          <span className="shrink-0 font-mono font-bold text-primary">
                             {asset.asset_code}
                           </span>
                           <span className="truncate font-medium text-foreground">{asset.name}</span>
@@ -331,7 +331,7 @@ export function OperationalBreakdownPanel({
                       </div>
                       <span
                         className={cn(
-                          'rounded border px-2 py-0.5 font-mono text-[10px] font-semibold',
+                          'self-start whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[10px] font-semibold sm:self-auto',
                           isMaint
                             ? 'border-warning/30 bg-warning/10 text-warning'
                             : 'border-border bg-muted text-muted-foreground'

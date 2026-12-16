@@ -296,7 +296,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
       ) : (
         <>
           {/* Large, Touch-Friendly Shop-Floor KPI Tiles */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             <button
               type="button"
               onClick={() => {
@@ -417,9 +417,9 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
 
           {/* Simplified Filter & Queue Switcher Bar */}
           <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-card">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div
-                className="flex flex-wrap items-center gap-1"
+                className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:pb-0"
                 role="tablist"
                 aria-label="Technician queue views"
               >
@@ -436,7 +436,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
                         setPage(1);
                       }}
                       className={cn(
-                        'min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all',
+                        'min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all sm:min-h-[38px]',
                         active
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -447,7 +447,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
                   );
                 })}
               </div>
-              <span className="rounded-md bg-muted/60 px-2.5 py-1 font-mono text-xs tabular-nums text-muted-foreground">
+              <span className="self-start rounded-md bg-muted/60 px-2.5 py-1 font-mono text-xs tabular-nums text-muted-foreground sm:self-auto">
                 Showing <strong className="text-foreground">{total}</strong>{' '}
                 {total === 1 ? 'task' : 'tasks'}
               </span>
@@ -635,7 +635,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
                     </div>
 
                     {/* Single Big Tactile Primary CTA */}
-                    <div className="flex shrink-0 items-center sm:pl-4">
+                    <div className="flex w-full shrink-0 items-center sm:w-auto sm:pl-4">
                       <Button
                         type="button"
                         size="lg"
@@ -643,7 +643,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
                         isLoading={pendingWoId === wo.id}
                         disabled={pendingWoId !== null && pendingWoId !== wo.id}
                         onClick={() => void handlePrimaryAction(wo)}
-                        className="min-h-[48px] w-full gap-2 px-5 text-sm font-semibold sm:w-auto sm:min-w-[152px]"
+                        className="min-h-[48px] w-full justify-center gap-2 px-5 text-sm font-semibold sm:w-auto sm:min-w-[152px]"
                       >
                         {actionCfg.content}
                       </Button>

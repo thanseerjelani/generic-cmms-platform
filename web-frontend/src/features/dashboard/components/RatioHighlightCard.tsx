@@ -36,31 +36,33 @@ export function RatioHighlightCard({
     <>
       <div
         className={cn(
-          'flex h-10 w-10 items-center justify-center rounded-lg border',
+          'flex h-9 w-9 items-center justify-center rounded-lg border sm:h-10 sm:w-10',
           ICON_TONE_CLASSES[tone]
         )}
       >
-        <Icon className="h-5 w-5" />
+        <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
       </div>
 
-      <div className="mt-4 text-sm font-medium text-muted-foreground">{title}</div>
+      <div className="mt-3 text-xs font-medium text-muted-foreground sm:mt-4 sm:text-sm">
+        {title}
+      </div>
 
       <div className="mt-1">
         {isLoading ? (
-          <span className="inline-block h-8 w-20 rounded bg-muted animate-pulse" />
+          <span className="inline-block h-7 w-16 rounded bg-muted animate-pulse sm:h-8 sm:w-20" />
         ) : (
-          <span className="font-mono text-3xl font-bold tracking-tight tabular-nums text-foreground">
+          <span className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
             {value}
           </span>
         )}
       </div>
 
-      <p className="mt-1.5 text-xs text-muted-foreground">{subtitle}</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{subtitle}</p>
     </>
   );
 
   const baseClass =
-    'flex flex-col rounded-lg border border-foreground/25 dark:border-border bg-card p-5 shadow-card-hover dark:shadow-card transition-all';
+    'flex flex-col rounded-lg border border-foreground/25 dark:border-border bg-card p-4 shadow-card-hover dark:shadow-card transition-all sm:p-5';
 
   if (to) {
     return (

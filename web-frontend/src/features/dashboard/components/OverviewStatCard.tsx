@@ -56,22 +56,24 @@ export function OverviewStatCard({
   return (
     <Link
       to={to}
-      className="group flex items-start justify-between gap-3 rounded-lg border border-foreground/25 dark:border-border bg-card p-4 shadow-card-hover dark:shadow-card transition-all hover:border-primary/50 hover:shadow-card-elevated dark:hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex items-start justify-between gap-1.5 rounded-lg border border-foreground/25 dark:border-border bg-card p-3 shadow-card-hover dark:shadow-card transition-all hover:border-primary/50 hover:shadow-card-elevated dark:hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-3 sm:p-4"
     >
-      <div className="min-w-0">
-        <div className="truncate text-xs font-medium text-foreground">{title}</div>
-        <div className="mt-2">
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] font-medium leading-snug text-foreground sm:text-xs">
+          {title}
+        </div>
+        <div className="mt-1.5 sm:mt-2">
           {isLoading ? (
-            <span className="inline-block h-7 w-12 rounded bg-muted animate-pulse" />
+            <span className="inline-block h-6 w-10 rounded bg-muted animate-pulse sm:h-7 sm:w-12" />
           ) : (
-            <span className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">
+            <span className="font-mono text-xl font-bold tracking-tight tabular-nums text-foreground sm:text-2xl">
               {value}
             </span>
           )}
         </div>
         <div
           className={cn(
-            'mt-2 truncate text-[10px] font-semibold uppercase tracking-wider',
+            'mt-1.5 text-[9px] font-semibold uppercase tracking-wide sm:mt-2 sm:truncate sm:text-[10px] sm:tracking-wider',
             styles.label
           )}
         >
@@ -81,11 +83,11 @@ export function OverviewStatCard({
 
       <div
         className={cn(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-transform group-hover:scale-105',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-transform group-hover:scale-105 sm:h-9 sm:w-9',
           styles.icon
         )}
       >
-        <Icon className="h-4 w-4" />
+        <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </div>
     </Link>
   );

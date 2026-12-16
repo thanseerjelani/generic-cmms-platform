@@ -82,7 +82,7 @@ export function NotificationsMenu() {
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
-          className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-foreground/80 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors"
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-foreground/80 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors sm:h-10 sm:w-10"
         >
           <Bell className="h-5 w-5" strokeWidth={1.75} />
           {unreadCount > 0 && (
@@ -100,9 +100,9 @@ export function NotificationsMenu() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-xl border border-border bg-card shadow-card-elevated z-50 overflow-hidden origin-top-right animate-dropdown-in"
+          className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-xl border border-border bg-card shadow-card-elevated origin-top-right animate-dropdown-in sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:px-4 sm:py-3">
             <h2 className="text-sm font-semibold text-foreground whitespace-nowrap">
               Notifications
             </h2>
@@ -144,7 +144,7 @@ export function NotificationsMenu() {
             </div>
           </div>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-border/70">
+          <div className="max-h-[min(24rem,calc(100vh-8rem))] overflow-y-auto divide-y divide-border/70">
             {latestQuery.isLoading ? (
               <div className="px-4 py-10 text-center text-xs text-muted-foreground">
                 Loading notifications...

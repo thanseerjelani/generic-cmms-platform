@@ -93,20 +93,20 @@ export function ModuleDonutCard({
   const activeSeg = arcs.find((a) => a.id === hoveredId) ?? null;
 
   return (
-    <div className="flex flex-col justify-between rounded-lg border border-foreground/25 dark:border-border bg-card p-5 shadow-card-hover dark:shadow-card transition-all">
+    <div className="flex flex-col justify-between rounded-lg border border-foreground/25 dark:border-border bg-card p-4 shadow-card-hover dark:shadow-card transition-all sm:p-5">
       {/* Header */}
       <div className="flex items-start gap-2.5">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
           <Icon className="h-4 w-4" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold text-foreground">{title}</h3>
           <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
         </div>
       </div>
 
       {/* Center Donut Visualization */}
-      <div className="relative my-5 flex flex-col items-center">
+      <div className="relative my-3 flex flex-col items-center sm:my-5">
         {/* Interactive Floating Tooltip */}
         {activeSeg && !isLoading && (
           <div
@@ -122,9 +122,9 @@ export function ModuleDonutCard({
         )}
 
         {isLoading ? (
-          <div className="h-36 w-36 rounded-full border-[11px] border-muted animate-pulse" />
+          <div className="h-32 w-32 rounded-full border-[11px] border-muted animate-pulse sm:h-36 sm:w-36" />
         ) : (
-          <div className="relative flex aspect-square w-full max-w-[152px] items-center justify-center">
+          <div className="relative flex aspect-square w-full max-w-[132px] items-center justify-center sm:max-w-[152px]">
             <svg
               viewBox="0 0 120 120"
               className="h-full w-full -rotate-90 overflow-visible"
@@ -156,6 +156,7 @@ export function ModuleDonutCard({
                     tabIndex={0}
                     aria-label={`${arc.label}: ${arc.count} (${arc.pct}%)`}
                     onMouseEnter={() => setHoveredId(arc.id)}
+                    onClick={() => setHoveredId((prev) => (prev === arc.id ? null : arc.id))}
                     onFocus={() => setHoveredId(arc.id)}
                     onBlur={() => setHoveredId(null)}
                     className={cn(
@@ -194,6 +195,9 @@ export function ModuleDonutCard({
                     key={seg.id}
                     onMouseEnter={() => seg.count > 0 && setHoveredId(seg.id)}
                     onMouseLeave={() => setHoveredId(null)}
+                    onClick={() =>
+                      seg.count > 0 && setHoveredId((prev) => (prev === seg.id ? null : seg.id))
+                    }
                     title={`${seg.label}: ${seg.count} (${pct}%)`}
                     className={cn(
                       'flex items-center justify-between rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors',
@@ -218,7 +222,12 @@ export function ModuleDonutCard({
       </div>
 
       {/* Footer CTA Button */}
-      <Button variant="outline" size="sm" asChild className="w-full justify-center">
+      <Button
+        variant="outline"
+        size="sm"
+        asChild
+        className="min-h-[42px] w-full justify-center sm:min-h-0"
+      >
         <Link to={actionTo}>{actionLabel}</Link>
       </Button>
     </div>
