@@ -12,6 +12,31 @@
     "typecheck": "tsc --noEmit",
     "test": "jest"
   },
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "@expo/metro-runtime": "^58.0.17",
+    "@hookform/resolvers": "^3.9.0",
+    "@tanstack/react-query": "^5.56.0",
+    "axios": "^1.7.4",
+    "expo": "~58.0.0",
+    "expo-camera": "*",
+    "expo-constants": "*",
+    "expo-linking": "*",
+    "expo-router": "*",
+    "expo-secure-store": "*",
+    "expo-sqlite": "*",
+    "expo-status-bar": "*",
+    "react": "*",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.53.0",
+    "react-native": "*",
+    "react-native-safe-area-context": "*",
+    "react-native-screens": "*",
+    "react-native-web": "^0.21.4",
+    "zod": "^3.23.8",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@types/react": "*",
+    "typescript": "^5.3.3"
+  }
 }

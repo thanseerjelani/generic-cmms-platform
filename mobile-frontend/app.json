@@ -1,11 +1,16 @@
 {
   "expo": {
-    "name": "Generic CMMS",
-    "slug": "generic-cmms",
-    "scheme": "genericcmms",
+    "name": "MaintOps",
+    "slug": "maintops-cmms",
+    "scheme": "maintops",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/branding/maintops-logo-2.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "plugins": ["expo-router"],
     "experiments": { "typedRoutes": true }
   }
