@@ -101,12 +101,12 @@ const ADMIN_STATUS_META: Record<
   },
   breakdown: {
     label: 'Asset breakdown (not counted)',
-    className: 'text-slate-400',
+    className: 'text-slate-400 dark:text-slate-500',
     Icon: Ban,
   },
   open: {
     label: 'Future / shift still open',
-    className: 'text-slate-300',
+    className: 'text-slate-400 dark:text-slate-500',
     Icon: Square,
   },
 };
@@ -149,7 +149,9 @@ function StatusIcon({
   technicianMode: boolean;
 }) {
   if (status === 'open') {
-    return <span className="inline-block h-3.5 w-3.5 rounded-sm border border-slate-300 bg-white" />;
+    return (
+      <span className="inline-block h-3.5 w-3.5 rounded-sm border border-border bg-muted/60 dark:bg-muted/40" />
+    );
   }
 
   if (technicianMode) {
@@ -783,12 +785,12 @@ export function SubmissionHistoryMatrix({
               visibleMachines.map((machine, rowIdx) => (
                 <tr
                   key={machine.assetId}
-                  className={rowIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}
+                  className={rowIdx % 2 === 0 ? 'bg-card' : 'bg-muted/40'}
                 >
-                  <td className="sticky left-0 z-10 border border-slate-200 bg-inherit px-2 py-1.5 text-center font-mono text-muted-foreground tabular-nums">
+                  <td className="sticky left-0 z-10 border border-border bg-inherit px-2 py-1.5 text-center font-mono text-muted-foreground tabular-nums">
                     {rowIdx + 1}
                   </td>
-                  <td className="sticky left-12 z-10 border border-slate-200 bg-inherit px-3 py-1.5 font-medium text-foreground whitespace-nowrap">
+                  <td className="sticky left-12 z-10 border border-border bg-inherit px-3 py-1.5 font-medium text-foreground whitespace-nowrap">
                     {machine.assetName || machine.assetCode}
                   </td>
                   {dayKeys.map((dateKey) => {
@@ -800,8 +802,8 @@ export function SubmissionHistoryMatrix({
                       <td
                         key={dateKey}
                         data-today={isToday ? 'true' : undefined}
-                        className={`border border-slate-200 p-0 text-center align-middle ${
-                          isToday ? 'bg-sky-100' : ''
+                        className={`border border-border p-0 text-center align-middle ${
+                          isToday ? 'bg-sky-100 dark:bg-sky-900/35' : ''
                         }`}
                       >
                         <Tooltip title={label}>
@@ -819,7 +821,7 @@ export function SubmissionHistoryMatrix({
                             aria-label={`${machine.assetName} on ${dateKey}: ${label}`}
                             className={`flex h-7 w-full items-center justify-center transition-colors ${
                               clickable
-                                ? 'cursor-pointer hover:bg-sky-200/80'
+                                ? 'cursor-pointer hover:bg-sky-200/80 dark:hover:bg-sky-800/50'
                                 : 'cursor-default'
                             }`}
                           >

@@ -16,12 +16,9 @@ export interface ToolReturnStatusTabProps {
   onRefresh: () => void;
 }
 
-function returnStatus(req: StockRequest): { label: string; className: string } {
+function returnStatus(req: StockRequest): { label: 'PENDING' | 'COLLECTED'; className: string } {
   if (Number(req.pending_return_quantity ?? 0) > 0) {
     return { label: 'PENDING', className: 'bg-sky-50 text-sky-700' };
-  }
-  if (req.status === 'RETURNED') {
-    return { label: 'RETURNED', className: 'bg-emerald-50 text-emerald-700' };
   }
   return { label: 'COLLECTED', className: 'bg-emerald-50 text-emerald-700' };
 }
@@ -97,7 +94,6 @@ export function ToolReturnStatusTab({ requests, isLoading, onRefresh }: ToolRetu
           <option value="">All Statuses</option>
           <option value="PENDING">Pending</option>
           <option value="COLLECTED">Collected</option>
-          <option value="RETURNED">Returned</option>
         </select>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />

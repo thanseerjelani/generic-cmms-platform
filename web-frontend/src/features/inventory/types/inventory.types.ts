@@ -169,6 +169,7 @@ export interface StockRequest {
   quantity: string;
   returned_quantity: string;
   collected_quantity?: string;
+  issue_quantity?: string;
   pending_return_quantity?: string;
   remaining_quantity: string;
   status: StockRequestStatus;
@@ -196,6 +197,52 @@ export interface StockRequestListResponse {
 
 export interface StockRequestListParams {
   status?: StockRequestStatus;
+  page?: number;
+  page_size?: number;
+}
+
+export type ToolIssueStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+
+export interface ToolIssueAttachment {
+  id: string;
+  file_object_id: string;
+  file_name: string;
+  content_type: string;
+  file_size_bytes: number;
+}
+
+export interface ToolIssue {
+  id: string;
+  organization_id: string;
+  stock_request_id: string;
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  quantity: string;
+  category: string;
+  custom_category: string | null;
+  category_label: string;
+  description: string | null;
+  status: ToolIssueStatus;
+  reported_by_user_id: string;
+  reported_by_name: string;
+  reviewed_by_user_id: string | null;
+  reviewed_by_name: string | null;
+  review_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  attachments: ToolIssueAttachment[];
+}
+
+export interface ToolIssueListResponse {
+  items: ToolIssue[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface ToolIssueListParams {
+  status?: ToolIssueStatus;
   page?: number;
   page_size?: number;
 }

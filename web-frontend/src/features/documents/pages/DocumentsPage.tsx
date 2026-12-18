@@ -55,9 +55,10 @@ export function DocumentsPage() {
   const canCreate = hasPermission('documents.create');
   const canUpdate = hasPermission('documents.update');
   const canDelete = hasPermission('documents.delete');
-  /** Technicians only see documents assigned to them. */
+  /** Technicians only see documents assigned to them and cannot download. */
   const isTechnicianScoped =
     hasAnyRole(['TECHNICIAN']) && !hasAnyRole(['ADMIN', 'MANAGER', 'SUPERVISOR']);
+  const canDownload = !isTechnicianScoped;
 
   // Local UI state
   const [searchInput, setSearchInput] = useState('');
@@ -331,6 +332,7 @@ export function DocumentsPage() {
           pageSize={pageSize}
           canUpdate={canUpdate}
           canDelete={canDelete}
+          canDownload={canDownload}
           downloadingId={downloadingId}
           onDownload={handleDownload}
           onView={setViewingDocument}
@@ -359,6 +361,7 @@ export function DocumentsPage() {
             documents={documents}
             canUpdate={canUpdate}
             canDelete={canDelete}
+            canDownload={canDownload}
             downloadingId={downloadingId}
             onDownload={handleDownload}
             onView={setViewingDocument}
@@ -389,6 +392,7 @@ export function DocumentsPage() {
             totalMatching={total}
             canUpdate={canUpdate}
             canDelete={canDelete}
+            canDownload={canDownload}
             downloadingId={downloadingId}
             onDownload={handleDownload}
             onView={setViewingDocument}
@@ -420,6 +424,7 @@ export function DocumentsPage() {
       <DocumentDetailModal
         document={viewingDocument}
         canUpdate={canUpdate}
+        canDownload={canDownload}
         onClose={() => setViewingDocument(null)}
         onDownload={handleDownload}
         onEdit={setEditingDocument}

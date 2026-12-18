@@ -10,6 +10,7 @@ from app.modules.inventory.models.material_document import MaterialDocument
 from app.modules.inventory.models.stock_balance import StockBalance
 from app.modules.inventory.models.stock_policy import StockPolicy
 from app.modules.inventory.models.stock_request import StockRequest
+from app.modules.inventory.models.tool_issue import ToolIssue, ToolIssueAttachment
 from app.modules.inventory.models.unit_of_measure import UnitOfMeasure
 
 __all__ = [
@@ -21,5 +22,7 @@ __all__ = [
     "StockBalance",
     "StockPolicy",
     "StockRequest",
+    "ToolIssue",
+    "ToolIssueAttachment",
     "UnitOfMeasure",
 ]

@@ -25,6 +25,12 @@ export interface ReturnToolTabProps {
   onSearch: (value: string) => void;
   onRefresh: () => void;
   onReturn: (request: StockRequest) => void;
+  onReportIssue: (request: StockRequest) => void;
+}
+
+function asQty(value: string | number | null | undefined): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
 }
 
 function statusClass(status: StockRequestStatus): string {
@@ -54,15 +60,19 @@ export function ReturnToolTab({
   onSearch,
   onRefresh,
   onReturn,
+  onReportIssue,
 }: ReturnToolTabProps) {
-  const requested = requests.length;
-  const collected = requests.filter(
-    (req) => req.status === 'APPROVED' || req.status === 'RETURNED'
-  ).length;
-  const toReturn = requests.filter(
-    (req) => req.status === 'APPROVED' && remainingQuantity(req) > 0
-  ).length;
-  const yetToCollect = requests.filter((req) => req.status === 'PENDING').length;
+  const requested = requests.reduce((sum, req) => sum + asQty(req.quantity), 0);
+  const collected = requests
+    .filter((req) => req.status === 'APPROVED' || req.status === 'RETURNED')
+    .reduce((sum, req) => sum + asQty(req.quantity), 0);
+  const toReturn = requests
+    .filter((req) => req.status === 'APPROVED' && remainingQuantity(req) > 0)
+    .reduce((sum, req) => sum + remainingQuantity(req), 0);
+  const yetToCollect = requests.reduce(
+    (sum, req) => sum + asQty(req.pending_return_quantity),
+    0
+  );
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState('');
@@ -252,17 +262,30 @@ export function ReturnToolTab({
                         {req.review_note?.trim() || req.return_note?.trim() || '—'}
                       </td>
                       <td className="px-3 py-3">
-                        <Button
-                          type="button"
-                          variant={canReturn ? 'primary' : 'secondary'}
-                          size="sm"
-                          disabled={!canReturn}
-                          isLoading={returningId === req.id}
-                          onClick={() => onReturn(req)}
-                          data-testid={`return-tool-${req.id}`}
-                        >
-                          {returned ? 'Returned' : 'Return Tool'}
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant={canReturn ? 'primary' : 'secondary'}
+                            size="sm"
+                            disabled={!canReturn}
+                            isLoading={returningId === req.id}
+                            onClick={() => onReturn(req)}
+                            data-testid={`return-tool-${req.id}`}
+                          >
+                            {returned ? 'Returned' : 'Return Tool'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canReturn}
+                            onClick={() => onReportIssue(req)}
+                            data-testid={`report-issue-${req.id}`}
+                            className="border-destructive text-destructive hover:bg-destructive/10"
+                          >
+                            Report Issue
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );

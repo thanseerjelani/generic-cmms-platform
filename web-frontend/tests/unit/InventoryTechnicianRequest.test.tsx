@@ -17,8 +17,26 @@ vi.mock('@/lib/api/inventory.api', () => ({
     rejectStockRequest: vi.fn(),
     returnStockRequest: vi.fn(),
     collectStockRequest: vi.fn(),
+    reportToolIssue: vi.fn(),
+    listToolIssues: vi.fn(),
+    acceptToolIssue: vi.fn(),
+    rejectToolIssue: vi.fn(),
     listCategories: vi.fn(),
-    getSummary: vi.fn(),
+    getSummary: vi.fn().mockResolvedValue({
+      total_materials: 2,
+      active_materials: 2,
+      inactive_materials: 0,
+      critical_materials: 0,
+      hazardous_materials: 0,
+      total_categories: 1,
+      active_categories: 1,
+      inactive_categories: 0,
+      out_of_stock_materials: 1,
+      low_stock_materials: 0,
+      below_minimum_materials: 0,
+      over_maximum_materials: 0,
+      healthy_materials: 1,
+    }),
     exportMaterialsCsv: vi.fn(),
   },
 }));
@@ -120,6 +138,12 @@ describe('Technician inventory request catalogue', () => {
         },
       ],
       total: 1,
+      page: 1,
+      page_size: 200,
+    });
+    vi.mocked(inventoryApi.listToolIssues).mockResolvedValue({
+      items: [],
+      total: 0,
       page: 1,
       page_size: 200,
     });
@@ -325,8 +349,13 @@ describe('Technician inventory request catalogue', () => {
     expect(screen.getByTestId('kpi-total-requested')).toHaveTextContent('2');
     expect(screen.getByTestId('kpi-total-collected')).toHaveTextContent('1');
     expect(screen.getByTestId('kpi-to-return')).toHaveTextContent('1');
-    expect(screen.getByTestId('kpi-yet-to-collect')).toHaveTextContent('1');
+    expect(screen.getByTestId('kpi-yet-to-collect')).toHaveTextContent('0');
+    expect(screen.getByTestId('report-issue-req-accepted')).toBeEnabled();
+    expect(screen.getByTestId('report-issue-req-pending')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Range' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Request tools from the catalogue/i)
+    ).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByTestId('return-status-filter'), { target: { value: 'PENDING' } });
     expect(screen.getByTestId('return-row-req-pending')).toBeInTheDocument();
@@ -367,11 +396,97 @@ describe('Technician inventory request catalogue', () => {
     renderPage();
     fireEvent.click(await screen.findByTestId('inventory-tab-return'));
     expect(await screen.findByTestId('return-tool-req-partial')).toBeEnabled();
-    expect(screen.getByTestId('kpi-to-return')).toHaveTextContent('1');
+    expect(screen.getByTestId('kpi-to-return')).toHaveTextContent('2');
+    expect(screen.getByTestId('kpi-yet-to-collect')).toHaveTextContent('1');
     fireEvent.click(screen.getByTestId('return-tool-req-partial'));
     expect(screen.getByTestId('return-tool-remaining')).toHaveTextContent(
       'Remaining quantity: 2. You cannot return more than this.'
     );
+  });
+
+  it('opens Report Issue modal and shows Custom Category when Other is selected', async () => {
+    vi.mocked(inventoryApi.reportToolIssue).mockResolvedValue({
+      id: 'issue-1',
+      organization_id: 'org-1',
+      stock_request_id: 'req-accepted',
+      material_id: 'mat-zero',
+      material_code: 'AP-0',
+      material_name: 'Angle Plate',
+      quantity: '1',
+      category: 'Other',
+      custom_category: 'Bent tip',
+      category_label: 'Bent tip',
+      description: null,
+      status: 'PENDING',
+      reported_by_user_id: 'usr-tech',
+      reported_by_name: 'Plant Technician',
+      reviewed_by_user_id: null,
+      reviewed_by_name: null,
+      review_note: null,
+      created_at: '2026-12-15T10:00:00Z',
+      reviewed_at: null,
+      attachments: [],
+    });
+    vi.mocked(inventoryApi.listToolIssues).mockResolvedValue({
+      items: [
+        {
+          id: 'issue-1',
+          organization_id: 'org-1',
+          stock_request_id: 'req-accepted',
+          material_id: 'mat-zero',
+          material_code: 'AP-0',
+          material_name: 'Angle Plate',
+          quantity: '1',
+          category: 'Other',
+          custom_category: 'Bent tip',
+          category_label: 'Bent tip',
+          description: null,
+          status: 'PENDING',
+          reported_by_user_id: 'usr-tech',
+          reported_by_name: 'Plant Technician',
+          reviewed_by_user_id: null,
+          reviewed_by_name: null,
+          review_note: null,
+          created_at: '2026-12-15T10:00:00Z',
+          reviewed_at: null,
+          attachments: [],
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 200,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('inventory-tab-return'));
+    fireEvent.click(await screen.findByTestId('report-issue-req-accepted'));
+    expect(screen.getByTestId('report-issue-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('report-issue-tool-name')).toHaveValue('Angle Plate');
+    expect(screen.queryByTestId('report-issue-custom-category')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('report-issue-category'), {
+      target: { value: 'Other' },
+    });
+    expect(screen.getByTestId('report-issue-custom-category')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('report-issue-quantity'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('report-issue-custom-category'), {
+      target: { value: 'Bent tip' },
+    });
+    expect(screen.getByTestId('report-issue-submit')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('report-issue-submit'));
+
+    await waitFor(() => {
+      expect(inventoryApi.reportToolIssue).toHaveBeenCalledWith(
+        'req-accepted',
+        expect.objectContaining({
+          quantity: 1,
+          category: 'Other',
+          customCategory: 'Bent tip',
+        })
+      );
+    });
+    expect(await screen.findByTestId('tool-issues-tab')).toBeInTheDocument();
+    expect(screen.getByText('Bent tip')).toBeInTheDocument();
   });
 
   it('opens the return modal and submits quantity without restoring stock immediately', async () => {
@@ -491,6 +606,12 @@ describe('Admin inventory request approval', () => {
       page_size: 10,
     });
     vi.mocked(inventoryApi.listCategories).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 200,
+    });
+    vi.mocked(inventoryApi.listToolIssues).mockResolvedValue({
       items: [],
       total: 0,
       page: 1,

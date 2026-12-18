@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile, status
 
-from app.core.exceptions import AuthorizationError
+from app.core.exceptions import AuthorizationError, ValidationError
 from app.modules.access_control.dependencies import require_permission
 from app.modules.identity.models import User
 from app.modules.inventory.dependencies import (
@@ -74,6 +74,11 @@ from app.modules.inventory.schemas.stock_request import (
     StockRequestOut,
     StockRequestReturn,
     StockRequestReview,
+)
+from app.modules.inventory.schemas.tool_issue import (
+    ToolIssueListOut,
+    ToolIssueOut,
+    ToolIssueReview,
 )
 from app.modules.inventory.schemas.stock_operations import (
     StockAdjustmentRequest,
@@ -245,6 +250,27 @@ async def deactivate_material_category(
     """Deactivate a material category."""
     org_id = _require_organization_id(current_user)
     return await service.deactivate_category(org_id, category_id, current_user.id)
+
+
+@category_router.delete(
+    "/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete material category",
+    description=(
+        "Permanently delete a material category. Fails if any materials are still "
+        "assigned to the category."
+    ),
+    response_class=Response,
+)
+async def delete_material_category(
+    category_id: UUID,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_CATEGORIES_MANAGE))],
+    service: Annotated[MaterialCategoryService, Depends(get_material_category_service)],
+) -> Response:
+    """Hard-delete a material category when unused."""
+    org_id = _require_organization_id(current_user)
+    await service.delete_category(org_id, category_id, current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # =============================================================================
@@ -1083,8 +1109,127 @@ async def collect_stock_request(
     return await service.collect_request(current_user, request_id)
 
 
+@request_router.post(
+    "/{request_id}/issues",
+    response_model=ToolIssueOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Report a tool issue",
+    description=(
+        "Technician reports a defect against remaining accepted quantity. "
+        "Optional image/video files are stored as BYTEA blobs via FileManagementService."
+    ),
+)
+async def report_tool_issue(
+    request_id: UUID,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_CREATE))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+    quantity: Annotated[str, Form(...)],
+    category: Annotated[str, Form(...)],
+    custom_category: Annotated[str | None, Form()] = None,
+    description: Annotated[str | None, Form()] = None,
+    files: Annotated[list[UploadFile] | None, File()] = None,
+) -> ToolIssueOut:
+    """Create a pending tool issue with optional image/video attachments."""
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        qty = Decimal(str(quantity).strip())
+    except (InvalidOperation, ValueError) as exc:
+        raise ValidationError("Issue quantity must be a valid number.") from exc
+
+    upload_files = files or []
+    parsed_files: list[tuple[str, str, bytes]] = []
+    for upload in upload_files:
+        data = await upload.read()
+        parsed_files.append(
+            (
+                upload.filename or "attachment",
+                upload.content_type or "application/octet-stream",
+                data,
+            )
+        )
+    return await service.report_issue(
+        current_user,
+        request_id,
+        quantity=qty,
+        category=category,
+        custom_category=custom_category,
+        description=description,
+        files=parsed_files,
+    )
+
+
+tool_issue_router = APIRouter(prefix="/tool-issues", tags=["Parts Inventory Tool Issues"])
+
+
+@tool_issue_router.get(
+    "",
+    response_model=ToolIssueListOut,
+    summary="List tool issues",
+    description="List tool defect reports for the caller's organization.",
+)
+async def list_tool_issues(
+    current_user: Annotated[
+        User,
+        Depends(
+            require_any_inventory_permission(
+                INVENTORY_REQUESTS_CREATE,
+                INVENTORY_REQUESTS_REVIEW,
+            )
+        ),
+    ],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+    status_filter: str | None = Query(None, alias="status"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+) -> ToolIssueListOut:
+    """List tool issues visible to the caller."""
+    return await service.list_tool_issues(
+        current_user,
+        status=status_filter,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@tool_issue_router.post(
+    "/{issue_id}/accept",
+    response_model=ToolIssueOut,
+    summary="Accept a tool issue",
+    description=(
+        "Admin accepts a defect report. Quantity is written off and is not restored to stock "
+        "(already deducted when the request was approved)."
+    ),
+)
+async def accept_tool_issue(
+    issue_id: UUID,
+    payload: ToolIssueReview,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_REVIEW))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> ToolIssueOut:
+    """Accept a pending tool issue and write off the defect quantity."""
+    return await service.accept_tool_issue(current_user, issue_id, payload)
+
+
+@tool_issue_router.post(
+    "/{issue_id}/reject",
+    response_model=ToolIssueOut,
+    summary="Reject a tool issue",
+    description="Admin rejects a pending tool issue and releases the reserved quantity.",
+)
+async def reject_tool_issue(
+    issue_id: UUID,
+    payload: ToolIssueReview,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_REQUESTS_REVIEW))],
+    service: Annotated[StockRequestService, Depends(get_stock_request_service)],
+) -> ToolIssueOut:
+    """Reject a pending tool issue."""
+    return await service.reject_tool_issue(current_user, issue_id, payload)
+
+
 router.include_router(category_router)
 router.include_router(uom_router)
 router.include_router(material_router)
 router.include_router(stock_router)
 router.include_router(request_router)
+router.include_router(tool_issue_router)

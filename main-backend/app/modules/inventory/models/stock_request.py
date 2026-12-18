@@ -15,6 +15,7 @@ from app.database.base import Base
 if TYPE_CHECKING:
     from app.modules.identity.models import User
     from app.modules.inventory.models.material import Material
+    from app.modules.inventory.models.tool_issue import ToolIssue
 
 
 class StockRequest(Base):
@@ -29,6 +30,7 @@ class StockRequest(Base):
         ),
         CheckConstraint("returned_quantity >= 0", name="stock_request_returned_non_negative"),
         CheckConstraint("collected_quantity >= 0", name="stock_request_collected_non_negative"),
+        CheckConstraint("issue_quantity >= 0", name="stock_request_issue_non_negative"),
         CheckConstraint(
             "collected_quantity <= returned_quantity",
             name="stock_request_collected_not_above_returned",
@@ -66,6 +68,12 @@ class StockRequest(Base):
         server_default=text("0"),
     )
     collected_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+        default=Decimal("0"),
+        server_default=text("0"),
+    )
+    issue_quantity: Mapped[Decimal] = mapped_column(
         Numeric(14, 3),
         nullable=False,
         default=Decimal("0"),
@@ -122,4 +130,9 @@ class StockRequest(Base):
     )
     collected_by: Mapped[User | None] = relationship(
         "User", foreign_keys=[collected_by_user_id], lazy="selectin"
+    )
+    tool_issues: Mapped[list[ToolIssue]] = relationship(
+        "ToolIssue",
+        back_populates="stock_request",
+        lazy="selectin",
     )

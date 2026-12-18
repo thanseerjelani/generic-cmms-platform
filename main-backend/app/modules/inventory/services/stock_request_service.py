@@ -12,9 +12,11 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.modules.access_control.repository import AccessControlRepository
+from app.modules.attachments.services.file_service import FileManagementService
 from app.modules.identity.models import User
 from app.modules.inventory.models.material import Material
 from app.modules.inventory.models.stock_request import StockRequest
+from app.modules.inventory.models.tool_issue import ToolIssue, ToolIssueAttachment
 from app.modules.inventory.permissions import INVENTORY_REQUESTS_REVIEW
 from app.modules.inventory.repositories.stock_repository import StockRepository
 from app.modules.inventory.schemas.stock_operations import StockIssueRequest, StockReturnRequest
@@ -25,7 +27,16 @@ from app.modules.inventory.schemas.stock_request import (
     StockRequestReturn,
     StockRequestReview,
 )
+from app.modules.inventory.schemas.tool_issue import (
+    ToolIssueAttachmentOut,
+    ToolIssueListOut,
+    ToolIssueOut,
+    ToolIssueReview,
+)
 from app.modules.inventory.services.stock_service import StockService
+
+ALLOWED_ISSUE_CATEGORIES = {"Wear and Tear", "Calibration Drift", "Other"}
+IMAGE_VIDEO_EXTENSIONS = {".png", ".jpg", ".jpeg", ".mp4", ".mov", ".webm"}
 
 
 def _display_name(user: User | None) -> str:
@@ -41,11 +52,25 @@ class StockRequestService:
         self.session = session
         self.stock_service = StockService(repo=StockRepository(session))
         self.ac_repo = AccessControlRepository(session)
+        self.file_service = FileManagementService(session)
 
     @staticmethod
-    def _remaining(req: StockRequest) -> Decimal:
+    def _pending_issue_qty(req: StockRequest) -> Decimal:
+        total = Decimal("0")
+        for issue in getattr(req, "tool_issues", None) or []:
+            if issue.status == "PENDING":
+                total += issue.quantity or Decimal("0")
+        return total
+
+    @classmethod
+    def _remaining(cls, req: StockRequest) -> Decimal:
         if req.status == "APPROVED":
-            remaining = req.quantity - (req.returned_quantity or Decimal("0"))
+            remaining = (
+                req.quantity
+                - (req.returned_quantity or Decimal("0"))
+                - (req.issue_quantity or Decimal("0"))
+                - cls._pending_issue_qty(req)
+            )
             return remaining if remaining > 0 else Decimal("0")
         if req.status == "PENDING":
             return req.quantity
@@ -55,6 +80,11 @@ class StockRequestService:
     def _pending_return(req: StockRequest) -> Decimal:
         pending = (req.returned_quantity or Decimal("0")) - (req.collected_quantity or Decimal("0"))
         return pending if pending > 0 else Decimal("0")
+
+    def _maybe_mark_returned(self, req: StockRequest) -> None:
+        accounted = (req.collected_quantity or Decimal("0")) + (req.issue_quantity or Decimal("0"))
+        if accounted >= req.quantity and self._pending_return(req) <= 0:
+            req.status = "RETURNED"
 
     async def _can_review(self, actor: User) -> bool:
         perms = await self.ac_repo.get_effective_permissions(actor.id)
@@ -79,6 +109,7 @@ class StockRequestService:
             quantity=req.quantity,
             returned_quantity=req.returned_quantity,
             collected_quantity=req.collected_quantity,
+            issue_quantity=req.issue_quantity or Decimal("0"),
             pending_return_quantity=self._pending_return(req),
             remaining_quantity=self._remaining(req),
             status=req.status,  # type: ignore[arg-type]
@@ -97,6 +128,50 @@ class StockRequestService:
             available_quantity=on_hand,
         )
 
+    def _issue_to_out(self, issue: ToolIssue) -> ToolIssueOut:
+        material = issue.material
+        category_label = (
+            issue.custom_category.strip()
+            if issue.category == "Other" and issue.custom_category
+            else issue.category
+        )
+        attachments: list[ToolIssueAttachmentOut] = []
+        for att in issue.attachments or []:
+            file_obj = att.file_object
+            if file_obj is None:
+                continue
+            attachments.append(
+                ToolIssueAttachmentOut(
+                    id=att.id,
+                    file_object_id=att.file_object_id,
+                    file_name=file_obj.file_name,
+                    content_type=file_obj.content_type,
+                    file_size_bytes=file_obj.file_size_bytes,
+                )
+            )
+        return ToolIssueOut(
+            id=issue.id,
+            organization_id=issue.organization_id,
+            stock_request_id=issue.stock_request_id,
+            material_id=issue.material_id,
+            material_code=material.material_code if material is not None else "",
+            material_name=material.material_name if material is not None else "",
+            quantity=issue.quantity,
+            category=issue.category,
+            custom_category=issue.custom_category,
+            category_label=category_label or issue.category,
+            description=issue.description,
+            status=issue.status,  # type: ignore[arg-type]
+            reported_by_user_id=issue.reported_by_user_id,
+            reported_by_name=_display_name(issue.reported_by),
+            reviewed_by_user_id=issue.reviewed_by_user_id,
+            reviewed_by_name=_display_name(issue.reviewed_by) if issue.reviewed_by else None,
+            review_note=issue.review_note,
+            created_at=issue.created_at,
+            reviewed_at=issue.reviewed_at,
+            attachments=attachments,
+        )
+
     def _load_options(self):
         return (
             selectinload(StockRequest.material).selectinload(Material.stock_balance),
@@ -104,6 +179,16 @@ class StockRequestService:
             selectinload(StockRequest.reviewed_by),
             selectinload(StockRequest.returned_by),
             selectinload(StockRequest.collected_by),
+            selectinload(StockRequest.tool_issues),
+        )
+
+    def _issue_load_options(self):
+        return (
+            selectinload(ToolIssue.material),
+            selectinload(ToolIssue.reported_by),
+            selectinload(ToolIssue.reviewed_by),
+            selectinload(ToolIssue.attachments).selectinload(ToolIssueAttachment.file_object),
+            selectinload(ToolIssue.stock_request).selectinload(StockRequest.tool_issues),
         )
 
     async def _load(
@@ -127,6 +212,28 @@ class StockRequestService:
         if req is None:
             raise NotFoundError("Stock request not found.")
         return req
+
+    async def _load_issue(
+        self,
+        issue_id: UUID,
+        organization_id: UUID,
+        *,
+        for_update: bool = False,
+    ) -> ToolIssue:
+        stmt = (
+            select(ToolIssue)
+            .options(*self._issue_load_options())
+            .where(
+                ToolIssue.id == issue_id,
+                ToolIssue.organization_id == organization_id,
+            )
+        )
+        if for_update:
+            stmt = stmt.with_for_update()
+        issue = (await self.session.execute(stmt)).scalar_one_or_none()
+        if issue is None:
+            raise NotFoundError("Tool issue not found.")
+        return issue
 
     async def create_request(
         self, actor: User, payload: StockRequestCreate
@@ -328,8 +435,170 @@ class StockRequestService:
         req.collected_quantity = collected_after
         req.collected_by_user_id = actor.id
         req.collected_at = datetime.now(timezone.utc)
-        if req.collected_quantity >= req.quantity:
-            req.status = "RETURNED"
+        self._maybe_mark_returned(req)
         await self.session.commit()
         loaded = await self._load(req.id, org_id)
         return self._to_out(loaded)
+
+    async def report_issue(
+        self,
+        actor: User,
+        request_id: UUID,
+        *,
+        quantity: Decimal,
+        category: str,
+        custom_category: str | None = None,
+        description: str | None = None,
+        files: list[tuple[str, str, bytes]] | None = None,
+    ) -> ToolIssueOut:
+        org_id = actor.organization_id
+        if org_id is None:
+            raise ValidationError("User is not associated with an organization.")
+        req = await self._load(request_id, org_id, for_update=True)
+        if req.requested_by_user_id != actor.id:
+            raise NotFoundError("Stock request not found.")
+        if req.status != "APPROVED":
+            raise ConflictError("Only accepted requests can report tool issues.")
+
+        cleaned_category = (category or "").strip()
+        if cleaned_category not in ALLOWED_ISSUE_CATEGORIES:
+            raise ValidationError("Invalid issue category.")
+        cleaned_custom = (custom_category or "").strip() or None
+        if cleaned_category == "Other" and not cleaned_custom:
+            raise ValidationError("Custom category is required when category is Other.")
+        if cleaned_category != "Other":
+            cleaned_custom = None
+
+        remaining = self._remaining(req)
+        if quantity <= 0 or quantity > remaining:
+            raise ValidationError("Issue quantity exceeds the remaining quantity.")
+
+        cleaned_description = (description or "").strip() or None
+        issue = ToolIssue(
+            organization_id=org_id,
+            stock_request_id=req.id,
+            material_id=req.material_id,
+            quantity=quantity,
+            category=cleaned_category,
+            custom_category=cleaned_custom,
+            description=cleaned_description,
+            status="PENDING",
+            reported_by_user_id=actor.id,
+        )
+        self.session.add(issue)
+        await self.session.flush()
+
+        for file_name, content_type, data in files or []:
+            ext = ""
+            if "." in file_name:
+                ext = "." + file_name.rsplit(".", 1)[-1].lower()
+            if ext not in IMAGE_VIDEO_EXTENSIONS:
+                raise ValidationError(
+                    "Only image or video attachments are allowed (png, jpg, jpeg, mp4, mov, webm)."
+                )
+            file_obj = await self.file_service.store_file(
+                file_name=file_name,
+                content_type=content_type,
+                data=data,
+                uploaded_by_user_id=actor.id,
+            )
+            self.session.add(
+                ToolIssueAttachment(
+                    tool_issue_id=issue.id,
+                    file_object_id=file_obj.id,
+                )
+            )
+
+        await self.session.commit()
+        loaded = await self._load_issue(issue.id, org_id)
+        return self._issue_to_out(loaded)
+
+    async def list_tool_issues(
+        self,
+        actor: User,
+        *,
+        status: str | None = None,
+        page: int = 1,
+        page_size: int = 50,
+    ) -> ToolIssueListOut:
+        org_id = actor.organization_id
+        if org_id is None:
+            raise ValidationError("User is not associated with an organization.")
+
+        conditions = [ToolIssue.organization_id == org_id]
+        if not await self._can_review(actor):
+            conditions.append(ToolIssue.reported_by_user_id == actor.id)
+        if status:
+            if status not in {"PENDING", "ACCEPTED", "REJECTED"}:
+                raise ValidationError("Invalid tool issue status filter.")
+            conditions.append(ToolIssue.status == status)
+
+        total = int(
+            (
+                await self.session.execute(
+                    select(func.count()).select_from(ToolIssue).where(*conditions)
+                )
+            ).scalar_one()
+            or 0
+        )
+        stmt = (
+            select(ToolIssue)
+            .options(*self._issue_load_options())
+            .where(*conditions)
+            .order_by(ToolIssue.created_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        rows = (await self.session.execute(stmt)).scalars().all()
+        return ToolIssueListOut(
+            items=[self._issue_to_out(row) for row in rows],
+            total=total,
+            page=page,
+            page_size=page_size,
+        )
+
+    async def accept_tool_issue(
+        self, actor: User, issue_id: UUID, payload: ToolIssueReview
+    ) -> ToolIssueOut:
+        """Accept a defect: write off quantity (already issued; not restored to stock)."""
+        org_id = actor.organization_id
+        if org_id is None:
+            raise ValidationError("User is not associated with an organization.")
+        issue = await self._load_issue(issue_id, org_id, for_update=True)
+        if issue.status != "PENDING":
+            raise ConflictError("Only pending tool issues can be accepted.")
+
+        req = await self._load(issue.stock_request_id, org_id, for_update=True)
+        if req.status not in {"APPROVED", "RETURNED"}:
+            raise ConflictError("Tool issue request is no longer eligible.")
+
+        # Quantity was reserved while pending; move it into accepted issue_quantity.
+        # Stock stays reduced from the original approve/issue — defects are not restored.
+        req.issue_quantity = (req.issue_quantity or Decimal("0")) + issue.quantity
+        issue.status = "ACCEPTED"
+        issue.reviewed_by_user_id = actor.id
+        issue.review_note = payload.review_note
+        issue.reviewed_at = datetime.now(timezone.utc)
+        self._maybe_mark_returned(req)
+        await self.session.commit()
+        loaded = await self._load_issue(issue.id, org_id)
+        return self._issue_to_out(loaded)
+
+    async def reject_tool_issue(
+        self, actor: User, issue_id: UUID, payload: ToolIssueReview
+    ) -> ToolIssueOut:
+        org_id = actor.organization_id
+        if org_id is None:
+            raise ValidationError("User is not associated with an organization.")
+        issue = await self._load_issue(issue_id, org_id, for_update=True)
+        if issue.status != "PENDING":
+            raise ConflictError("Only pending tool issues can be rejected.")
+        if not payload.review_note:
+            raise ValidationError("Rejection remarks are required.")
+        issue.status = "REJECTED"
+        issue.reviewed_by_user_id = actor.id
+        issue.review_note = payload.review_note
+        issue.reviewed_at = datetime.now(timezone.utc)
+        await self.session.commit()
+        loaded = await self._load_issue(issue.id, org_id)
+        return self._issue_to_out(loaded)

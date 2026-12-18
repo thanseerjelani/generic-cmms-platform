@@ -9,6 +9,7 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.inventory.exceptions import (
+    MaterialCategoryInUseError,
     MaterialCategoryNameConflictError,
     MaterialCategoryNotFoundError,
 )
@@ -210,3 +211,34 @@ class MaterialCategoryService:
             )
 
         return MaterialCategoryOut.model_validate(category)
+
+    async def delete_category(
+        self,
+        organization_id: UUID,
+        category_id: UUID,
+        actor_user_id: UUID,
+    ) -> None:
+        """Hard-delete a category when no materials still reference it."""
+        category = await self.repo.get_by_id(organization_id, category_id)
+        if category is None:
+            raise MaterialCategoryNotFoundError(
+                f"Material category '{category_id}' was not found."
+            )
+
+        linked = await self.repo.count_materials(organization_id, category_id)
+        if linked > 0:
+            raise MaterialCategoryInUseError(
+                f"Cannot delete category '{category.name}' because {linked} material(s) "
+                "are still assigned to it. Reassign those materials first."
+            )
+
+        category_name = category.name
+        await self.repo.delete(category)
+        await self.repo.session.commit()
+        logger.info(
+            "Material category deleted",
+            category_id=str(category_id),
+            category_name=category_name,
+            organization_id=str(organization_id),
+            actor_user_id=str(actor_user_id),
+        )

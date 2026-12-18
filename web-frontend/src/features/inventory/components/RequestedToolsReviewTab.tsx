@@ -7,10 +7,18 @@ import {
   sortTableItems,
   type SortDirection,
 } from '@/components/ui/TablePagination';
-import { InventoryToolTabs } from '@/features/inventory/components/InventoryToolTabs';
+import { PagePillTabs } from '@/components/ui/PillNav';
+import { InventoryAnalyticsTab } from '@/features/inventory/components/InventoryAnalyticsTab';
+import { ToolIssuesTab } from '@/features/inventory/components/ToolIssuesTab';
 import { InventoryPaginationBar } from '@/features/inventory/components/MaterialListTable';
 import { formatDateTime, formatQuantity } from '@/features/inventory/utils/inventory.utils';
-import type { StockRequest, StockRequestStatus } from '@/features/inventory/types/inventory.types';
+import type {
+  InventorySummary,
+  MaterialListItem,
+  StockRequest,
+  StockRequestStatus,
+  ToolIssue,
+} from '@/features/inventory/types/inventory.types';
 
 const STATUS_LABEL: Record<StockRequestStatus, string> = {
   PENDING: 'PENDING',
@@ -31,10 +39,20 @@ export interface RequestedToolsReviewTabProps {
   isLoading: boolean;
   approvingId: string | null;
   collectingId: string | null;
+  toolIssues?: ToolIssue[];
+  toolIssuesLoading?: boolean;
+  acceptingIssueId?: string | null;
+  rejectingIssueId?: string | null;
+  summary?: InventorySummary;
+  analyticsMaterials?: MaterialListItem[];
+  analyticsLoading?: boolean;
   onRefresh: () => void;
   onApprove: (requestId: string) => void;
   onReject: (requestId: string, remarks: string) => void;
   onCollect: (requestId: string) => void;
+  onAcceptIssue?: (issueId: string) => void;
+  onRejectIssue?: (issueId: string, remarks: string) => void;
+  onRefreshIssues?: () => void;
 }
 
 export function RequestedToolsReviewTab({
@@ -42,10 +60,20 @@ export function RequestedToolsReviewTab({
   isLoading,
   approvingId,
   collectingId,
+  toolIssues = [],
+  toolIssuesLoading = false,
+  acceptingIssueId = null,
+  rejectingIssueId = null,
+  summary,
+  analyticsMaterials = [],
+  analyticsLoading = false,
   onRefresh,
   onApprove,
   onReject,
   onCollect,
+  onAcceptIssue,
+  onRejectIssue,
+  onRefreshIssues,
 }: RequestedToolsReviewTabProps) {
   const [tab, setTab] = useState('requests');
   const [startDate, setStartDate] = useState('');
@@ -64,6 +92,7 @@ export function RequestedToolsReviewTab({
 
   const pendingCount = requests.filter((req) => req.status === 'PENDING').length;
   const returnCount = requests.filter((req) => Number(req.pending_return_quantity ?? 0) > 0).length;
+  const issueCount = toolIssues.filter((issue) => issue.status === 'PENDING').length;
 
   const filtered = useMemo(() => {
     return requests.filter((req) => {
@@ -71,7 +100,7 @@ export function RequestedToolsReviewTab({
       const hasReturn = Number(req.returned_quantity ?? 0) > 0 || req.status === 'RETURNED';
       if (tab === 'returns' && !hasReturn) return false;
       if (tab === 'returns' && typeFilter === 'PENDING' && !pendingReturn) return false;
-      if (tab === 'returns' && typeFilter === 'RETURNED' && req.status !== 'RETURNED') return false;
+      if (tab === 'returns' && typeFilter === 'COLLECTED' && pendingReturn) return false;
       if (tab !== 'returns' && typeFilter && req.status !== typeFilter) return false;
       const dateValue = (tab === 'returns' ? req.returned_at || req.created_at : req.created_at).slice(0, 10);
       if (startDate && dateValue < startDate) return false;
@@ -102,7 +131,6 @@ export function RequestedToolsReviewTab({
         status: (req) => {
           if (tab === 'returns') {
             if (Number(req.pending_return_quantity ?? 0) > 0) return 'PENDING';
-            if (req.status === 'RETURNED') return 'RETURNED';
             return 'COLLECTED';
           }
           return req.status;
@@ -143,25 +171,82 @@ export function RequestedToolsReviewTab({
 
   return (
     <div className="space-y-4" data-testid="requested-tools-tab">
-      <InventoryToolTabs
-        tabs={[
-          { id: 'requests', label: 'Inventory Requests', count: pendingCount },
-          { id: 'returns', label: 'Return Requests', count: returnCount },
-          { id: 'issues', label: 'Tools Issues' },
-          { id: 'analytics', label: 'Inventory Analytics' },
-          { id: 'history', label: 'Transaction History' },
-        ]}
-        activeId={tab}
-        onChange={(id) => {
-          setTab(id);
-          setPage(1);
-        }}
-      />
-
-      {tab === 'issues' || tab === 'analytics' || tab === 'history' ? (
-        <div className="rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
-          No records on this tab yet.
+      <div data-testid="inventory-tool-tabs">
+        <PagePillTabs
+          ariaLabel="Inventory request sections"
+          activeId={tab}
+          onChange={(id) => {
+            setTab(id);
+            setPage(1);
+          }}
+          items={[
+            {
+              id: 'requests',
+              label: pendingCount > 0 ? `Inventory Requests (${pendingCount})` : 'Inventory Requests',
+              ariaLabel: 'Inventory Requests',
+            },
+            {
+              id: 'returns',
+              label: returnCount > 0 ? `Return Requests (${returnCount})` : 'Return Requests',
+              ariaLabel: 'Return Requests',
+            },
+            {
+              id: 'issues',
+              label: issueCount > 0 ? `Tools Issues (${issueCount})` : 'Tools Issues',
+              ariaLabel: 'Tools Issues',
+            },
+            {
+              id: 'analytics',
+              label: 'Inventory Analytics',
+              ariaLabel: 'Inventory Analytics',
+            },
+          ]}
+        />
+        <div className="sr-only" aria-hidden="true">
+          {[
+            { id: 'requests', label: 'Inventory Requests', count: pendingCount },
+            { id: 'returns', label: 'Return Requests', count: returnCount },
+            { id: 'issues', label: 'Tools Issues', count: issueCount },
+            { id: 'analytics', label: 'Inventory Analytics' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              tabIndex={-1}
+              data-testid={`inventory-tab-${item.id}`}
+              onClick={() => {
+                setTab(item.id);
+                setPage(1);
+              }}
+            >
+              {item.label}
+              {'count' in item && item.count ? (
+                <span data-testid={`inventory-tab-count-${item.id}`}>{item.count}</span>
+              ) : null}
+            </button>
+          ))}
         </div>
+      </div>
+
+      {tab === 'issues' ? (
+        <ToolIssuesTab
+          issues={toolIssues}
+          isLoading={toolIssuesLoading}
+          canReview
+          acceptingId={acceptingIssueId}
+          rejectingId={rejectingIssueId}
+          onAccept={(issueId) => onAcceptIssue?.(issueId)}
+          onReject={(issueId, remarks) => onRejectIssue?.(issueId, remarks)}
+          onRefresh={onRefreshIssues}
+        />
+      ) : tab === 'analytics' ? (
+        <InventoryAnalyticsTab
+          summary={summary}
+          materials={analyticsMaterials}
+          requests={requests}
+          toolIssues={toolIssues}
+          isLoading={analyticsLoading || isLoading || toolIssuesLoading}
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-card p-4 shadow-card md:grid-cols-4">
@@ -193,10 +278,19 @@ export function RequestedToolsReviewTab({
                 className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
               >
                 <option value="">All Types</option>
-                <option value="PENDING">Pending</option>
-                <option value="APPROVED">Approved</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="RETURNED">Returned</option>
+                {tab === 'returns' ? (
+                  <>
+                    <option value="PENDING">Pending</option>
+                    <option value="COLLECTED">Collected</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="PENDING">Pending</option>
+                    <option value="APPROVED">Approved</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="RETURNED">Returned</option>
+                  </>
+                )}
               </select>
             </label>
             <label className="text-xs font-medium text-muted-foreground md:col-span-2">
@@ -298,8 +392,8 @@ export function RequestedToolsReviewTab({
                             <td className="px-3 py-3 tabular-nums">{formatQuantity(req.quantity)}</td>
                             <td className="px-3 py-3 tabular-nums">{formatQuantity(returnedQty)}</td>
                             <td className="px-3 py-3">
-                              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${pendingReturn ? 'bg-amber-50 text-amber-700' : statusBadge(req.status)}`}>
-                                {pendingReturn ? 'PENDING' : req.status === 'RETURNED' ? 'RETURNED' : 'COLLECTED'}
+                              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${pendingReturn ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                                {pendingReturn ? 'PENDING' : 'COLLECTED'}
                               </span>
                             </td>
                             <td className="px-3 py-3">{req.returned_by_name || req.requested_by_name}</td>

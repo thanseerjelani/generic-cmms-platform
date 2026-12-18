@@ -17,6 +17,7 @@ import { documentsApi } from '@/lib/api/documents.api';
 export interface DocumentDetailModalProps {
   document: DocumentItem | null;
   canUpdate: boolean;
+  canDownload?: boolean;
   onClose: () => void;
   onDownload: (doc: DocumentItem) => void;
   onEdit: (doc: DocumentItem) => void;
@@ -27,6 +28,7 @@ const FRAME_PREVIEW_TYPES = new Set(['PDF', 'TXT', 'JSON', 'CSV']);
 
 export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   document,
+  canDownload = true,
   onClose,
   onDownload,
 }) => {
@@ -167,15 +169,18 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
               Close
             </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              leftIcon={<Download className="h-3.5 w-3.5" />}
-              onClick={() => onDownload(document)}
-            >
-              Download
-            </Button>
+            {canDownload && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+                onClick={() => onDownload(document)}
+                data-testid="document-detail-download-btn"
+              >
+                Download
+              </Button>
+            )}
           </div>
         </div>
       )}

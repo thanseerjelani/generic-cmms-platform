@@ -77,6 +77,7 @@ class StockRequestOut(BaseModel):
     quantity: Decimal
     returned_quantity: Decimal
     collected_quantity: Decimal
+    issue_quantity: Decimal = Decimal("0")
     pending_return_quantity: Decimal
     remaining_quantity: Decimal
     status: Literal["PENDING", "APPROVED", "REJECTED", "RETURNED"]

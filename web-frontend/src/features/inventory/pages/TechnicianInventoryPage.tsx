@@ -7,18 +7,25 @@ import { Alert } from '@/components/feedback/Alert';
 import { InventoryCategoryTree } from '@/features/inventory/components/InventoryCategoryTree';
 import { InventoryToolTabs } from '@/features/inventory/components/InventoryToolTabs';
 import { ReturnToolTab } from '@/features/inventory/components/ReturnToolTab';
+import { ToolIssuesTab } from '@/features/inventory/components/ToolIssuesTab';
 import { ToolReturnStatusTab } from '@/features/inventory/components/ToolReturnStatusTab';
+import {
+  ReportIssueModal,
+  type ReportIssuePayload,
+} from '@/features/inventory/components/dialogs/ReportIssueModal';
 import { ReturnToolModal } from '@/features/inventory/components/dialogs/ReturnToolModal';
 import { StockRequestModal } from '@/features/inventory/components/dialogs/StockRequestModal';
 import { TechnicianInventoryRequestTable } from '@/features/inventory/components/TechnicianInventoryRequestTable';
 import {
   useCreateStockRequestMutation,
+  useReportToolIssueMutation,
   useReturnStockRequestMutation,
 } from '@/features/inventory/hooks/useInventoryMutations';
 import {
   useMaterialCategoriesQuery,
   useMaterialsQuery,
   useStockRequestsQuery,
+  useToolIssuesQuery,
 } from '@/features/inventory/hooks/useInventoryQueries';
 import { extractInventoryApiError } from '@/features/inventory/utils/inventory.utils';
 import { useAuthStore } from '@/store/auth.store';
@@ -42,6 +49,7 @@ export function TechnicianInventoryPage() {
   const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState<MaterialListItem | null>(null);
   const [returnTarget, setReturnTarget] = useState<StockRequest | null>(null);
+  const [issueTarget, setIssueTarget] = useState<StockRequest | null>(null);
 
   const listParams: MaterialListParams = useMemo(() => {
     const params: MaterialListParams = { page, page_size: pageSize, is_active: true };
@@ -54,8 +62,10 @@ export function TechnicianInventoryPage() {
   const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, canViewMaterials);
   const pendingQuery = useStockRequestsQuery({ status: 'PENDING', page_size: 200 }, canRequest);
   const allRequestsQuery = useStockRequestsQuery({ page_size: 200 }, canRequest);
+  const toolIssuesQuery = useToolIssuesQuery({ page_size: 200 }, canRequest);
   const createMutation = useCreateStockRequestMutation();
   const returnMutation = useReturnStockRequestMutation();
+  const reportIssueMutation = useReportToolIssueMutation();
 
   const materials = materialsQuery.data?.items ?? [];
   const total = materialsQuery.data?.total ?? 0;
@@ -99,21 +109,33 @@ export function TechnicianInventoryPage() {
     }
   };
 
+  const handleReportIssue = async (payload: ReportIssuePayload) => {
+    if (!issueTarget) return;
+    try {
+      await reportIssueMutation.mutateAsync({
+        requestId: issueTarget.id,
+        quantity: payload.quantity,
+        category: payload.category,
+        customCategory: payload.customCategory || null,
+        description: payload.description || null,
+        files: payload.files,
+      });
+      toast.success('Tool issue reported.');
+      setIssueTarget(null);
+      setTab('issues');
+    } catch (err) {
+      toast.error(extractInventoryApiError(err));
+    }
+  };
+
   return (
     <div className="space-y-4" data-testid="technician-inventory-page">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Inventory</h1>
-        <p className="text-sm text-muted-foreground">
-          Request tools from the catalogue. Accepted tools can be returned while admin collection is still pending.
-        </p>
-      </div>
-
       <InventoryToolTabs
         tabs={[
           { id: 'request', label: 'Request Tool' },
           { id: 'return', label: 'Return Tool' },
           { id: 'return-status', label: 'Tool Return Status', count: returnStatusCount },
-          { id: 'issues', label: 'Tool Issues' },
+          { id: 'issues', label: 'Tool Issues', count: toolIssuesQuery.data?.total },
         ]}
         activeId={tab}
         onChange={(id) => setTab(id as 'request' | 'return' | 'return-status' | 'issues')}
@@ -126,9 +148,11 @@ export function TechnicianInventoryPage() {
           onRefresh={() => void allRequestsQuery.refetch()}
         />
       ) : tab === 'issues' ? (
-        <div className="rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
-          No tool issues yet.
-        </div>
+        <ToolIssuesTab
+          issues={toolIssuesQuery.data?.items ?? []}
+          isLoading={toolIssuesQuery.isLoading}
+          onRefresh={() => void toolIssuesQuery.refetch()}
+        />
       ) : tab === 'return' ? (
         <ReturnToolTab
           requests={allRequestsQuery.data?.items ?? []}
@@ -138,6 +162,7 @@ export function TechnicianInventoryPage() {
           onSearch={setReturnSearch}
           onRefresh={() => void allRequestsQuery.refetch()}
           onReturn={setReturnTarget}
+          onReportIssue={setIssueTarget}
         />
       ) : (
         <>
@@ -237,6 +262,12 @@ export function TechnicianInventoryPage() {
         isSubmitting={returnMutation.isPending}
         onClose={() => setReturnTarget(null)}
         onSubmit={(payload) => void handleReturn(payload)}
+      />
+      <ReportIssueModal
+        request={issueTarget}
+        isSubmitting={reportIssueMutation.isPending}
+        onClose={() => setIssueTarget(null)}
+        onSubmit={(payload) => void handleReportIssue(payload)}
       />
     </div>
   );

@@ -283,6 +283,8 @@ describe('DocumentsPage', () => {
       assigned_user_id: 'tech-ram',
     });
     expect(screen.queryByTestId('open-upload-document-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('document-download-btn-doc-1')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Download /i })).not.toBeInTheDocument();
   });
 
   it('opens ConfirmDialog when deleting a document from the overflow menu', async () => {

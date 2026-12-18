@@ -34,6 +34,9 @@ import type {
   StockRequestListParams,
   StockRequestListResponse,
   StockReturnPayload,
+  ToolIssue,
+  ToolIssueListParams,
+  ToolIssueListResponse,
   UnitOfMeasureListResponse,
 } from '@/features/inventory/types/inventory.types';
 
@@ -88,6 +91,10 @@ export const inventoryApi = {
       `/inventory/categories/${categoryId}/deactivate`
     );
     return res.data;
+  },
+
+  async deleteCategory(categoryId: string): Promise<void> {
+    await apiClient.delete(`/inventory/categories/${categoryId}`);
   },
 
   async listUoms(
@@ -423,6 +430,61 @@ export const inventoryApi = {
 
   async collectStockRequest(requestId: string): Promise<StockRequest> {
     const res = await apiClient.post<StockRequest>(`/inventory/requests/${requestId}/collect`);
+    return res.data;
+  },
+
+  async reportToolIssue(
+    requestId: string,
+    payload: {
+      quantity: number;
+      category: string;
+      customCategory?: string | null;
+      description?: string | null;
+      files?: File[];
+    }
+  ): Promise<ToolIssue> {
+    const formData = new FormData();
+    formData.append('quantity', String(payload.quantity));
+    formData.append('category', payload.category);
+    if (payload.customCategory?.trim()) {
+      formData.append('custom_category', payload.customCategory.trim());
+    }
+    if (payload.description?.trim()) {
+      formData.append('description', payload.description.trim());
+    }
+    for (const file of payload.files ?? []) {
+      formData.append('files', file);
+    }
+    const res = await apiClient.post<ToolIssue>(
+      `/inventory/requests/${requestId}/issues`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+    return res.data;
+  },
+
+  async listToolIssues(
+    params: ToolIssueListParams = {},
+    signal?: AbortSignal
+  ): Promise<ToolIssueListResponse> {
+    const res = await apiClient.get<ToolIssueListResponse>('/inventory/tool-issues', {
+      params,
+      signal,
+    });
+    return res.data;
+  },
+
+  async acceptToolIssue(issueId: string, reviewNote?: string | null): Promise<ToolIssue> {
+    const res = await apiClient.post<ToolIssue>(`/inventory/tool-issues/${issueId}/accept`, {
+      review_note: reviewNote ?? null,
+    });
+    return res.data;
+  },
+
+  async rejectToolIssue(issueId: string, reviewNote: string): Promise<ToolIssue> {
+    const res = await apiClient.post<ToolIssue>(`/inventory/tool-issues/${issueId}/reject`, {
+      review_note: reviewNote,
+    });
     return res.data;
   },
 };

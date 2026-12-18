@@ -28,15 +28,19 @@ import { InventoryToolTabs } from '@/features/inventory/components/InventoryTool
 import { RequestedToolsReviewTab } from '@/features/inventory/components/RequestedToolsReviewTab';
 import { TechnicianInventoryPage } from '@/features/inventory/pages/TechnicianInventoryPage';
 import {
+  useAcceptToolIssueMutation,
   useApproveStockRequestMutation,
   useCollectStockRequestMutation,
   useExportMaterialsMutation,
   useRejectStockRequestMutation,
+  useRejectToolIssueMutation,
 } from '@/features/inventory/hooks/useInventoryMutations';
 import {
+  useInventorySummaryQuery,
   useMaterialCategoriesQuery,
   useMaterialsQuery,
   useStockRequestsQuery,
+  useToolIssuesQuery,
 } from '@/features/inventory/hooks/useInventoryQueries';
 import {
   EMPTY_INVENTORY_FILTERS,
@@ -93,11 +97,19 @@ function AdminInventoryListPage() {
   }, [filters, page, pageSize]);
 
   const materialsQuery = useMaterialsQuery(listParams, canViewMaterials);
+  const analyticsMaterialsQuery = useMaterialsQuery(
+    { page: 1, page_size: 200, is_active: true },
+    canViewMaterials && canReviewRequests
+  );
+  const summaryQuery = useInventorySummaryQuery(canViewMaterials && canReviewRequests);
   const categoriesQuery = useMaterialCategoriesQuery({ page_size: 200 }, canViewMaterials);
   const requestedToolsQuery = useStockRequestsQuery({ page_size: 200 }, canReviewRequests);
+  const toolIssuesQuery = useToolIssuesQuery({ page_size: 200 }, canReviewRequests);
   const approveMutation = useApproveStockRequestMutation();
   const rejectMutation = useRejectStockRequestMutation();
   const collectMutation = useCollectStockRequestMutation();
+  const acceptIssueMutation = useAcceptToolIssueMutation();
+  const rejectIssueMutation = useRejectToolIssueMutation();
   const exportMutation = useExportMaterialsMutation();
 
   const categories = categoriesQuery.data?.items ?? [];
@@ -165,7 +177,19 @@ function AdminInventoryListPage() {
           isLoading={requestedToolsQuery.isLoading}
           approvingId={approveMutation.isPending ? approveMutation.variables ?? null : null}
           collectingId={collectMutation.isPending ? collectMutation.variables ?? null : null}
+          toolIssues={toolIssuesQuery.data?.items ?? []}
+          toolIssuesLoading={toolIssuesQuery.isLoading}
+          summary={summaryQuery.data}
+          analyticsMaterials={analyticsMaterialsQuery.data?.items ?? []}
+          analyticsLoading={summaryQuery.isLoading || analyticsMaterialsQuery.isLoading}
+          acceptingIssueId={
+            acceptIssueMutation.isPending ? acceptIssueMutation.variables?.issueId ?? null : null
+          }
+          rejectingIssueId={
+            rejectIssueMutation.isPending ? rejectIssueMutation.variables?.issueId ?? null : null
+          }
           onRefresh={() => void requestedToolsQuery.refetch()}
+          onRefreshIssues={() => void toolIssuesQuery.refetch()}
           onApprove={(requestId) => {
             void approveMutation
               .mutateAsync(requestId)
@@ -182,6 +206,20 @@ function AdminInventoryListPage() {
             void collectMutation
               .mutateAsync(requestId)
               .then(() => toast.success('Return collected. Stock quantity updated.'))
+              .catch((err) => toast.error(extractInventoryApiError(err)));
+          }}
+          onAcceptIssue={(issueId) => {
+            void acceptIssueMutation
+              .mutateAsync({ issueId })
+              .then(() =>
+                toast.success('Tool issue accepted. Defect quantity written off from stock.')
+              )
+              .catch((err) => toast.error(extractInventoryApiError(err)));
+          }}
+          onRejectIssue={(issueId, remarks) => {
+            void rejectIssueMutation
+              .mutateAsync({ issueId, reviewNote: remarks })
+              .then(() => toast.success('Tool issue rejected.'))
               .catch((err) => toast.error(extractInventoryApiError(err)));
           }}
         />
