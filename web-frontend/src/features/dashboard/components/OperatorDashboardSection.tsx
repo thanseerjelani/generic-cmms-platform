@@ -27,8 +27,8 @@ import type {
   WorkOrderSummary,
 } from '@/features/work-orders/types/workOrder.types';
 import {
-  formatDateTime,
   formatSourceLabel,
+  formatWorkOrderDueLabel,
   getPriorityBadgeClass,
 } from '@/features/work-orders/utils/workOrderStatus';
 import { cn } from '@/lib/utils';
@@ -66,20 +66,6 @@ function getTaskLeftAccent(wo: WorkOrderSummary, overdue: boolean): string {
     default:
       return 'border-l-primary';
   }
-}
-
-function formatFriendlyDueLabel(iso: string | null | undefined, todayStartMs: number): string {
-  if (!iso) return 'No due date';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const dueStart = new Date(d);
-  dueStart.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((dueStart.getTime() - todayStartMs) / 86400000);
-  const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  if (diffDays === 0) return `Today · ${timeStr}`;
-  if (diffDays === -1) return `Yesterday · ${timeStr}`;
-  if (diffDays === 1) return `Tomorrow · ${timeStr}`;
-  return formatDateTime(iso);
 }
 
 export function OperatorDashboardSection(_props: OperatorDashboardProps) {
@@ -154,6 +140,14 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
     { statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'], page: 1, page_size: 1 },
     canReadWorkOrders
   );
+  const onHoldCountQuery = useWorkOrdersListQuery(
+    { statuses: ['ON_HOLD'], page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
+  const allAssignedCountQuery = useWorkOrdersListQuery(
+    { page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
   const actionMutation = useWorkOrderActionMutation();
 
   const items = useMemo(() => {
@@ -170,6 +164,17 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
   const inProgressCount = inProgressCountQuery.data?.total ?? 0;
   const overdueCount = overdueCountQuery.data?.total ?? 0;
   const completedCount = completedCountQuery.data?.total ?? 0;
+  const onHoldCount = onHoldCountQuery.data?.total ?? 0;
+  const allAssignedCount = allAssignedCountQuery.data?.total ?? 0;
+
+  const tabCounts: Record<TechnicianQueueTab, number> = {
+    READY: readyCount,
+    IN_PROGRESS: inProgressCount,
+    OVERDUE: overdueCount,
+    ON_HOLD: onHoldCount,
+    COMPLETED: completedCount,
+    ALL: allAssignedCount,
+  };
 
   const errorStatus = (queueQuery.error as { response?: { status?: number } } | null)?.response
     ?.status;
@@ -425,6 +430,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
               >
                 {QUEUE_TABS.map((tab) => {
                   const active = queueTab === tab.id;
+                  const count = tabCounts[tab.id];
                   return (
                     <button
                       key={tab.id}
@@ -436,13 +442,27 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
                         setPage(1);
                       }}
                       className={cn(
-                        'min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all sm:min-h-[38px]',
+                        'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all sm:min-h-[38px]',
                         active
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       )}
                     >
-                      {tab.label}
+                      <span>{tab.label}</span>
+                      {count > 0 && (
+                        <span
+                          className={cn(
+                            'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums',
+                            active
+                              ? 'bg-primary-foreground/20 text-primary-foreground'
+                              : tab.id === 'OVERDUE'
+                                ? 'bg-destructive/15 text-destructive'
+                                : 'bg-muted text-foreground'
+                          )}
+                        >
+                          {count}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -545,7 +565,7 @@ export function OperatorDashboardSection(_props: OperatorDashboardProps) {
                 const isTeam = wo.active_assignment?.assignee_type === 'TEAM';
                 const assignmentLabel = isTeam ? 'Team' : 'Direct';
                 const actionCfg = getPrimaryActionConfig(wo);
-                const dueLabel = formatFriendlyDueLabel(wo.due_at, todayStartMs);
+                const dueLabel = formatWorkOrderDueLabel(wo.due_at, wo.source_type);
 
                 return (
                   <div

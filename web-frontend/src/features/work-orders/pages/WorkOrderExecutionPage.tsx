@@ -13,13 +13,14 @@ import {
   User,
   Wrench,
 } from 'lucide-react';
-import { Link, useBeforeUnload, useParams } from 'react-router-dom';
+import { Link, useBeforeUnload, useLocation, useParams } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
+import { toast } from '@/store/toast.store';
 import { ChecklistExecutionSection } from '../components/ChecklistExecutionSection';
 import type { LocalCheckpointDraft } from '../components/CheckpointResponseControl';
 import { ExecutionProgressSummary } from '../components/ExecutionProgressSummary';
@@ -41,6 +42,7 @@ import {
   formatDateTime,
   formatOverdueBannerMessage,
   formatSourceLabel,
+  formatWorkOrderDueLabel,
   getPriorityBadgeClass,
   isWorkOrderOverdue,
 } from '../utils/workOrderStatus';
@@ -51,6 +53,10 @@ function checkpointKey(versionId: string, checkpointId: string): string {
 
 export function WorkOrderExecutionPage() {
   const { workOrderId } = useParams<{ workOrderId: string }>();
+  const location = useLocation();
+  const fromWorkOrdersSearch = (
+    location.state as { fromWorkOrdersSearch?: string } | null
+  )?.fromWorkOrdersSearch;
   const { user, hasPermission } = useAuthStore();
 
   const canRead = hasPermission('work_orders.read');
@@ -224,6 +230,117 @@ export function WorkOrderExecutionPage() {
     }
   };
 
+  const formatMissingMessage = (missing: MissingCheckpointItem[]): string => {
+    const counts = {
+      response: 0,
+      photo: 0,
+      video: 0,
+      document: 0,
+    };
+    const codes = new Set<string>();
+    for (const item of missing) {
+      if (item.checkpoint_code) codes.add(item.checkpoint_code);
+      if (item.reason === 'MISSING_REQUIRED_RESPONSE') counts.response += 1;
+      else if (item.reason === 'MISSING_REQUIRED_PHOTO') counts.photo += 1;
+      else if (item.reason === 'MISSING_REQUIRED_VIDEO') counts.video += 1;
+      else if (item.reason === 'MISSING_REQUIRED_DOCUMENT') counts.document += 1;
+    }
+    const parts: string[] = [];
+    if (counts.response > 0) parts.push(`${counts.response} required response`);
+    if (counts.photo > 0) parts.push(`${counts.photo} required photo`);
+    if (counts.video > 0) parts.push(`${counts.video} required video`);
+    if (counts.document > 0) parts.push(`${counts.document} required document`);
+    const codeLabel = codes.size > 0 ? ` (${Array.from(codes).slice(0, 3).join(', ')})` : '';
+    return `Cannot submit Work Order: missing ${parts.join(', ')}${codeLabel}.`;
+  };
+
+  const handleRequestSubmit = () => {
+    if (!data) return;
+    setErrorMsg(null);
+
+    const rules = data.work_order.checklist?.checkpoint_rules_snapshot ?? [];
+    const liveMissing: MissingCheckpointItem[] = [];
+
+    for (const rule of rules) {
+      const versionId =
+        rule.checklist_template_version_id || checklist?.checklist_template_version_id || '';
+      const key = checkpointKey(versionId, rule.template_checkpoint_id);
+      const draft = draftsByKey.get(key);
+      const saved = responsesByKey.get(key);
+
+      const answered = draft
+        ? rule.response_type === 'BOOLEAN'
+          ? draft.booleanValue !== null
+          : rule.response_type === 'NUMERIC'
+            ? draft.numericValue.trim() !== '' && !Number.isNaN(Number(draft.numericValue))
+            : draft.textValue.trim() !== ''
+        : Boolean(
+            saved &&
+              (saved.boolean_value !== null ||
+                saved.numeric_value !== null ||
+                (saved.text_value && saved.text_value.trim() !== ''))
+          );
+
+      if (rule.is_required && !answered) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_RESPONSE',
+        });
+      }
+
+      const evList = evidenceByKey.get(key) ?? [];
+      if (
+        rule.photo_evidence_policy === 'REQUIRED' &&
+        !evList.some((ev) => ev.evidence_type === 'PHOTO')
+      ) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_PHOTO',
+        });
+      }
+      if (
+        rule.video_evidence_policy === 'REQUIRED' &&
+        !evList.some((ev) => ev.evidence_type === 'VIDEO')
+      ) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_VIDEO',
+        });
+      }
+      if (
+        rule.document_evidence_policy === 'REQUIRED' &&
+        !evList.some((ev) => ev.evidence_type === 'DOCUMENT')
+      ) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_DOCUMENT',
+        });
+      }
+    }
+
+    if (liveMissing.length > 0) {
+      const msg = formatMissingMessage(liveMissing);
+      setSubmitMissing(liveMissing);
+      setErrorMsg(msg);
+      toast.error(msg);
+      handleJumpToCheckpoint(
+        liveMissing[0].checklist_template_version_id,
+        liveMissing[0].template_checkpoint_id
+      );
+      return;
+    }
+
+    setConfirmSubmitOpen(true);
+  };
+
   const handleConfirmSubmit = async () => {
     if (!wo) return;
     setErrorMsg(null);
@@ -256,11 +373,16 @@ export function WorkOrderExecutionPage() {
       const missing = resp?.data?.detail?.missing_items ?? [];
       if (missing.length > 0) {
         setSubmitMissing(missing);
+        handleJumpToCheckpoint(
+          missing[0].checklist_template_version_id,
+          missing[0].template_checkpoint_id
+        );
       }
-      setErrorMsg(
+      const msg =
         resp?.data?.message ||
-          'Submission blocked: compulsory checkpoint responses or required evidence are missing.'
-      );
+        'Submission blocked: compulsory checkpoint responses or required evidence are missing.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -329,7 +451,10 @@ export function WorkOrderExecutionPage() {
               Technician Dashboard
             </Button>
           </Link>
-          <Link to={`/work-orders/${wo.id}`}>
+          <Link
+            to={`/work-orders/${wo.id}`}
+            state={{ fromWorkOrdersSearch }}
+          >
             <Button type="button" variant="ghost" size="sm">
               Work Order Details
             </Button>
@@ -445,7 +570,7 @@ export function WorkOrderExecutionPage() {
               <CalendarClock className="h-3.5 w-3.5" />
               Due:{' '}
               <strong className={overdue ? 'text-destructive' : 'text-foreground'}>
-                {formatDateTime(wo.due_at)}
+                {formatWorkOrderDueLabel(wo.due_at, wo.source_type)}
               </strong>
             </div>
             <div>Scheduled: {formatDateTime(wo.scheduled_start_at)}</div>
@@ -587,7 +712,7 @@ export function WorkOrderExecutionPage() {
                 size="md"
                 variant="primary"
                 isLoading={submitMutation.isPending}
-                onClick={() => setConfirmSubmitOpen(true)}
+                onClick={handleRequestSubmit}
                 className="min-h-[44px] flex-1 gap-1.5 px-5 font-semibold sm:flex-none"
               >
                 <Send className="h-4 w-4" />

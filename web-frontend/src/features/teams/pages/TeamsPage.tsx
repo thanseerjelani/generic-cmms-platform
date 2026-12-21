@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Crown, Edit2, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { Check, CheckCircle2, Crown, Edit2, Plus, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import { z } from 'zod';
 
 import { Alert } from '@/components/feedback/Alert';
@@ -15,6 +15,7 @@ import {
   sortTableItems,
   type SortDirection,
 } from '@/components/ui/TablePagination';
+import { OverviewStatCard } from '@/features/dashboard/components/OverviewStatCard';
 import { teamsApi, type TeamDetailResponse } from '@/lib/api/teams.api';
 import { usersApi } from '@/lib/api/users.api';
 import { useAuthStore } from '@/store/auth.store';
@@ -94,6 +95,12 @@ export function TeamsPage() {
   const [externalMemberNameToAdd, setExternalMemberNameToAdd] = useState('');
   const [selectedRoleToAdd, setSelectedRoleToAdd] = useState<'LEAD' | 'SUPERVISOR' | 'MEMBER'>('MEMBER');
   const [isAddingMember, setIsAddingMember] = useState(false);
+  const [editingExternalMemberId, setEditingExternalMemberId] = useState<string | null>(null);
+  const [editingExternalMemberName, setEditingExternalMemberName] = useState('');
+  const [editingExternalMemberRole, setEditingExternalMemberRole] = useState<
+    'LEAD' | 'SUPERVISOR' | 'MEMBER'
+  >('MEMBER');
+  const [isSavingExternalMember, setIsSavingExternalMember] = useState(false);
 
   const {
     register,
@@ -228,6 +235,7 @@ export function TeamsPage() {
       setSelectedUserIdToAdd('');
       setExternalMemberNameToAdd('');
       setSelectedRoleToAdd('MEMBER');
+      setEditingExternalMemberId(null);
       setMembersDrawerOpen(true);
     } catch {
       setError('Failed to load team roster.');
@@ -288,6 +296,49 @@ export function TeamsPage() {
     }
   };
 
+  const startEditingExternalMember = (member: {
+    id: string;
+    full_name: string;
+    role_label: string;
+  }) => {
+    const normalizedRole: 'LEAD' | 'SUPERVISOR' | 'MEMBER' =
+      member.role_label === 'LEAD' || member.role_label === 'SUPERVISOR'
+        ? member.role_label
+        : 'MEMBER';
+    setEditingExternalMemberId(member.id);
+    setEditingExternalMemberName(member.full_name);
+    setEditingExternalMemberRole(normalizedRole);
+  };
+
+  const cancelEditingExternalMember = () => {
+    setEditingExternalMemberId(null);
+    setEditingExternalMemberName('');
+    setEditingExternalMemberRole('MEMBER');
+  };
+
+  const handleSaveExternalMember = async (memberId: string) => {
+    if (!selectedTeam) return;
+    const trimmedName = editingExternalMemberName.trim();
+    if (!trimmedName) return;
+
+    setIsSavingExternalMember(true);
+    try {
+      const updated = await teamsApi.updateExternalMember(selectedTeam.id, memberId, {
+        full_name: trimmedName,
+        membership_role: editingExternalMemberRole,
+      });
+      setSelectedTeam(updated);
+      cancelEditingExternalMember();
+      await loadData();
+      toast.success('External member updated.');
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } } };
+      toast.error(errorObj.response?.data?.message || 'Failed to update external member.');
+    } finally {
+      setIsSavingExternalMember(false);
+    }
+  };
+
   const handleSetLead = async (userId: string | null) => {
     if (!selectedTeam) return;
     try {
@@ -299,6 +350,30 @@ export function TeamsPage() {
       setError('Failed to update team lead.');
     }
   };
+
+  const teamStats = useMemo(() => {
+    const totalTeams = teams.length;
+    const activeTeams = teams.filter((team) => team.status === 'ACTIVE').length;
+    const inactiveTeams = totalTeams - activeTeams;
+    const internalTeams = teams.filter((team) => team.team_type !== 'EXTERNAL').length;
+    const externalTeams = teams.filter((team) => team.team_type === 'EXTERNAL').length;
+    const totalMembers = teams.reduce((sum, team) => sum + (team.member_count ?? 0), 0);
+    const avgMembers = totalTeams > 0 ? (totalMembers / totalTeams).toFixed(1) : '0';
+    const teamsWithLead = teams.filter((team) => Boolean(team.team_lead_name)).length;
+    const teamsWithoutLead = totalTeams - teamsWithLead;
+
+    return {
+      totalTeams,
+      activeTeams,
+      inactiveTeams,
+      internalTeams,
+      externalTeams,
+      totalMembers,
+      avgMembers,
+      teamsWithLead,
+      teamsWithoutLead,
+    };
+  }, [teams]);
 
   return (
     <div className="space-y-6">
@@ -325,6 +400,52 @@ export function TeamsPage() {
           {error}
         </Alert>
       )}
+
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <OverviewStatCard
+          title="Total Teams"
+          value={teamStats.totalTeams}
+          categoryLabel={`${teamStats.internalTeams} Internal · ${teamStats.externalTeams} External`}
+          icon={Users}
+          tone="primary"
+          isLoading={isLoading}
+        />
+        <OverviewStatCard
+          title="Active Teams"
+          value={teamStats.activeTeams}
+          categoryLabel={
+            teamStats.inactiveTeams > 0
+              ? `${teamStats.inactiveTeams} Inactive / Archived`
+              : 'All Operational'
+          }
+          icon={CheckCircle2}
+          tone="success"
+          isLoading={isLoading}
+        />
+        <OverviewStatCard
+          title="Total Members"
+          value={teamStats.totalMembers}
+          categoryLabel={
+            teamStats.totalTeams > 0 ? `Avg ${teamStats.avgMembers} per team` : 'Across All Rosters'
+          }
+          icon={UserCheck}
+          tone="info"
+          isLoading={isLoading}
+        />
+        <OverviewStatCard
+          title="Team Leads Assigned"
+          value={teamStats.teamsWithLead}
+          categoryLabel={
+            teamStats.teamsWithoutLead > 0
+              ? `${teamStats.teamsWithoutLead} Without Lead`
+              : 'All Teams Led'
+          }
+          icon={Crown}
+          tone={teamStats.teamsWithoutLead > 0 ? 'warning' : 'success'}
+          isLoading={isLoading}
+        />
+      </div>
 
       {/* Teams Grid / Table */}
       <div className="rounded-md border border-border bg-card overflow-hidden">
@@ -944,43 +1065,127 @@ export function TeamsPage() {
                         </td>
                       </tr>
                     ) : (
-                      (selectedTeam.external_members ?? []).map((ext) => (
-                        <tr key={ext.id} className="hover:bg-muted/30">
-                          <td className="px-3 py-2.5 font-medium text-foreground">
-                            {ext.full_name}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${ext.role_label === 'LEAD'
-                                ? 'bg-warning/10 text-warning border border-warning/30'
-                                : ext.role_label === 'SUPERVISOR'
-                                  ? 'bg-info/10 text-info border border-info/30'
-                                  : 'bg-muted text-muted-foreground border border-border'
-                                }`}
-                            >
-                              {ext.role_label === 'LEAD' && <Crown className="h-2.5 w-2.5" />}
-                              {ext.role_label}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-muted-foreground">
-                            External (No Login)
-                          </td>
-                          {canManageMembers && (
-                            <td className="px-3 py-2.5 text-right">
-                              <Tooltip title="Remove member">
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveMember(ext.id)}
-                                  aria-label={`Remove ${ext.full_name}`}
-                                  className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </Tooltip>
+                      (selectedTeam.external_members ?? []).map((ext) => {
+                        const isEditing = editingExternalMemberId === ext.id;
+                        return (
+                          <tr key={ext.id} className="hover:bg-muted/30">
+                            <td className="px-3 py-2.5 font-medium text-foreground">
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  value={editingExternalMemberName}
+                                  onChange={(e) => setEditingExternalMemberName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      void handleSaveExternalMember(ext.id);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      cancelEditingExternalMember();
+                                    }
+                                  }}
+                                  aria-label={`Edit name for ${ext.full_name}`}
+                                  className="h-7 w-full rounded border border-border bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                                  autoFocus
+                                />
+                              ) : (
+                                ext.full_name
+                              )}
                             </td>
-                          )}
-                        </tr>
-                      ))
+                            <td className="px-3 py-2.5">
+                              {isEditing ? (
+                                <select
+                                  value={editingExternalMemberRole}
+                                  onChange={(e) =>
+                                    setEditingExternalMemberRole(
+                                      e.target.value as 'LEAD' | 'SUPERVISOR' | 'MEMBER'
+                                    )
+                                  }
+                                  aria-label={`Edit role for ${ext.full_name}`}
+                                  className="h-7 rounded border border-border bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                                >
+                                  <option value="MEMBER">Member</option>
+                                  <option value="LEAD">Lead</option>
+                                  <option value="SUPERVISOR">Supervisor</option>
+                                </select>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${ext.role_label === 'LEAD'
+                                    ? 'bg-warning/10 text-warning border border-warning/30'
+                                    : ext.role_label === 'SUPERVISOR'
+                                      ? 'bg-info/10 text-info border border-info/30'
+                                      : 'bg-muted text-muted-foreground border border-border'
+                                    }`}
+                                >
+                                  {ext.role_label === 'LEAD' && <Crown className="h-2.5 w-2.5" />}
+                                  {ext.role_label}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-muted-foreground">
+                              External (No Login)
+                            </td>
+                            {canManageMembers && (
+                              <td className="px-3 py-2.5 text-right">
+                                <div className="inline-flex items-center gap-1">
+                                  {isEditing ? (
+                                    <>
+                                      <Tooltip title="Save changes">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSaveExternalMember(ext.id)}
+                                          disabled={
+                                            isSavingExternalMember ||
+                                            !editingExternalMemberName.trim()
+                                          }
+                                          aria-label={`Save ${ext.full_name}`}
+                                          className="rounded p-1 text-success hover:bg-success/10 disabled:opacity-50"
+                                        >
+                                          <Check className="h-3.5 w-3.5" />
+                                        </button>
+                                      </Tooltip>
+                                      <Tooltip title="Cancel">
+                                        <button
+                                          type="button"
+                                          onClick={cancelEditingExternalMember}
+                                          disabled={isSavingExternalMember}
+                                          aria-label="Cancel editing member"
+                                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      </Tooltip>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Tooltip title="Edit member">
+                                        <button
+                                          type="button"
+                                          onClick={() => startEditingExternalMember(ext)}
+                                          aria-label={`Edit ${ext.full_name}`}
+                                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                        >
+                                          <Edit2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </Tooltip>
+                                      <Tooltip title="Remove member">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRemoveMember(ext.id)}
+                                          aria-label={`Remove ${ext.full_name}`}
+                                          className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </Tooltip>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

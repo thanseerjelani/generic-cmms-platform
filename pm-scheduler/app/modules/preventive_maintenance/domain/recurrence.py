@@ -379,6 +379,38 @@ def resolve_rule_grid_anchor_utc(
     return _resolve_local_wall_to_utc(anchor_naive, tz)
 
 
+def shift_to_next_working_day(
+    dt_utc: datetime,
+    tz_name: str,
+    working_days: set[int] | None,
+) -> datetime:
+    """Shift a UTC due timestamp forward to the next organization working day if needed.
+
+    Preserves the local wall-clock time (e.g. 08:00) in ``tz_name``. When
+    ``working_days`` is ``None``, empty, or covers all 7 days, returns ``dt_utc``
+    unchanged.
+    """
+    dt_norm = _require_aware_utc(dt_utc, "dt_utc")
+    if not working_days or len(working_days) >= 7:
+        return dt_norm
+    valid_days = {d for d in working_days if 1 <= d <= 7}
+    if not valid_days or len(valid_days) >= 7:
+        return dt_norm
+
+    tz = validate_iana_timezone(tz_name)
+    local_dt = dt_norm.astimezone(tz)
+    if local_dt.isoweekday() in valid_days:
+        return dt_norm
+
+    wall_time = local_dt.time()
+    for offset in range(1, 8):
+        candidate_date = local_dt.date() + timedelta(days=offset)
+        if candidate_date.isoweekday() in valid_days:
+            candidate_naive = datetime.combine(candidate_date, wall_time)
+            return _resolve_local_wall_to_utc(candidate_naive, tz)
+    return dt_norm
+
+
 def compute_next_due_after_skip(
     rule_due_at_utc: datetime,
     skipped_at_utc: datetime,
@@ -388,6 +420,7 @@ def compute_next_due_after_skip(
     *,
     grid_anchor_utc: datetime | None = None,
     frequency_type: FrequencyType | str = FrequencyType.TIME_BASED,
+    working_days: set[int] | None = None,
 ) -> datetime:
     """Compute Option A (OD-4.5A) ``next_due_at`` preserving the original scheduled grid.
 
@@ -435,4 +468,4 @@ def compute_next_due_after_skip(
     while candidate <= skipped_norm:
         step += 1
         candidate = _add_calendar_steps_unbounded(anchor_norm, step * interval_value, unit, tz)
-    return candidate
+    return shift_to_next_working_day(candidate, tz_name, working_days)

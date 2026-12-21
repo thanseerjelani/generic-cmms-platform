@@ -78,6 +78,39 @@ export function formatDateTime(iso: string | null | undefined): string {
   });
 }
 
+export function formatWorkOrderDueLabel(
+  iso: string | null | undefined,
+  sourceType?: WorkOrderSourceType | string
+): string {
+  if (!iso) return 'No due date';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const dueStart = new Date(d);
+  dueStart.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((dueStart.getTime() - todayStart.getTime()) / 86400000);
+  const shortDate = d.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+
+  if (sourceType === 'PM_OCCURRENCE') {
+    if (diffDays === 0) return `Today · ${shortDate}`;
+    if (diffDays === -1) return `Yesterday · ${shortDate}`;
+    if (diffDays === 1) return `Tomorrow · ${shortDate}`;
+    return d.toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+    });
+  }
+
+  const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (diffDays === 0) return `Today · ${timeStr}`;
+  if (diffDays === -1) return `Yesterday · ${timeStr}`;
+  if (diffDays === 1) return `Tomorrow · ${timeStr}`;
+  return formatDateTime(iso);
+}
+
 export function isWorkOrderOverdue(
   dueAt: string | null | undefined,
   status: WorkOrderStatus | string

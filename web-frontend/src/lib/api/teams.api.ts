@@ -88,4 +88,19 @@ export const teamsApi = {
     const res = await apiClient.delete<{ message: string }>(`/teams/${teamId}/members/${userId}`);
     return res.data;
   },
+
+  updateExternalMember: async (
+    teamId: string,
+    memberId: string,
+    payload: {
+      full_name?: string;
+      membership_role?: 'LEAD' | 'SUPERVISOR' | 'MEMBER';
+    }
+  ): Promise<TeamDetailResponse> => {
+    const res = await apiClient.patch<TeamDetailResponse>(
+      `/teams/${teamId}/members/${memberId}`,
+      payload
+    );
+    return res.data;
+  },
 };

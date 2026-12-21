@@ -13,6 +13,7 @@ from app.modules.identity.models import User
 from app.modules.teams.schemas import (
     TeamCreateRequest,
     TeamDetailOut,
+    TeamExternalMemberUpdateRequest,
     TeamLeadSetRequest,
     TeamMemberAddRequest,
     TeamOut,
@@ -144,6 +145,26 @@ async def add_team_member(
     """Add a member to a team."""
     service = TeamService(db)
     updated = await service.add_member(current_user, team_id, payload)
+    await db.commit()
+    return updated
+
+
+@router.patch(
+    "/{team_id}/members/{member_id}",
+    response_model=TeamDetailOut,
+    summary="Update external team member",
+    description="Update an external (non-login) member's display name or role in an EXTERNAL team.",
+)
+async def update_external_team_member(
+    team_id: UUID,
+    member_id: UUID,
+    payload: TeamExternalMemberUpdateRequest,
+    db: DbSession,
+    current_user: Annotated[User, Depends(require_permission("teams.manage_members"))],
+) -> TeamDetailOut:
+    """Update an external member's name or role."""
+    service = TeamService(db)
+    updated = await service.update_external_member(current_user, team_id, member_id, payload)
     await db.commit()
     return updated
 

@@ -36,6 +36,9 @@ export interface MarkAllReadResponse {
 export interface NotificationListParams {
   unread_only?: boolean;
   category?: NotificationCategory;
+  search?: string;
+  from_at?: string;
+  to_at?: string;
   page?: number;
   page_size?: number;
 }

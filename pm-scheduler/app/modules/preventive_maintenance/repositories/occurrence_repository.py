@@ -10,7 +10,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, exists, func, or_, select, update
+from sqlalchemy import and_, exists, func, or_, select, text, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -69,6 +70,21 @@ class PmOccurrenceRepository:
             .execution_options(populate_existing=True)
         )
         return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def get_organization_working_days(self, organization_id: UUID) -> set[int]:
+        """Return configured ISO weekdays (1=Mon..7=Sun) for an organization, defaulting to Mon-Fri."""
+        try:
+            stmt = text(
+                "SELECT working_days FROM core.organization_settings WHERE organization_id = :org_id"
+            )
+            row = (await self.session.execute(stmt, {"org_id": organization_id})).scalar_one_or_none()
+            if isinstance(row, list):
+                valid = {int(d) for d in row if isinstance(d, int) and 1 <= d <= 7}
+                if valid:
+                    return valid
+        except SQLAlchemyError:
+            pass
+        return {1, 2, 3, 4, 5}
 
     async def get_open_rule_ids_for_schedule(self, schedule_id: UUID) -> set[UUID]:
         """Return schedule_checkpoint_rule_ids that currently belong to an open occurrence."""

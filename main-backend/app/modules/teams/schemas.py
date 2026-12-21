@@ -132,6 +132,29 @@ class TeamMemberAddRequest(BaseModel):
         return cleaned
 
 
+class TeamExternalMemberUpdateRequest(BaseModel):
+    """Payload to update an external (non-login) team member's name or role."""
+
+    full_name: str | None = None
+    membership_role: str | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_external_name(cls, v: str | None) -> str | None:
+        return validate_name(v, max_length=120) if v is not None else None
+
+    @field_validator("membership_role")
+    @classmethod
+    def validate_role(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        allowed = {"LEAD", "SUPERVISOR", "MEMBER"}
+        cleaned = v.strip().upper()
+        if cleaned not in allowed:
+            raise ValidationError(f"Invalid membership role '{v}'. Allowed: {sorted(allowed)}")
+        return cleaned
+
+
 class TeamLeadSetRequest(BaseModel):
     """Payload to assign or remove a team lead."""
 

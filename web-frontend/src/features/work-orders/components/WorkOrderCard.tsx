@@ -12,8 +12,8 @@ import { cn } from '@/lib/utils';
 
 import type { WorkOrderSummary } from '../types/workOrder.types';
 import {
-  formatDateTime,
   formatSourceLabel,
+  formatWorkOrderDueLabel,
   getPriorityBadgeClass,
   isWorkOrderOverdue,
 } from '../utils/workOrderStatus';
@@ -163,7 +163,7 @@ export function WorkOrderCard({ workOrder: wo, layout, onOpen }: WorkOrderCardPr
               )}
             >
               {overdue ? <Clock className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />}
-              Due: {formatDateTime(wo.due_at)}
+              Due: {formatWorkOrderDueLabel(wo.due_at, wo.source_type)}
             </span>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
               View
@@ -248,10 +248,10 @@ export function WorkOrderCard({ workOrder: wo, layout, onOpen }: WorkOrderCardPr
             )}
           >
             {overdue ? <Clock className="h-3.5 w-3.5" /> : <CalendarClock className="h-3.5 w-3.5" />}
-            Due: {formatDateTime(wo.due_at)}
+            Due: {formatWorkOrderDueLabel(wo.due_at, wo.source_type)}
           </span>
           <span className="hidden font-mono text-[11px] tabular-nums text-muted-foreground lg:inline">
-            Created: {formatDateTime(wo.created_at)}
+            Released: {formatWorkOrderDueLabel(wo.created_at)}
           </span>
         </div>
       </div>

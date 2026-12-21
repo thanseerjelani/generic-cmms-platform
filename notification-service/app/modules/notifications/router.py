@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -31,6 +32,9 @@ async def list_notifications(
     session: Annotated[AsyncSession, Depends(get_db_session)],
     unread_only: bool = Query(default=False),
     category: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    from_at: datetime | None = Query(default=None),
+    to_at: datetime | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> InAppNotificationListOut:
@@ -41,6 +45,9 @@ async def list_notifications(
         recipient_user_id=current_user.user_id,
         unread_only=unread_only,
         category=category,
+        search=search,
+        from_at=from_at,
+        to_at=to_at,
         page=page,
         page_size=page_size,
     )

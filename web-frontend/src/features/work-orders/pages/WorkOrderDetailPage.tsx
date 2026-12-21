@@ -11,7 +11,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
@@ -36,12 +36,20 @@ import {
   formatDateTime,
   formatOverdueBannerMessage,
   formatSourceLabel,
+  formatWorkOrderDueLabel,
   getPriorityBadgeClass,
   isWorkOrderOverdue,
 } from '../utils/workOrderStatus';
 
 export function WorkOrderDetailPage() {
   const { workOrderId } = useParams<{ workOrderId: string }>();
+  const location = useLocation();
+  const fromWorkOrdersSearch = (
+    location.state as { fromWorkOrdersSearch?: string } | null
+  )?.fromWorkOrdersSearch;
+  const backToWorkOrdersPath = fromWorkOrdersSearch
+    ? `/work-orders?${fromWorkOrdersSearch}`
+    : '/work-orders';
   const { user } = useAuthStore();
   const permissions = user?.effective_permissions ?? [];
 
@@ -87,7 +95,7 @@ export function WorkOrderDetailPage() {
   if (detailQuery.isError || !wo) {
     return (
       <div className="space-y-3">
-        <Link to="/work-orders">
+        <Link to={backToWorkOrdersPath}>
           <Button type="button" size="sm" variant="outline">
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
             Back to Work Orders
@@ -121,14 +129,17 @@ export function WorkOrderDetailPage() {
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-card">
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/work-orders">
+          <Link to={backToWorkOrdersPath}>
             <Button type="button" size="sm" variant="outline">
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               Back to Work Orders
             </Button>
           </Link>
           {wo.checklist && (
-            <Link to={`/work-orders/${wo.id}/execute`}>
+            <Link
+              to={`/work-orders/${wo.id}/execute`}
+              state={{ fromWorkOrdersSearch }}
+            >
               <Button type="button" size="sm" variant="primary" className="gap-1.5">
                 <ClipboardCheck className="h-3.5 w-3.5" />
                 {wo.status === 'IN_PROGRESS' ? 'Execute Checklist' : 'View Execution'}
@@ -196,7 +207,7 @@ export function WorkOrderDetailPage() {
             <div>
               Due:{' '}
               <strong className={overdue ? 'text-destructive' : 'text-foreground'}>
-                {formatDateTime(wo.due_at)}
+                {formatWorkOrderDueLabel(wo.due_at, wo.source_type)}
               </strong>
             </div>
             <div>Created: {formatDateTime(wo.created_at)}</div>

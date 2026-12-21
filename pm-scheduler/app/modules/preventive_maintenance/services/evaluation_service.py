@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 from uuid import UUID, uuid4
 
 import structlog
@@ -30,6 +30,8 @@ from app.modules.preventive_maintenance.domain.recurrence import (
     compute_missed_cycle_details,
     compute_next_due_after_skip,
     resolve_rule_grid_anchor_utc,
+    shift_to_next_working_day,
+    validate_iana_timezone,
 )
 from app.modules.preventive_maintenance.enums import (
     FirstDueMode,
@@ -176,6 +178,7 @@ class PmEvaluationService:
         active_rules = [
             r for r in schedule.checkpoint_rules if r.is_active and r.next_due_at is not None
         ]
+        working_days = await self.repo.get_organization_working_days(schedule.organization_id)
         open_rule_cycles = await self.repo.get_open_rule_cycles_for_schedule(schedule.id)
 
         due_rules_with_open: list[ScheduleCheckpointRule] = []
@@ -183,6 +186,10 @@ class PmEvaluationService:
         for rule in active_rules:
             assert rule.next_due_at is not None
             rule_due_norm = _normalize_utc(rule.next_due_at)
+            shifted_due = shift_to_next_working_day(rule_due_norm, schedule.timezone, working_days)
+            if shifted_due != rule_due_norm:
+                rule.next_due_at = shifted_due
+                rule_due_norm = shifted_due
             if rule_due_norm <= eval_utc:
                 if (rule.id, rule_due_norm) in open_rule_cycles:
                     due_rules_with_open.append(rule)
@@ -320,9 +327,23 @@ class PmEvaluationService:
         self.session.add(occurrence)
         await self.session.flush()
 
+        schedule_tz = validate_iana_timezone(schedule.timezone)
+        today_local_start_utc = datetime.combine(
+            eval_utc.astimezone(schedule_tz).date(),
+            time(0, 0, 0),
+            tzinfo=schedule_tz,
+        ).astimezone(timezone.utc)
+
         for rule in eligible_due_rules:
             assert rule.next_due_at is not None
             rule_due_utc = _normalize_utc(rule.next_due_at)
+            # When catching up on a past-day cycle, cap reference before today's midnight
+            # so today's 08:00 AM cycle is never skipped over.
+            advance_ref_utc = (
+                today_local_start_utc - timedelta(seconds=1)
+                if rule_due_utc < today_local_start_utc
+                else eval_utc
+            )
             membership = OccurrenceCheckpointRule(
                 organization_id=schedule.organization_id,
                 occurrence_id=occurrence.id,
@@ -355,10 +376,10 @@ class PmEvaluationService:
             )
             self.session.add(membership)
 
-            # D9: Count additional historical cycles strictly after rule_due_utc and <= eval_utc
+            # D9: Count historical cycles in (rule_due_utc, advance_ref_utc]
             missed, _first_missed, last_missed_boundary = compute_missed_cycle_details(
                 due_at_utc=rule_due_utc,
-                reference_utc=eval_utc,
+                reference_utc=advance_ref_utc,
                 interval_value=rule.interval_value,
                 interval_unit=rule.interval_unit,
                 tz_name=schedule.timezone,
@@ -394,12 +415,13 @@ class PmEvaluationService:
             )
             rule.next_due_at = compute_next_due_after_skip(
                 rule_due_at_utc=rule_due_utc,
-                skipped_at_utc=eval_utc,
+                skipped_at_utc=advance_ref_utc,
                 interval_value=rule.interval_value,
                 interval_unit=rule.interval_unit,
                 tz_name=schedule.timezone,
                 grid_anchor_utc=grid_anchor,
                 frequency_type=rule.frequency_type,
+                working_days=working_days,
             )
 
         # Stage durable transactional outbox event using MaintOps EventEnvelope contract (DG-6)
@@ -557,6 +579,7 @@ class PmEvaluationService:
             )
 
         rules_by_id = {r.id: r for r in schedule.checkpoint_rules}
+        working_days = await self.repo.get_organization_working_days(schedule.organization_id)
         included_rule_ids: set[UUID] = set()
         for occ_rule in occurrence.checkpoint_rules:
             included_rule_ids.add(occ_rule.schedule_checkpoint_rule_id)
@@ -590,6 +613,7 @@ class PmEvaluationService:
                         tz_name=schedule.timezone,
                         grid_anchor_utc=grid_anchor,
                         frequency_type=sched_rule.frequency_type,
+                        working_days=working_days,
                     )
 
         now_utc = self.clock()

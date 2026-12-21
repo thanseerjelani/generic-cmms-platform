@@ -10,7 +10,7 @@ export interface OverviewStatCardProps {
   value: number | string;
   categoryLabel: string;
   icon: ComponentType<{ className?: string }>;
-  to: string;
+  to?: string;
   tone?: OverviewStatTone;
   isLoading?: boolean;
 }
@@ -52,12 +52,11 @@ export function OverviewStatCard({
   isLoading = false,
 }: OverviewStatCardProps) {
   const styles = STAT_TONE_CLASSES[tone];
+  const baseClassName =
+    'group flex items-start justify-between gap-1.5 rounded-lg border border-foreground/25 dark:border-border bg-card p-3 shadow-card-hover dark:shadow-card transition-all sm:gap-3 sm:p-4';
 
-  return (
-    <Link
-      to={to}
-      className="group flex items-start justify-between gap-1.5 rounded-lg border border-foreground/25 dark:border-border bg-card p-3 shadow-card-hover dark:shadow-card transition-all hover:border-primary/50 hover:shadow-card-elevated dark:hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-3 sm:p-4"
-    >
+  const content = (
+    <>
       <div className="min-w-0 flex-1">
         <div className="text-[11px] font-medium leading-snug text-foreground sm:text-xs">
           {title}
@@ -83,13 +82,30 @@ export function OverviewStatCard({
 
       <div
         className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-transform group-hover:scale-105 sm:h-9 sm:w-9',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-transform sm:h-9 sm:w-9',
+          to && 'group-hover:scale-105',
           styles.icon
         )}
       >
         <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </div>
-    </Link>
+    </>
   );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className={cn(
+          baseClassName,
+          'hover:border-primary/50 hover:shadow-card-elevated dark:hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        )}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return <div className={baseClassName}>{content}</div>;
 }
 

@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
@@ -74,6 +74,7 @@ const SOURCE_TYPE_OPTIONS: WorkOrderSourceType[] = [
 
 export function WorkOrdersPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuthStore();
   const permissions = user?.effective_permissions ?? [];
   const roles = user?.roles ?? [];
@@ -83,7 +84,43 @@ export function WorkOrdersPage() {
     !roles.includes('MANAGER') &&
     !roles.includes('SUPERVISOR');
 
-  const [viewTab, setViewTab] = useState<WorkOrderViewTab>('ALL');
+  const rawTabParam = searchParams.get('tab');
+  const viewTab: WorkOrderViewTab =
+    rawTabParam === 'ACTIVE' || rawTabParam === 'COMPLETED' || rawTabParam === 'HISTORY'
+      ? rawTabParam
+      : 'ALL';
+  const viewMode: 'list' | 'grid' = searchParams.get('view') === 'grid' ? 'grid' : 'list';
+
+  const setViewTab = (nextTab: WorkOrderViewTab) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'ALL') {
+          next.delete('tab');
+        } else {
+          next.set('tab', nextTab);
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
+  const setViewMode = (nextMode: 'list' | 'grid') => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextMode === 'list') {
+          next.delete('view');
+        } else {
+          next.set('view', nextMode);
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
   const [searchInput, setSearchInput] = useState('');
   const [statusFilter, setStatusFilter] = useState<WorkOrderStatus | ''>('');
   const [priorityFilter, setPriorityFilter] = useState<WorkOrderPriority | ''>('');
@@ -94,7 +131,6 @@ export function WorkOrdersPage() {
   const [dueFrom, setDueFrom] = useState('');
   const [dueTo, setDueTo] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(!isTechnicianOnly);
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [sortBy, setSortBy] = useState<WorkOrderSortBy>('created_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
@@ -515,7 +551,11 @@ export function WorkOrdersPage() {
                 key={wo.id}
                 workOrder={wo}
                 layout="list"
-                onOpen={(id) => navigate(`/work-orders/${id}`)}
+                onOpen={(id) =>
+                  navigate(`/work-orders/${id}`, {
+                    state: { fromWorkOrdersSearch: searchParams.toString() },
+                  })
+                }
               />
             ))}
           </div>
@@ -529,7 +569,11 @@ export function WorkOrdersPage() {
                 key={wo.id}
                 workOrder={wo}
                 layout="grid"
-                onOpen={(id) => navigate(`/work-orders/${id}`)}
+                onOpen={(id) =>
+                  navigate(`/work-orders/${id}`, {
+                    state: { fromWorkOrdersSearch: searchParams.toString() },
+                  })
+                }
               />
             ))}
           </div>

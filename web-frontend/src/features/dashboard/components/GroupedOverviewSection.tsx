@@ -189,7 +189,7 @@ export function GroupedOverviewSection({
   groups,
   storageKey,
 }: GroupedOverviewSectionProps) {
-  const [selectedGroupId, setSelectedGroupId] = useState<string>('ALL');
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [customSelections, setCustomSelections] = useState<StoredGroupSelections>(() =>
     readStoredSelections(storageKey)
   );
@@ -262,10 +262,16 @@ export function GroupedOverviewSection({
 
   if (resolvedGroups.length === 0) return null;
 
+  const activeGroupId =
+    selectedGroupId !== null &&
+    (selectedGroupId === 'ALL' || resolvedGroups.some((g) => g.id === selectedGroupId))
+      ? selectedGroupId
+      : (resolvedGroups[0]?.id ?? 'ALL');
+
   const displayedGroups =
-    selectedGroupId === 'ALL'
+    activeGroupId === 'ALL'
       ? resolvedGroups
-      : resolvedGroups.filter((g) => g.id === selectedGroupId);
+      : resolvedGroups.filter((g) => g.id === activeGroupId);
 
   return (
     <div className="space-y-4">
@@ -283,30 +289,16 @@ export function GroupedOverviewSection({
             role="tablist"
             aria-label="Overview metric groups"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedGroupId === 'ALL'}
-              onClick={() => setSelectedGroupId('ALL')}
-              className={cn(
-                'min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0',
-                selectedGroupId === 'ALL'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              All Groups
-            </button>
             {resolvedGroups.map((group) => (
               <button
                 key={group.id}
                 type="button"
                 role="tab"
-                aria-selected={selectedGroupId === group.id}
+                aria-selected={activeGroupId === group.id}
                 onClick={() => setSelectedGroupId(group.id)}
                 className={cn(
                   'min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0',
-                  selectedGroupId === group.id
+                  activeGroupId === group.id
                     ? 'bg-primary text-primary-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
@@ -314,6 +306,20 @@ export function GroupedOverviewSection({
                 {group.shortLabel}
               </button>
             ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeGroupId === 'ALL'}
+              onClick={() => setSelectedGroupId('ALL')}
+              className={cn(
+                'min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0',
+                activeGroupId === 'ALL'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              All Groups
+            </button>
           </div>
         )}
       </div>

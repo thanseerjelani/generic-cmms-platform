@@ -75,6 +75,15 @@ class TeamRepository:
             .group_by(TeamExternalMember.team_id)
             .subquery()
         )
+        ext_lead_subq = (
+            select(
+                TeamExternalMember.team_id,
+                func.min(TeamExternalMember.full_name).label("ext_lead_name"),
+            )
+            .where(TeamExternalMember.role_label == "LEAD")
+            .group_by(TeamExternalMember.team_id)
+            .subquery()
+        )
 
         stmt = (
             select(
@@ -83,10 +92,11 @@ class TeamRepository:
                     func.coalesce(member_count_subq.c.member_count, 0)
                     + func.coalesce(ext_count_subq.c.ext_count, 0)
                 ).label("member_count"),
-                User.full_name.label("lead_name"),
+                func.coalesce(User.full_name, ext_lead_subq.c.ext_lead_name).label("lead_name"),
             )
             .outerjoin(member_count_subq, Team.id == member_count_subq.c.team_id)
             .outerjoin(ext_count_subq, Team.id == ext_count_subq.c.team_id)
+            .outerjoin(ext_lead_subq, Team.id == ext_lead_subq.c.team_id)
             .outerjoin(User, Team.team_lead_user_id == User.id)
             .where(Team.organization_id == organization_id)
         )
@@ -242,6 +252,29 @@ class TeamRepository:
             await self.session.flush()
             return True
         return False
+
+    async def update_external_member(
+        self,
+        team_id: UUID,
+        member_id: UUID,
+        *,
+        full_name: str | None = None,
+        role_label: str | None = None,
+    ) -> TeamExternalMember | None:
+        """Update an external member's display name or role in an EXTERNAL team."""
+        stmt = select(TeamExternalMember).where(
+            TeamExternalMember.team_id == team_id,
+            TeamExternalMember.id == member_id,
+        )
+        member = (await self.session.execute(stmt)).scalar_one_or_none()
+        if member is None:
+            return None
+        if full_name is not None:
+            member.full_name = full_name
+        if role_label is not None:
+            member.role_label = role_label
+        await self.session.flush()
+        return member
 
     async def get_user_in_organization(self, user_id: UUID, organization_id: UUID) -> User | None:
         """Fetch user by ID ensuring matching organization."""

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -674,6 +674,9 @@ class NotificationRepository:
         recipient_user_id: UUID,
         unread_only: bool = False,
         category: str | None = None,
+        search: str | None = None,
+        from_at: datetime | None = None,
+        to_at: datetime | None = None,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[list[InAppNotification], int, int]:
@@ -686,6 +689,19 @@ class NotificationRepository:
             base_filters.append(InAppNotification.is_read.is_(False))
         if category:
             base_filters.append(InAppNotification.category == category.upper())
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            base_filters.append(
+                or_(
+                    InAppNotification.title.ilike(term),
+                    InAppNotification.message.ilike(term),
+                    InAppNotification.actor_name.ilike(term),
+                )
+            )
+        if from_at is not None:
+            base_filters.append(InAppNotification.created_at >= from_at)
+        if to_at is not None:
+            base_filters.append(InAppNotification.created_at <= to_at)
 
         total = int(
             (

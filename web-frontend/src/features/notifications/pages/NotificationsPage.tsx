@@ -1,5 +1,14 @@
-import { useState } from 'react';
-import { Bell, Check, CheckCheck, ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  Calendar,
+  Check,
+  CheckCheck,
+  ExternalLink,
+  Search,
+  X,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { BackButton } from '@/components/navigation/BackButton';
@@ -15,8 +24,9 @@ import {
 import { useNotificationsListQuery } from '../hooks/useNotificationQueries';
 import type { InAppNotification, NotificationCategory } from '../types/notification.types';
 import {
-  formatNotificationRelativeTime,
+  formatNotificationDate,
   getNotificationCategoryMeta,
+  isOverdueNotification,
 } from '../utils/notificationFormat';
 
 const CATEGORY_OPTIONS: Array<{ value: NotificationCategory | ''; label: string }> = [
@@ -27,16 +37,50 @@ const CATEGORY_OPTIONS: Array<{ value: NotificationCategory | ''; label: string 
   { value: 'SYSTEM', label: 'System' },
 ];
 
+function toLocalDayBoundaryIso(dateStr: string, endOfDay: boolean): string | undefined {
+  if (!dateStr) return undefined;
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return undefined;
+  const [year, month, day] = parts;
+  const dt = endOfDay
+    ? new Date(year, month - 1, day, 23, 59, 59, 999)
+    : new Date(year, month - 1, day, 0, 0, 0, 0);
+  return Number.isNaN(dt.getTime()) ? undefined : dt.toISOString();
+}
+
+function getTodayInputDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function NotificationsPage() {
   const navigate = useNavigate();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState<NotificationCategory | ''>('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const listQuery = useNotificationsListQuery({
     unread_only: unreadOnly,
     category: category || undefined,
+    search: debouncedSearch || undefined,
+    from_at: toLocalDayBoundaryIso(fromDate, false),
+    to_at: toLocalDayBoundaryIso(toDate, true),
     page,
     page_size: pageSize,
   });
@@ -46,6 +90,19 @@ export function NotificationsPage() {
   const items = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
   const unreadCount = listQuery.data?.unread_count ?? 0;
+  const todayStr = getTodayInputDate();
+  const isTodaySelected = fromDate === todayStr && toDate === todayStr;
+  const hasActiveFilters = Boolean(category || debouncedSearch || fromDate || toDate || unreadOnly);
+
+  const handleClearFilters = () => {
+    setUnreadOnly(false);
+    setCategory('');
+    setSearchInput('');
+    setDebouncedSearch('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
 
   const handleOpenNotification = (item: InAppNotification) => {
     if (!item.is_read) {
@@ -85,55 +142,140 @@ export function NotificationsPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-border bg-card p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setUnreadOnly(false);
-              setPage(1);
-            }}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-              !unreadOnly
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-card lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setUnreadOnly(false);
+                setPage(1);
+              }}
+              className={cn(
+                'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+                !unreadOnly
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setUnreadOnly(true);
+                setPage(1);
+              }}
+              className={cn(
+                'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+                unreadOnly
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              Unread ({unreadCount})
+            </button>
+          </div>
+
+          <div className="relative min-w-[220px] flex-1 sm:w-64 sm:flex-none">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search WO #, asset, message..."
+              aria-label="Search notifications"
+              className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setUnreadOnly(true);
-              setPage(1);
-            }}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-              unreadOnly
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Unread ({unreadCount})
-          </button>
+          </div>
         </div>
 
-        <select
-          aria-label="Filter by category"
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value as NotificationCategory | '');
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        >
-          {CATEGORY_OPTIONS.map((opt) => (
-            <option key={opt.value || 'all'} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by category"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value as NotificationCategory | '');
+              setPage(1);
+            }}
+            className="h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            {CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value || 'all'} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isTodaySelected) {
+                setFromDate('');
+                setToDate('');
+              } else {
+                setFromDate(todayStr);
+                setToDate(todayStr);
+              }
+              setPage(1);
+            }}
+            className={cn(
+              'inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
+              isTodaySelected
+                ? 'border-primary bg-primary/10 text-primary'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+            Today
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            <input
+              type="date"
+              aria-label="From date"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-md border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+            <span className="text-xs text-muted-foreground">to</span>
+            <input
+              type="date"
+              aria-label="To date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-md border border-border bg-background px-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+
+          {hasActiveFilters && (
+            <Button type="button" size="sm" variant="ghost" onClick={handleClearFilters}>
+              <X className="mr-1 h-3.5 w-3.5" />
+              Clear
+            </Button>
+          )}
+        </div>
       </div>
 
       {listQuery.isError && (
@@ -159,9 +301,13 @@ export function NotificationsPage() {
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card shadow-card">
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-card">
           {items.map((item) => {
-            const { Icon, label, badgeClass } = getNotificationCategoryMeta(item.category);
+            const isOverdue = isOverdueNotification(item);
+            const { Icon, label, badgeClass } = getNotificationCategoryMeta(
+              item.category,
+              item.event_type
+            );
             return (
               <div
                 key={item.id}
@@ -189,10 +335,18 @@ export function NotificationsPage() {
                       >
                         {item.title}
                       </span>
+                      {isOverdue && (
+                        <span className="inline-flex items-center gap-1 rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-destructive">
+                          <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
+                          OVERDUE
+                        </span>
+                      )}
                       <span
                         className={cn(
                           'inline-flex rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium',
-                          badgeClass
+                          isOverdue
+                            ? 'border-info/30 bg-info/10 text-info'
+                            : badgeClass
                         )}
                       >
                         {label}
@@ -204,9 +358,9 @@ export function NotificationsPage() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">{item.message}</p>
-                    <div className="font-mono text-[11px] text-muted-foreground">
-                      {formatNotificationRelativeTime(item.created_at)}
-                      {item.actor_name ? ` · By ${item.actor_name}` : ''}
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <span>{formatNotificationDate(item.created_at)}</span>
+                      {item.actor_name && <span>· By {item.actor_name}</span>}
                     </div>
                   </div>
                 </div>

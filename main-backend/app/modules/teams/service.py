@@ -13,6 +13,7 @@ from app.modules.teams.schemas import (
     TeamCreateRequest,
     TeamDetailOut,
     TeamExternalMemberOut,
+    TeamExternalMemberUpdateRequest,
     TeamLeadSetRequest,
     TeamMemberAddRequest,
     TeamMemberOut,
@@ -377,6 +378,50 @@ class TeamService:
             metadata={"user_id": str(user.id), "membership_role": req.membership_role},
         )
 
+        return await self.get_team_detail(actor, team.id)
+
+    async def update_external_member(
+        self,
+        actor: User,
+        team_id: UUID,
+        member_id: UUID,
+        req: TeamExternalMemberUpdateRequest,
+    ) -> TeamDetailOut:
+        """Update an external member's name or role in an EXTERNAL team."""
+        team = await self.repo.get_team_by_id(team_id, organization_id=actor.organization_id)
+        if team is None:
+            raise NotFoundError("Team not found in this organization.")
+
+        if team.team_type != "EXTERNAL":
+            raise ValidationError(
+                "External member updates are only supported for EXTERNAL teams."
+            )
+
+        if req.full_name is None and req.membership_role is None:
+            raise ValidationError(
+                "At least one of full_name or membership_role must be provided."
+            )
+
+        updated = await self.repo.update_external_member(
+            team.id,
+            member_id,
+            full_name=req.full_name,
+            role_label=req.membership_role,
+        )
+        if updated is None:
+            raise NotFoundError("External member not found in this team.")
+
+        await self.repo.record_audit_log(
+            event_code="TEAM_MEMBER_UPDATED",
+            actor_user_id=actor.id,
+            target_type="team",
+            target_id=team.id,
+            metadata={
+                "external_member_id": str(updated.id),
+                "full_name": updated.full_name,
+                "membership_role": updated.role_label,
+            },
+        )
         return await self.get_team_detail(actor, team.id)
 
     async def remove_member(self, actor: User, team_id: UUID, user_id: UUID) -> dict[str, str]:

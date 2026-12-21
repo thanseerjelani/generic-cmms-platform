@@ -448,12 +448,12 @@ describe('DashboardPage — Clean MaintOps Visual Hierarchy', () => {
       expect(screen.getByText('Work Orders & PM')).toBeInTheDocument();
       expect(screen.getByText('9 active · 3 to verify · 6 PM plans')).toBeInTheDocument();
       expect(screen.getAllByText('Needs Verification').length).toBeGreaterThanOrEqual(1);
-      // Grouped overview headings + Donut cards
+      // Grouped overview headings + Donut cards (Work & PM is active by default)
       expect(screen.getByText('Maintenance & System Overview')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Work & PM' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByText('Work Orders & Preventive Maintenance')).toBeInTheDocument();
-      expect(screen.getByText('Assets, Inventory & Resources')).toBeInTheDocument();
-      expect(screen.getByText('Organization & Access')).toBeInTheDocument();
-      expect(screen.getByText('31')).toBeInTheDocument();
+      expect(screen.queryByText('Assets, Inventory & Resources')).not.toBeInTheDocument();
+      expect(screen.queryByText('Organization & Access')).not.toBeInTheDocument();
       expect(screen.getByText('Asset Health')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Work Orders' })).toBeInTheDocument();
       expect(screen.getByText('PM Schedules (7d)')).toBeInTheDocument();
@@ -481,6 +481,8 @@ describe('DashboardPage — Clean MaintOps Visual Hierarchy', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'All Groups' }));
     expect(screen.getByText('Assets, Inventory & Resources')).toBeInTheDocument();
+    expect(screen.getByText('Organization & Access')).toBeInTheDocument();
+    expect(screen.getByText('31')).toBeInTheDocument();
 
     // Customize & add an extra KPI card from the Work Orders & PM group selector
     const selectorBtn = screen.getByTestId('overview-metrics-selector-btn-work-pm');
@@ -533,9 +535,12 @@ describe('DashboardPage — Clean MaintOps Visual Hierarchy', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Manager Operations Overview')).toBeInTheDocument();
       expect(screen.getByText('Operations & Maintenance Overview')).toBeInTheDocument();
-      expect(screen.getByText('Stock Alerts')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Work & PM' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByText('Asset Health')).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Assets & Inventory' }));
+    expect(screen.getByText('Stock Alerts')).toBeInTheDocument();
 
     expect(mockListInvitations).not.toHaveBeenCalled();
     expect(mockListRoles).not.toHaveBeenCalled();
