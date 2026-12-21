@@ -99,7 +99,7 @@ class InventoryTransaction(Base):
         nullable=False,
     )
     material_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.materials.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.materials.id", ondelete="CASCADE"),
         nullable=False,
     )
     transaction_type: Mapped[str] = mapped_column(String(20), nullable=False)

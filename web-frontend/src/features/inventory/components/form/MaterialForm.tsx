@@ -31,7 +31,6 @@ import {
 import {
   INVENTORY_TYPE_OPTIONS,
   MATERIAL_TYPE_OPTIONS,
-  formatQuantity,
 } from '@/features/inventory/utils/inventory.utils';
 import { assetsApi } from '@/lib/api/assets.api';
 import { useAuthStore } from '@/store/auth.store';
@@ -51,6 +50,7 @@ export interface SelectedCompatibleAsset {
 export interface MaterialFormProps {
   mode: 'create' | 'edit';
   initialMaterial?: MaterialDetail;
+  initialCategoryId?: string;
   initialCompatibleAssets?: SelectedCompatibleAsset[];
   isSubmitting: boolean;
   submitError: string | null;
@@ -65,6 +65,7 @@ export interface MaterialFormProps {
 export const MaterialForm: React.FC<MaterialFormProps> = ({
   mode,
   initialMaterial,
+  initialCategoryId,
   initialCompatibleAssets,
   isSubmitting,
   submitError,
@@ -162,8 +163,11 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
     () =>
       mode === 'edit' && initialMaterial
         ? mapMaterialDetailToFormValues(initialMaterial)
-        : getCreateMaterialDefaults(defaultPcsId, defaultKgId),
-    [mode, initialMaterial, defaultPcsId, defaultKgId]
+        : {
+            ...getCreateMaterialDefaults(defaultPcsId, defaultKgId),
+            category_id: initialCategoryId ?? '',
+          },
+    [mode, initialMaterial, initialCategoryId, defaultPcsId, defaultKgId]
   );
 
   const {
@@ -207,6 +211,12 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
       reset(mapMaterialDetailToFormValues(initialMaterial));
     }
   }, [mode, initialMaterial, reset]);
+
+  useEffect(() => {
+    if (mode === 'create' && initialCategoryId) {
+      setValue('category_id', initialCategoryId, { shouldDirty: false, shouldValidate: true });
+    }
+  }, [mode, initialCategoryId, setValue]);
 
   const combinedDirty = isDirty || assetsDirty;
   useEffect(() => {
@@ -601,50 +611,28 @@ export const MaterialForm: React.FC<MaterialFormProps> = ({
               </div>
             )}
 
-            {mode === 'create' ? (
-              <div className="space-y-1">
-                <label
-                  htmlFor="mat-opening-stock"
-                  className="block text-xs font-medium text-foreground"
-                >
-                  Stock Quantity
-                </label>
-                <input
-                  id="mat-opening-stock"
-                  type="text"
-                  inputMode="decimal"
-                  {...register('opening_stock_quantity')}
-                  data-testid="input-opening-stock"
-                  placeholder="0"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {errors.opening_stock_quantity && (
-                  <p className="text-xs text-destructive">
-                    {errors.opening_stock_quantity.message}
-                  </p>
-                )}
-              </div>
-            ) : (
-              initialMaterial && (
-                <div className="space-y-1">
-                  <div className="block text-xs font-medium text-muted-foreground">
-                    On-Hand Stock
-                  </div>
-                  <div
-                    className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 font-mono text-sm font-semibold tabular-nums text-foreground"
-                    data-testid="physical-on-hand-stock"
-                  >
-                    {formatQuantity(
-                      initialMaterial.on_hand_quantity,
-                      initialMaterial.unit_of_measure.decimal_precision
-                    )}{' '}
-                    <span className="ml-1 font-normal text-muted-foreground">
-                      {initialMaterial.unit_of_measure.code}
-                    </span>
-                  </div>
-                </div>
-              )
-            )}
+            <div className="space-y-1">
+              <label
+                htmlFor="mat-opening-stock"
+                className="block text-xs font-medium text-foreground"
+              >
+                Stock Quantity
+              </label>
+              <input
+                id="mat-opening-stock"
+                type="text"
+                inputMode="decimal"
+                {...register('opening_stock_quantity')}
+                data-testid="input-opening-stock"
+                placeholder="0"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {errors.opening_stock_quantity && (
+                <p className="text-xs text-destructive">
+                  {errors.opening_stock_quantity.message}
+                </p>
+              )}
+            </div>
 
             <div className="space-y-1">
               <label htmlFor="mat-weight" className="block text-xs font-medium text-foreground">

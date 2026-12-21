@@ -122,7 +122,7 @@ export function ToolIssuesTab({
                   <th className="bg-sky-100 px-3 py-3">Sl No</th>
                   <th className="bg-sky-100 px-3 py-3">Tool Name</th>
                   <th className="bg-sky-100 px-3 py-3">ID Code</th>
-                  <th className="bg-sky-100 px-3 py-3">Issue Qty</th>
+                  <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">Issue Qty</th>
                   <th className="bg-sky-100 px-3 py-3">Category</th>
                   <th className="bg-sky-100 px-3 py-3">Description</th>
                   <th className="bg-sky-100 px-3 py-3">Attachments</th>
@@ -155,7 +155,7 @@ export function ToolIssuesTab({
                       <td className="px-3 py-3">{(page - 1) * pageSize + index + 1}</td>
                       <td className="px-3 py-3 font-medium">{issue.material_name}</td>
                       <td className="px-3 py-3 font-mono text-xs">{issue.material_code || '—'}</td>
-                      <td className="px-3 py-3 tabular-nums">{formatQuantity(issue.quantity)}</td>
+                      <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(issue.quantity)}</td>
                       <td className="px-3 py-3 text-xs">{issue.category_label}</td>
                       <td className="px-3 py-3 text-xs text-muted-foreground">{issue.description?.trim() || '—'}</td>
                       <td className="px-3 py-3 text-xs text-muted-foreground">

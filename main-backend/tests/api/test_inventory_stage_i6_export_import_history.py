@@ -217,3 +217,87 @@ async def test_bulk_csv_template_validate_all_or_nothing_commit_and_export(
     )
     assert avail.status_code == 200
     assert isinstance(avail.json(), list)
+
+
+def _xlsx_bytes(rows: list[list[object]]) -> bytes:
+    import openpyxl
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_bulk_import_accepts_xlsx_and_matches_or_creates_categories(
+    real_db_client: AsyncClient,
+) -> None:
+    """Excel uploads reuse categories case-insensitively and create missing names."""
+    org_id = await _create_org("Stage I6 Excel Import Org")
+    _, admin_token = await _create_user_with_role("admin_i6_xlsx@test.com", org_id, "ADMIN")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    cat_res = await real_db_client.post(
+        "/api/v1/inventory/categories",
+        json={"name": "TOOLS"},
+        headers=headers,
+    )
+    assert cat_res.status_code == 201
+    tools_id = cat_res.json()["id"]
+
+    xlsx_body = _xlsx_bytes(
+        [
+            ["material_name", "category_name", "unit_code", "opening_stock_quantity"],
+            ["Soft Face Mallet", "tools", "PCS", 4],
+            ["Inspection Lamp", "Safety Gear", "PCS", 2],
+        ]
+    )
+    validate = await real_db_client.post(
+        "/api/v1/inventory/materials/import/validate",
+        files={
+            "file": (
+                "materials.xlsx",
+                xlsx_body,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+        headers=headers,
+    )
+    assert validate.status_code == 200, validate.text
+    assert validate.json()["can_commit"] is True
+    assert validate.json()["valid_rows"] == 2
+
+    commit = await real_db_client.post(
+        "/api/v1/inventory/materials/import/commit",
+        files={
+            "file": (
+                "materials.xlsx",
+                xlsx_body,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+        headers=headers,
+    )
+    assert commit.status_code == 201, commit.text
+    assert commit.json()["imported_count"] == 2
+
+    listed = await real_db_client.get(
+        "/api/v1/inventory/materials",
+        params={"page_size": 50},
+        headers=headers,
+    )
+    assert listed.status_code == 200
+    by_name = {item["material_name"]: item for item in listed.json()["items"]}
+    assert by_name["Soft Face Mallet"]["category"]["id"] == tools_id
+    assert by_name["Soft Face Mallet"]["category"]["name"] == "TOOLS"
+    assert by_name["Inspection Lamp"]["category"]["name"] == "Safety Gear"
+
+    cats = await real_db_client.get("/api/v1/inventory/categories", headers=headers)
+    assert cats.status_code == 200
+    cat_names = {item["name"] for item in cats.json()["items"]}
+    assert "TOOLS" in cat_names
+    assert "Safety Gear" in cat_names
+    assert "tools" not in cat_names

@@ -7,7 +7,9 @@ import { Link } from 'react-router-dom';
 import {
   Flame,
   FolderOpen,
+  Pencil,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import {
   SortableTableHeader,
@@ -31,6 +33,10 @@ export interface MaterialCatalogueViewProps {
   total?: number;
   onPageChange?: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  onEditMaterial?: (material: MaterialListItem) => void;
+  onDeleteMaterial?: (material: MaterialListItem) => void;
 }
 
 export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
@@ -41,7 +47,12 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
   total,
   onPageChange,
   onPageSizeChange,
+  canEdit = false,
+  canDelete = false,
+  onEditMaterial,
+  onDeleteMaterial,
 }) => {
+  const showActions = canEdit || canDelete;
   const [sortField, setSortField] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
 
@@ -136,6 +147,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('is_active')}
                   />
                 </th>
+                {showActions && <th className="bg-sky-100 px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -207,6 +219,40 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                   {mat.is_active ? 'Active' : 'Inactive'}
                 </span>
               </td>
+              {showActions && (
+                <td className="px-4 py-3">
+                  <div className="flex items-center justify-end gap-1">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="rounded-md p-1.5 text-primary hover:bg-primary/10"
+                        aria-label={`Edit ${mat.material_name}`}
+                        data-testid={`edit-material-${mat.material_code}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditMaterial?.(mat);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                        aria-label={`Delete ${mat.material_name}`}
+                        data-testid={`delete-material-${mat.material_code}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteMaterial?.(mat);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

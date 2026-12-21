@@ -32,7 +32,7 @@ export const SortableTableHeader: React.FC<SortableTableHeaderProps> = ({
     <button
       type="button"
       onClick={onSort}
-      className={`inline-flex w-full items-center gap-1 ${justifyClass} font-semibold transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`inline-flex w-full items-center gap-1 text-left ${justifyClass} font-semibold transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         active ? 'text-foreground' : ''
       }`}
     >

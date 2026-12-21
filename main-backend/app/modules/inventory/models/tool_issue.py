@@ -59,7 +59,7 @@ class ToolIssue(Base):
         nullable=False,
     )
     material_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.materials.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.materials.id", ondelete="CASCADE"),
         nullable=False,
     )
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)

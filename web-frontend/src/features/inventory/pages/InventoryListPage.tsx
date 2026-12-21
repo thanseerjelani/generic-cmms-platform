@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { MaterialCategoryManagerModal } from '@/features/inventory/components/dialogs/MaterialCategoryManagerModal';
 import { InventoryCategoryTree } from '@/features/inventory/components/InventoryCategoryTree';
 import {
@@ -31,6 +32,7 @@ import {
   useAcceptToolIssueMutation,
   useApproveStockRequestMutation,
   useCollectStockRequestMutation,
+  useDeleteMaterialMutation,
   useExportMaterialsMutation,
   useRejectStockRequestMutation,
   useRejectToolIssueMutation,
@@ -50,7 +52,7 @@ import {
 } from '@/features/inventory/utils/inventory.utils';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
-import type { MaterialListParams } from '@/features/inventory/types/inventory.types';
+import type { MaterialListItem, MaterialListParams } from '@/features/inventory/types/inventory.types';
 
 export function InventoryListPage() {
   const { hasPermission } = useAuthStore();
@@ -70,6 +72,7 @@ function AdminInventoryListPage() {
   const { hasPermission } = useAuthStore();
 
   const canCreateMaterial = hasPermission('inventory.materials.create');
+  const canUpdateMaterial = hasPermission('inventory.materials.update');
   const canManageCategories = hasPermission('inventory.categories.manage');
   const canViewMaterials = hasPermission('inventory.materials.view');
   const canReviewRequests = hasPermission('inventory.requests.review');
@@ -79,6 +82,7 @@ function AdminInventoryListPage() {
   const [pageSize, setPageSize] = useState(10);
   const [categoryModalMode, setCategoryModalMode] = useState<'create' | 'manage' | null>(null);
   const [adminTab, setAdminTab] = useState<'catalogue' | 'requested'>('catalogue');
+  const [deleteMaterialTarget, setDeleteMaterialTarget] = useState<MaterialListItem | null>(null);
 
   const listParams: MaterialListParams = useMemo(() => {
     const params: MaterialListParams = { page, page_size: pageSize };
@@ -111,6 +115,7 @@ function AdminInventoryListPage() {
   const acceptIssueMutation = useAcceptToolIssueMutation();
   const rejectIssueMutation = useRejectToolIssueMutation();
   const exportMutation = useExportMaterialsMutation();
+  const deleteMaterialMutation = useDeleteMaterialMutation();
 
   const categories = categoriesQuery.data?.items ?? [];
   const materials = materialsQuery.data?.items ?? [];
@@ -118,6 +123,11 @@ function AdminInventoryListPage() {
 
   const hasActiveFilters = useMemo(
     () => Object.values(filters).some((v) => v !== ''),
+    [filters]
+  );
+  const hasNonCategoryFilters = useMemo(
+    () =>
+      Object.entries(filters).some(([key, value]) => key !== 'category_id' && value !== ''),
     [filters]
   );
 
@@ -139,6 +149,29 @@ function AdminInventoryListPage() {
     void categoriesQuery.refetch();
     if (canReviewRequests) void requestedToolsQuery.refetch();
   }, [materialsQuery, categoriesQuery, requestedToolsQuery, canReviewRequests]);
+
+  const selectedCategoryName = filters.category_id
+    ? categories.find((c) => c.id === filters.category_id)?.name
+    : undefined;
+
+  const handleAddRow = () => {
+    if (filters.category_id) {
+      navigate(`/inventory/new?category_id=${encodeURIComponent(filters.category_id)}`);
+      return;
+    }
+    navigate('/inventory/new');
+  };
+
+  const handleConfirmDeleteMaterial = async () => {
+    if (!deleteMaterialTarget) return;
+    try {
+      await deleteMaterialMutation.mutateAsync(deleteMaterialTarget.id);
+      toast.success(`Material "${deleteMaterialTarget.material_name}" deleted.`);
+      setDeleteMaterialTarget(null);
+    } catch (err) {
+      toast.error(extractInventoryApiError(err));
+    }
+  };
 
   const handleExportCsv = async () => {
     try {
@@ -389,6 +422,18 @@ function AdminInventoryListPage() {
               >
                 Refresh
               </Button>
+              {canCreateMaterial && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={handleAddRow}
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  data-testid="inventory-add-row-btn"
+                >
+                  Add Row
+                </Button>
+              )}
             </div>
           </div>
           {materialsQuery.isLoading ? (
@@ -438,15 +483,21 @@ function AdminInventoryListPage() {
                 <Package className="h-6 w-6" />
               </div>
               <h2 className="text-base font-semibold text-foreground">
-                {hasActiveFilters ? 'No materials match your filters' : 'No materials yet'}
+                {hasNonCategoryFilters
+                  ? 'No materials match your filters'
+                  : selectedCategoryName
+                    ? `No materials in ${selectedCategoryName}`
+                    : 'No materials yet'}
               </h2>
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                {hasActiveFilters
+                {hasNonCategoryFilters
                   ? 'Try adjusting or clearing your active search and filter criteria.'
-                  : 'Add your first material or upload a CSV to start tracking global stock balances.'}
+                  : selectedCategoryName
+                    ? 'Add a material directly to this category.'
+                    : 'Add your first material or upload a CSV to start tracking global stock balances.'}
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {hasActiveFilters ? (
+                {hasNonCategoryFilters ? (
                   <Button type="button" variant="outline" size="sm" onClick={handleClearFilters}>
                     Clear Filters
                   </Button>
@@ -456,11 +507,11 @@ function AdminInventoryListPage() {
                       type="button"
                       variant="primary"
                       size="sm"
-                      onClick={() => navigate('/inventory/new')}
+                      onClick={handleAddRow}
                       leftIcon={<Plus className="h-4 w-4" />}
                       data-testid="empty-add-material-btn"
                     >
-                      Add Material
+                      {selectedCategoryName ? 'Add Row' : 'Add Material'}
                     </Button>
                   )
                 )}
@@ -482,6 +533,12 @@ function AdminInventoryListPage() {
                   setPageSize(newSize);
                   setPage(1);
                 }}
+                canEdit={canUpdateMaterial}
+                canDelete={canUpdateMaterial}
+                onEditMaterial={(mat) =>
+                  navigate(`/inventory/${encodeURIComponent(mat.material_code)}/edit`)
+                }
+                onDeleteMaterial={setDeleteMaterialTarget}
               />
             </>
           )}
@@ -494,6 +551,21 @@ function AdminInventoryListPage() {
         mode={categoryModalMode ?? 'manage'}
         onClose={() => setCategoryModalMode(null)}
         canManageCategories={canManageCategories}
+      />
+      <ConfirmDialog
+        isOpen={deleteMaterialTarget !== null}
+        onClose={() => setDeleteMaterialTarget(null)}
+        onConfirm={() => void handleConfirmDeleteMaterial()}
+        variant="destructive"
+        title={
+          deleteMaterialTarget
+            ? `Delete "${deleteMaterialTarget.material_name}"?`
+            : 'Delete material?'
+        }
+        description="This permanently deletes the material and its stock, requests, and related records."
+        confirmText="Delete"
+        isLoading={deleteMaterialMutation.isPending}
+        data-testid="confirm-material-delete-dialog"
       />
         </>
       )}

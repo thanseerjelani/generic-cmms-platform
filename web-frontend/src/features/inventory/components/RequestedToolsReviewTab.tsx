@@ -326,39 +326,39 @@ export function RequestedToolsReviewTab({
               {tab === 'returns' ? (
                 <table className="w-full min-w-[1280px] border-collapse text-left text-sm" data-testid="return-requests-table">
                   <thead className="sticky top-0 z-10 bg-sky-100">
-                    <tr className="bg-sky-100 text-xs font-semibold text-foreground">
-                      <th className="bg-sky-100 px-3 py-3">Sl no</th>
-                      <th className="bg-sky-100 px-3 py-3">
+                    <tr className="bg-sky-100 text-left text-xs font-semibold text-foreground">
+                      <th className="bg-sky-100 px-3 py-3 text-left">Sl no</th>
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Tool Name" active={sortField === 'material_name'} direction={sortDir} onSort={() => handleSort('material_name')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="ID Code" active={sortField === 'material_code'} direction={sortDir} onSort={() => handleSort('material_code')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Purpose" active={sortField === 'purpose_of_use'} direction={sortDir} onSort={() => handleSort('purpose_of_use')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">
                         <SortableTableHeader label="Requested Qty" active={sortField === 'quantity'} direction={sortDir} onSort={() => handleSort('quantity')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">
                         <SortableTableHeader label="Returned Qty" active={sortField === 'returned_quantity'} direction={sortDir} onSort={() => handleSort('returned_quantity')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Status" active={sortField === 'status'} direction={sortDir} onSort={() => handleSort('status')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Returned By" active={sortField === 'returned_by_name'} direction={sortDir} onSort={() => handleSort('returned_by_name')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Collected By" active={sortField === 'collected_by_name'} direction={sortDir} onSort={() => handleSort('collected_by_name')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Returned At" active={sortField === 'returned_at'} direction={sortDir} onSort={() => handleSort('returned_at')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Collected At" active={sortField === 'collected_at'} direction={sortDir} onSort={() => handleSort('collected_at')} />
                       </th>
-                      <th className="bg-sky-100 px-3 py-3">
+                      <th className="bg-sky-100 px-3 py-3 text-left">
                         <SortableTableHeader label="Remarks" active={sortField === 'return_note'} direction={sortDir} onSort={() => handleSort('return_note')} />
                       </th>
                       <th className="bg-sky-100 px-3 py-3 text-right">Action</th>
@@ -389,8 +389,8 @@ export function RequestedToolsReviewTab({
                             <td className="px-3 py-3 font-medium">{req.material_name}</td>
                             <td className="px-3 py-3 font-mono text-xs">{req.material_code || '—'}</td>
                             <td className="px-3 py-3 text-xs">{req.purpose_of_use?.trim() || '—'}</td>
-                            <td className="px-3 py-3 tabular-nums">{formatQuantity(req.quantity)}</td>
-                            <td className="px-3 py-3 tabular-nums">{formatQuantity(returnedQty)}</td>
+                            <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(req.quantity)}</td>
+                            <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(returnedQty)}</td>
                             <td className="px-3 py-3">
                               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${pendingReturn ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
                                 {pendingReturn ? 'PENDING' : 'COLLECTED'}
@@ -428,36 +428,36 @@ export function RequestedToolsReviewTab({
               ) : (
               <table className="w-full min-w-[1200px] border-collapse text-left text-sm">
                 <thead className="sticky top-0 z-10 bg-sky-100">
-                  <tr className="bg-sky-100 text-xs font-semibold text-foreground">
-                    <th className="bg-sky-100 px-3 py-3">Sl no</th>
-                    <th className="bg-sky-100 px-3 py-3">
+                  <tr className="bg-sky-100 text-left text-xs font-semibold text-foreground">
+                    <th className="bg-sky-100 px-3 py-3 text-left">Sl no</th>
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Tool Name" active={sortField === 'material_name'} direction={sortDir} onSort={() => handleSort('material_name')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="ID Code" active={sortField === 'material_code'} direction={sortDir} onSort={() => handleSort('material_code')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Purpose" active={sortField === 'purpose_of_use'} direction={sortDir} onSort={() => handleSort('purpose_of_use')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">
                       <SortableTableHeader label="Quantity" active={sortField === 'quantity'} direction={sortDir} onSort={() => handleSort('quantity')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Status" active={sortField === 'status'} direction={sortDir} onSort={() => handleSort('status')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Requested By" active={sortField === 'requested_by_name'} direction={sortDir} onSort={() => handleSort('requested_by_name')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Approved By" active={sortField === 'reviewed_by_name'} direction={sortDir} onSort={() => handleSort('reviewed_by_name')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Requested At" active={sortField === 'created_at'} direction={sortDir} onSort={() => handleSort('created_at')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Approved At" active={sortField === 'reviewed_at'} direction={sortDir} onSort={() => handleSort('reviewed_at')} />
                     </th>
-                    <th className="bg-sky-100 px-3 py-3">
+                    <th className="bg-sky-100 px-3 py-3 text-left">
                       <SortableTableHeader label="Remarks" active={sortField === 'review_note'} direction={sortDir} onSort={() => handleSort('review_note')} />
                     </th>
                     <th className="bg-sky-100 px-3 py-3 text-right">Action</th>
@@ -483,7 +483,7 @@ export function RequestedToolsReviewTab({
                         <td className="px-3 py-3 font-medium">{req.material_name}</td>
                         <td className="px-3 py-3 font-mono text-xs">{req.material_code || '—'}</td>
                         <td className="px-3 py-3 text-xs">{req.purpose_of_use?.trim() || '—'}</td>
-                        <td className="px-3 py-3 tabular-nums">{formatQuantity(req.quantity)}</td>
+                        <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(req.quantity)}</td>
                         <td className="px-3 py-3">
                           <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusBadge(req.status)}`}>
                             {STATUS_LABEL[req.status]}

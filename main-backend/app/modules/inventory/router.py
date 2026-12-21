@@ -257,8 +257,7 @@ async def deactivate_material_category(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete material category",
     description=(
-        "Permanently delete a material category. Fails if any materials are still "
-        "assigned to the category."
+        "Permanently delete a material category and cascade-delete materials assigned to it."
     ),
     response_class=Response,
 )
@@ -267,7 +266,7 @@ async def delete_material_category(
     current_user: Annotated[User, Depends(require_permission(INVENTORY_CATEGORIES_MANAGE))],
     service: Annotated[MaterialCategoryService, Depends(get_material_category_service)],
 ) -> Response:
-    """Hard-delete a material category when unused."""
+    """Hard-delete a material category and its materials."""
     org_id = _require_organization_id(current_user)
     await service.delete_category(org_id, category_id, current_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -443,15 +442,15 @@ async def download_material_import_template(
 @material_router.post(
     "/import/validate",
     response_model=BulkMaterialValidationResponse,
-    summary="Validate bulk Material CSV (dry-run)",
-    description="Dry-run validate a CSV file of Materials without writing any database records.",
+    summary="Validate bulk Material upload (dry-run)",
+    description="Dry-run validate a CSV or Excel file of Materials without writing any database records.",
 )
 async def validate_material_import_csv(
     current_user: Annotated[User, Depends(require_permission(INVENTORY_MATERIALS_CREATE))],
     service: Annotated[MaterialExportImportService, Depends(get_material_export_import_service)],
-    file: UploadFile = File(..., description="UTF-8 CSV file of Materials (max 5 MB, 500 rows)"),
+    file: UploadFile = File(..., description="CSV or XLSX file of Materials (max 5 MB, 500 rows)"),
 ) -> BulkMaterialValidationResponse:
-    """Validate uploaded Material CSV and report row-level diagnostics."""
+    """Validate uploaded Material CSV/XLSX and report row-level diagnostics."""
     org_id = _require_organization_id(current_user)
     data = await file.read()
     return await service.validate_bulk_csv(
@@ -465,18 +464,18 @@ async def validate_material_import_csv(
     "/import/commit",
     response_model=BulkMaterialCommitResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Commit bulk Material CSV (all-or-nothing)",
+    summary="Commit bulk Material upload (all-or-nothing)",
     description=(
-        "Atomically create all validated Materials from CSV. Rejects the entire file with 422 "
+        "Atomically create all validated Materials from CSV or Excel. Rejects the entire file with 422 "
         "if any row fails validation."
     ),
 )
 async def commit_material_import_csv(
     current_user: Annotated[User, Depends(require_permission(INVENTORY_MATERIALS_CREATE))],
     service: Annotated[MaterialExportImportService, Depends(get_material_export_import_service)],
-    file: UploadFile = File(..., description="Validated UTF-8 CSV file of Materials"),
+    file: UploadFile = File(..., description="Validated CSV or XLSX file of Materials"),
 ) -> BulkMaterialCommitResponse:
-    """Atomically import all validated rows from CSV (all-or-nothing)."""
+    """Atomically import all validated rows from CSV or Excel (all-or-nothing)."""
     org_id = _require_organization_id(current_user)
     data = await file.read()
     return await service.commit_bulk_csv(
@@ -553,6 +552,24 @@ async def deactivate_material(
     """Deactivate a material within organization scope."""
     org_id = _require_organization_id(current_user)
     return await service.deactivate_material(org_id, material_id, current_user.id)
+
+
+@material_router.delete(
+    "/{material_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete material",
+    description="Permanently delete a material and cascade related stock, request, and issue rows.",
+    response_class=Response,
+)
+async def delete_material(
+    material_id: UUID,
+    current_user: Annotated[User, Depends(require_permission(INVENTORY_MATERIALS_UPDATE))],
+    service: Annotated[MaterialService, Depends(get_material_service)],
+) -> Response:
+    """Hard-delete a material within organization scope."""
+    org_id = _require_organization_id(current_user)
+    await service.delete_material(org_id, material_id, current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @material_router.get(

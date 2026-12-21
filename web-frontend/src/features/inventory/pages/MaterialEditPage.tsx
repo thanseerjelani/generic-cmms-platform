@@ -1,6 +1,6 @@
 /**
  * MaterialEditPage — Orchestrator for editing an existing Material (/inventory/:materialId/edit).
- * Keeps Material Code read-only and blocks direct on-hand or opening stock edits.
+ * Keeps Material Code read-only. Quantity changes post a stock adjustment.
  */
 
 import { useMemo, useState } from 'react';
@@ -13,6 +13,7 @@ import {
   type SelectedCompatibleAsset,
 } from '@/features/inventory/components/form/MaterialForm';
 import {
+  useAdjustStockMutation,
   useReplaceCompatibleAssetsMutation,
   useUpdateMaterialMutation,
 } from '@/features/inventory/hooks/useInventoryMutations';
@@ -34,6 +35,7 @@ export function MaterialEditPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuthStore();
   const canManageRelationships = hasPermission('inventory.materials.manage_relationships');
+  const canAdjustStock = hasPermission('inventory.stock.adjust');
 
   const detailQuery = useMaterialDetailQuery(materialId);
   const resolvedMaterialId = detailQuery.data?.id;
@@ -44,6 +46,7 @@ export function MaterialEditPage() {
 
   const updateMutation = useUpdateMaterialMutation();
   const replaceAssetsMutation = useReplaceCompatibleAssetsMutation();
+  const adjustMutation = useAdjustStockMutation();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const initialCompatibleAssets = useMemo<SelectedCompatibleAsset[] | undefined>(() => {
@@ -75,8 +78,24 @@ export function MaterialEditPage() {
           items: compatibleAssets,
         });
       }
+
+      const nextQty = Number(values.opening_stock_quantity.trim() || '0');
+      const currentQty = Number(detailQuery.data.on_hand_quantity || '0');
+      if (nextQty !== currentQty) {
+        if (!canAdjustStock) {
+          throw new Error('You do not have permission to change stock quantity.');
+        }
+        const delta = Number(Math.abs(nextQty - currentQty).toFixed(4));
+        await adjustMutation.mutateAsync({
+          material_id: resolvedMaterialId,
+          adjustment_direction: nextQty > currentQty ? 'INCREASE' : 'DECREASE',
+          quantity: String(delta),
+          reason: 'Quantity updated from material edit',
+        });
+      }
+
       toast.success('Material changes saved.');
-      navigate(`/inventory/${encodeURIComponent(detailQuery.data.material_code)}`);
+      navigate('/inventory');
     } catch (err) {
       setSubmitError(extractInventoryApiError(err));
     }
@@ -89,9 +108,9 @@ export function MaterialEditPage() {
       data-testid="material-edit-page"
       className="w-full"
       header={{
-        backTo: materialId ? `/inventory/${materialId}` : '/inventory',
-        backLabel: 'Back to Material Details',
-        backTestId: 'back-to-material-detail-btn',
+        backTo: '/inventory',
+        backLabel: 'Back to Parts Inventory',
+        backTestId: 'back-to-inventory-btn',
         title: material ? `Edit ${material.material_name}` : 'Edit Material',
         subtitle: material
           ? `Material Code: ${material.material_code} (Read-only)`
@@ -121,10 +140,14 @@ export function MaterialEditPage() {
           mode="edit"
           initialMaterial={material}
           initialCompatibleAssets={initialCompatibleAssets}
-          isSubmitting={updateMutation.isPending || replaceAssetsMutation.isPending}
+          isSubmitting={
+            updateMutation.isPending ||
+            replaceAssetsMutation.isPending ||
+            adjustMutation.isPending
+          }
           submitError={submitError}
           onSubmitForm={handleEditSubmit}
-          onCancel={() => navigate(`/inventory/${encodeURIComponent(material.material_code)}`)}
+          onCancel={() => navigate('/inventory')}
         />
       )}
     </SubPageContainer>

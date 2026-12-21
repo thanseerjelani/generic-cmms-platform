@@ -186,41 +186,41 @@ export function ReturnToolTab({
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
         <div className="max-h-[500px] overflow-auto" data-testid="return-tool-table-scroll">
-          <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1280px] border-collapse text-left text-sm">
             <thead className="sticky top-0 z-10 bg-sky-100">
-              <tr className="bg-sky-100 text-xs font-semibold text-foreground">
-                <th className="bg-sky-100 px-3 py-3">Sl No</th>
-                <th className="bg-sky-100 px-3 py-3">
+              <tr className="bg-sky-100 text-left text-xs font-semibold text-foreground">
+                <th className="bg-sky-100 px-3 py-3 text-left">Sl No</th>
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Tool Name" active={sortField === 'material_name'} direction={sortDir} onSort={() => handleSort('material_name')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="ID Code" active={sortField === 'material_code'} direction={sortDir} onSort={() => handleSort('material_code')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Operation" active={sortField === 'purpose_of_use'} direction={sortDir} onSort={() => handleSort('purpose_of_use')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">
                   <SortableTableHeader label="Requested Qty" active={sortField === 'quantity'} direction={sortDir} onSort={() => handleSort('quantity')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">
                   <SortableTableHeader label="Remaining Qty" active={sortField === 'remaining_quantity'} direction={sortDir} onSort={() => handleSort('remaining_quantity')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Requested At" active={sortField === 'created_at'} direction={sortDir} onSort={() => handleSort('created_at')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Status" active={sortField === 'status'} direction={sortDir} onSort={() => handleSort('status')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Approved At" active={sortField === 'reviewed_at'} direction={sortDir} onSort={() => handleSort('reviewed_at')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Approved By" active={sortField === 'reviewed_by_name'} direction={sortDir} onSort={() => handleSort('reviewed_by_name')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left">
                   <SortableTableHeader label="Remarks" active={sortField === 'review_note'} direction={sortDir} onSort={() => handleSort('review_note')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">Action</th>
+                <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -246,8 +246,8 @@ export function ReturnToolTab({
                       <td className="px-3 py-3 font-medium">{req.material_name}</td>
                       <td className="px-3 py-3 font-mono text-xs">{req.material_code || '—'}</td>
                       <td className="px-3 py-3 text-xs">{req.purpose_of_use?.trim() || '—'}</td>
-                      <td className="px-3 py-3 tabular-nums">{formatQuantity(req.quantity)}</td>
-                      <td className="px-3 py-3 tabular-nums">{formatQuantity(req.remaining_quantity)}</td>
+                      <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(req.quantity)}</td>
+                      <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(req.remaining_quantity)}</td>
                       <td className="px-3 py-3 text-xs text-muted-foreground">{formatDateTime(req.created_at)}</td>
                       <td className={`px-3 py-3 text-xs font-semibold uppercase ${statusClass(req.status)}`}>
                         {STATUS_LABEL[req.status]}
@@ -262,7 +262,7 @@ export function ReturnToolTab({
                         {req.review_note?.trim() || req.return_note?.trim() || '—'}
                       </td>
                       <td className="px-3 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap">
                           <Button
                             type="button"
                             variant={canReturn ? 'primary' : 'secondary'}
@@ -271,6 +271,7 @@ export function ReturnToolTab({
                             isLoading={returningId === req.id}
                             onClick={() => onReturn(req)}
                             data-testid={`return-tool-${req.id}`}
+                            className="shrink-0"
                           >
                             {returned ? 'Returned' : 'Return Tool'}
                           </Button>
@@ -281,7 +282,7 @@ export function ReturnToolTab({
                             disabled={!canReturn}
                             onClick={() => onReportIssue(req)}
                             data-testid={`report-issue-${req.id}`}
-                            className="border-destructive text-destructive hover:bg-destructive/10"
+                            className="shrink-0 border-destructive text-destructive hover:bg-destructive/10"
                           >
                             Report Issue
                           </Button>

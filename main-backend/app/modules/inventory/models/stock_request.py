@@ -52,7 +52,7 @@ class StockRequest(Base):
         nullable=False,
     )
     material_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.materials.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.materials.id", ondelete="CASCADE"),
         nullable=False,
     )
     requested_by_user_id: Mapped[UUID] = mapped_column(

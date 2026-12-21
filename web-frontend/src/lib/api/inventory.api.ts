@@ -174,6 +174,10 @@ export const inventoryApi = {
     return res.data;
   },
 
+  async deleteMaterial(materialId: string): Promise<void> {
+    await apiClient.delete(`/inventory/materials/${materialId}`);
+  },
+
   async getMaterialStock(materialId: string, signal?: AbortSignal): Promise<MaterialStock> {
     const res = await apiClient.get<MaterialStock>(`/inventory/materials/${materialId}/stock`, {
       signal,

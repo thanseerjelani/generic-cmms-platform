@@ -3,7 +3,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink, Plus } from 'lucide-react';
 import { SubPageContainer } from '@/components/layout/SubPageContainer';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +25,8 @@ import type {
 
 export function MaterialCreatePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialCategoryId = searchParams.get('category_id') ?? undefined;
   const createMutation = useCreateMaterialMutation();
   const replaceAssetsMutation = useReplaceCompatibleAssetsMutation();
 
@@ -145,6 +147,7 @@ export function MaterialCreatePage() {
       ) : (
         <MaterialForm
           mode="create"
+          initialCategoryId={initialCategoryId}
           isSubmitting={createMutation.isPending || replaceAssetsMutation.isPending}
           submitError={submitError}
           onSubmitForm={handleCreateSubmit}

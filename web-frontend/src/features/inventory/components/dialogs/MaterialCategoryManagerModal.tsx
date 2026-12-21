@@ -193,7 +193,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
             <p className="text-xs text-muted-foreground">
               {mode === 'create'
                 ? 'Create a new material category for Parts Inventory.'
-                : 'Edit, activate/deactivate, or delete unused categories.'}
+                : 'Edit, activate/deactivate, or delete categories. Deleting a category also deletes its materials.'}
             </p>
           </div>
           <Button
@@ -450,7 +450,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
         onConfirm={handleConfirmDelete}
         variant="destructive"
         title={confirmDeleteTarget ? `Delete "${confirmDeleteTarget.name}"?` : 'Delete category?'}
-        description="This permanently removes the category. Categories still assigned to materials cannot be deleted."
+        description="This permanently deletes the category and all materials in it, including stock, requests, and related records."
         confirmText="Delete"
         isLoading={deleteMutation.isPending}
         data-testid="confirm-category-delete-dialog"

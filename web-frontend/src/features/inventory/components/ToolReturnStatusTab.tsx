@@ -136,7 +136,7 @@ export function ToolReturnStatusTab({ requests, isLoading, onRefresh }: ToolRetu
                 <th className="bg-sky-100 px-3 py-3">
                   <SortableTableHeader label="Operation" active={sortField === 'purpose_of_use'} direction={sortDir} onSort={() => handleSort('purpose_of_use')} />
                 </th>
-                <th className="bg-sky-100 px-3 py-3">
+                <th className="bg-sky-100 px-3 py-3 text-left whitespace-nowrap">
                   <SortableTableHeader label="Quantity" active={sortField === 'quantity'} direction={sortDir} onSort={() => handleSort('quantity')} />
                 </th>
                 <th className="bg-sky-100 px-3 py-3">
@@ -184,7 +184,7 @@ export function ToolReturnStatusTab({ requests, isLoading, onRefresh }: ToolRetu
                       <td className="px-3 py-3 font-medium">{req.material_name}</td>
                       <td className="px-3 py-3 font-mono text-xs">{req.material_code || '-'}</td>
                       <td className="px-3 py-3 text-xs">{req.purpose_of_use?.trim() || '-'}</td>
-                      <td className="px-3 py-3 tabular-nums">{formatQuantity(quantity)}</td>
+                      <td className="px-3 py-3 text-left tabular-nums">{formatQuantity(quantity)}</td>
                       <td className="px-3 py-3 text-xs text-muted-foreground">
                         {formatDateTime(req.returned_at)}
                       </td>

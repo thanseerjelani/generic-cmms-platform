@@ -68,6 +68,18 @@ export function useDeactivateMaterialMutation() {
   });
 }
 
+export function useDeleteMaterialMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (materialId: string) => inventoryApi.deleteMaterial(materialId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.materialLists() });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.summary() });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories() });
+    },
+  });
+}
+
 // ── Category Mutations ───────────────────────────────────────────────────────
 
 export function useCreateCategoryMutation() {
