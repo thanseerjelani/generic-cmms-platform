@@ -1,21 +1,23 @@
 /**
  * Material Category Management Modal (Stage I-6).
  * - mode=create: add-category form only (opened from + icon)
- * - mode=manage: list with edit + activate/deactivate only
+ * - mode=manage: list with edit, activate/deactivate, and delete
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Edit3, FolderPlus, Power, Search, X } from 'lucide-react';
+import { CheckCircle2, Edit3, FolderPlus, Power, Search, Trash2, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Alert } from '@/components/feedback/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   useActivateCategoryMutation,
   useCreateCategoryMutation,
   useDeactivateCategoryMutation,
+  useDeleteCategoryMutation,
   useUpdateCategoryMutation,
 } from '@/features/inventory/hooks/useInventoryMutations';
 import { useMaterialCategoriesQuery } from '@/features/inventory/hooks/useInventoryQueries';
@@ -31,7 +33,7 @@ export interface MaterialCategoryManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   canManageCategories: boolean;
-  /** create = + icon flow; manage = edit/activate only */
+  /** create = + icon flow; manage = edit/activate/delete */
   mode?: 'create' | 'manage';
   onCategoryCreated?: (category: MaterialCategory) => void;
 }
@@ -48,6 +50,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
   const [editingCategory, setEditingCategory] = useState<MaterialCategory | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmToggleTarget, setConfirmToggleTarget] = useState<MaterialCategory | null>(null);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<MaterialCategory | null>(null);
 
   const categoriesQuery = useMaterialCategoriesQuery(
     { page_size: 200, include_inactive: true },
@@ -57,6 +60,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
   const updateMutation = useUpdateCategoryMutation();
   const activateMutation = useActivateCategoryMutation();
   const deactivateMutation = useDeactivateCategoryMutation();
+  const deleteMutation = useDeleteCategoryMutation();
 
   const {
     register,
@@ -155,6 +159,20 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteTarget) return;
+    try {
+      await deleteMutation.mutateAsync(confirmDeleteTarget.id);
+      toast.success(`Category "${confirmDeleteTarget.name}" deleted.`);
+      if (editingCategory?.id === confirmDeleteTarget.id) {
+        clearEdit();
+      }
+      setConfirmDeleteTarget(null);
+    } catch (err) {
+      toast.error(extractInventoryApiError(err));
+    }
+  };
+
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const showCreateForm = mode === 'create' && canManageCategories;
   const showEditForm = mode === 'manage' && canManageCategories && editingCategory !== null;
@@ -175,7 +193,7 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
             <p className="text-xs text-muted-foreground">
               {mode === 'create'
                 ? 'Create a new material category for Parts Inventory.'
-                : 'Edit existing categories or activate / deactivate them.'}
+                : 'Edit, activate/deactivate, or delete categories. Deleting a category also deletes its materials.'}
             </p>
           </div>
           <Button
@@ -354,32 +372,48 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
 
                     {canManageCategories && (
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => startEdit(cat)}
-                          aria-label={`Edit ${cat.name}`}
-                          data-testid={`edit-category-${cat.name}`}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setConfirmToggleTarget(cat)}
-                          aria-label={
-                            cat.is_active ? `Deactivate ${cat.name}` : `Activate ${cat.name}`
-                          }
-                          data-testid={`toggle-category-${cat.name}`}
-                        >
-                          {cat.is_active ? (
-                            <Power className="h-3.5 w-3.5 text-warning" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                          )}
-                        </Button>
+                        <Tooltip title="Edit">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => startEdit(cat)}
+                            aria-label={`Edit ${cat.name}`}
+                            data-testid={`edit-category-${cat.name}`}
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip title={cat.is_active ? 'Deactivate' : 'Activate'}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmToggleTarget(cat)}
+                            aria-label={
+                              cat.is_active ? `Deactivate ${cat.name}` : `Activate ${cat.name}`
+                            }
+                            data-testid={`toggle-category-${cat.name}`}
+                          >
+                            {cat.is_active ? (
+                              <Power className="h-3.5 w-3.5 text-warning" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                            )}
+                          </Button>
+                        </Tooltip>
+                        <Tooltip title="Delete">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmDeleteTarget(cat)}
+                            aria-label={`Delete ${cat.name}`}
+                            data-testid={`delete-category-${cat.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                          </Button>
+                        </Tooltip>
                       </div>
                     )}
                   </div>
@@ -408,6 +442,18 @@ export const MaterialCategoryManagerModal: React.FC<MaterialCategoryManagerModal
         confirmText={confirmToggleTarget?.is_active ? 'Deactivate' : 'Activate'}
         isLoading={activateMutation.isPending || deactivateMutation.isPending}
         data-testid="confirm-category-toggle-dialog"
+      />
+
+      <ConfirmDialog
+        isOpen={confirmDeleteTarget !== null}
+        onClose={() => setConfirmDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        variant="destructive"
+        title={confirmDeleteTarget ? `Delete "${confirmDeleteTarget.name}"?` : 'Delete category?'}
+        description="This permanently deletes the category and all materials in it, including stock, requests, and related records."
+        confirmText="Delete"
+        isLoading={deleteMutation.isPending}
+        data-testid="confirm-category-delete-dialog"
       />
     </>
   );

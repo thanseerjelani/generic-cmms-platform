@@ -171,6 +171,7 @@ export const materialCreateFormSchema = z
 export const materialEditFormSchema = z
   .object({
     ...baseMaterialFields,
+    opening_stock_quantity: optionalDecimalString,
   })
   .superRefine((data, ctx) => {
     validateMinMaxPolicy(data, ctx);
@@ -233,7 +234,7 @@ export function mapMaterialDetailToFormValues(material: MaterialDetail): Materia
     is_repairable: material.is_repairable,
     is_hazardous: material.is_hazardous,
     is_active: material.is_active,
-    opening_stock_quantity: '0',
+    opening_stock_quantity: String(Number(material.on_hand_quantity || 0)),
     minimum_quantity: material.minimum_quantity ?? '',
     maximum_quantity: material.maximum_quantity ?? '',
     reorder_point: material.reorder_point ?? '',

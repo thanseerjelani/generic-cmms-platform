@@ -57,6 +57,7 @@ from app.modules.inventory.schemas.transaction import (
     InventoryTransactionListResponse,
     InventoryTransactionOut,
 )
+from app.modules.inventory.services.material_deletion import cascade_delete_materials
 from app.modules.inventory.services.stock_status_service import StockStatusService
 from app.modules.inventory.validators import (
     validate_quantity_precision,
@@ -747,4 +748,26 @@ class MaterialService:
             total=total,
             page=page,
             page_size=page_size,
+        )
+
+    async def delete_material(
+        self,
+        organization_id: UUID,
+        material_id: UUID,
+        actor_user_id: UUID,
+    ) -> None:
+        """Hard-delete a material and cascade dependent stock, request, and issue rows."""
+        material = await self.repo.get_by_id(organization_id, material_id)
+        if material is None:
+            raise MaterialNotFoundError(f"Material '{material_id}' was not found.")
+
+        material_code = material.material_code
+        await cascade_delete_materials(self.repo.session, organization_id, [material_id])
+        await self.repo.session.commit()
+        logger.info(
+            "Material deleted",
+            material_id=str(material_id),
+            material_code=material_code,
+            organization_id=str(organization_id),
+            actor_user_id=str(actor_user_id),
         )

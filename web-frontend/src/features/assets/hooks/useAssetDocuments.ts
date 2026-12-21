@@ -6,6 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assetKeys } from '@/features/assets/api/assets.keys';
 import { assetsApi } from '@/features/assets/api/assets.api';
+import { documentKeys } from '@/features/documents/api/documents.keys';
 import type { AssetAttachment, AvailableFileItem } from '@/features/assets/types/asset.types';
 
 export function useAssetDocumentsQuery(assetId?: string, enabled = true) {
@@ -42,6 +43,7 @@ export function useUploadAssetDocumentMutation(assetId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: assetKeys.documents(assetId) });
       void queryClient.invalidateQueries({ queryKey: assetKeys.availableDocuments() });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.all });
     },
   });
 }
@@ -57,6 +59,7 @@ export function useAttachExistingDocumentMutation(assetId: string) {
     mutationFn: (payload) => assetsApi.attachExistingDocument(assetId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: assetKeys.documents(assetId) });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.all });
     },
   });
 }
@@ -69,6 +72,7 @@ export function useDetachAssetDocumentMutation(assetId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: assetKeys.documents(assetId) });
       void queryClient.invalidateQueries({ queryKey: assetKeys.availableDocuments() });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.all });
     },
   });
 }

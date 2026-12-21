@@ -45,7 +45,7 @@ class StockBalance(Base):
         server_default=text("gen_random_uuid()"),
     )
     material_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.materials.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.materials.id", ondelete="CASCADE"),
         nullable=False,
     )
     on_hand_quantity: Mapped[Decimal] = mapped_column(

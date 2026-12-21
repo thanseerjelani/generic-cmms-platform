@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoginPage } from '@/features/auth/pages/LoginPage';
@@ -9,6 +9,7 @@ import { setupApi } from '@/lib/api/setup.api';
 vi.mock('@/lib/api/auth.api', () => ({
   authApi: {
     login: vi.fn(),
+    getCurrentUser: vi.fn(),
   },
 }));
 
@@ -218,5 +219,49 @@ describe('LoginPage', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText(/internal stack dump/i)).not.toBeInTheDocument();
     });
+  });
+
+  it('sends a successful login to the dashboard even when another page was requested', async () => {
+    vi.mocked(authApi.login).mockResolvedValueOnce({
+      access_token: 'login-token',
+      token_type: 'bearer',
+      expires_in: 900,
+      user: {
+        id: 'usr-1',
+        user_code: 'USR-0001',
+        full_name: 'Plant Admin',
+        email: 'admin@plant.com',
+        roles: ['ADMIN'],
+      },
+    });
+    vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
+      id: 'usr-1',
+      user_code: 'USR-0001',
+      organization_id: 'org-1',
+      full_name: 'Plant Admin',
+      email: 'admin@plant.com',
+      status: 'ACTIVE',
+      roles: ['ADMIN'],
+      effective_permissions: [],
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/inventory' } } }]}
+      >
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<div>Dashboard Home</div>} />
+          <Route path="/inventory" element={<div>Inventory Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/work email/i), { target: { value: 'admin@plant.com' } });
+    fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'ValidPassword123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    expect(await screen.findByText('Dashboard Home')).toBeInTheDocument();
+    expect(screen.queryByText('Inventory Page')).not.toBeInTheDocument();
   });
 });

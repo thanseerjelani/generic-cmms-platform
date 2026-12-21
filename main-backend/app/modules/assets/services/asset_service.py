@@ -52,6 +52,7 @@ from app.modules.assets.schemas.hierarchy import AssetHierarchyNode
 from app.modules.assets.schemas.status_history import AssetStatusHistoryOut
 from app.modules.assets.services.hierarchy_service import HierarchyService
 from app.modules.attachments.services.file_service import FileManagementService
+from app.modules.documents.service import DocumentService
 from app.modules.identity.models import OrganizationSetting
 from app.modules.locations.models.location import Location
 from app.modules.locations.repositories.location_repository import LocationRepository
@@ -72,6 +73,7 @@ class AssetService:
         self.hierarchy_service = hierarchy_service
         self.location_repo = location_repo or LocationRepository(repo.session)
         self.file_service = FileManagementService(repo.session)
+        self.document_service = DocumentService(repo.session)
 
     # -------------------------------------------------------------------------
     # Converters
@@ -1115,6 +1117,14 @@ class AssetService:
             sort_order=sort_order,
         )
         att.file_object = file_obj
+        await self.document_service.publish_asset_attachment(
+            organization_id,
+            asset_id,
+            file_obj,
+            category=category,
+            caption=caption,
+            uploaded_by=user_id,
+        )
 
         await self.file_service.repo.record_audit_log(
             event_code="ASSET_DOCUMENT_ATTACHED",
@@ -1164,6 +1174,14 @@ class AssetService:
             sort_order=sort_order,
         )
         att.file_object = locked_file
+        await self.document_service.publish_asset_attachment(
+            organization_id,
+            asset_id,
+            locked_file,
+            category=category,
+            caption=caption,
+            uploaded_by=user_id,
+        )
 
         await self.file_service.repo.record_audit_log(
             event_code="ASSET_DOCUMENT_ATTACHED",
@@ -1224,6 +1242,7 @@ class AssetService:
         file_name = locked_file.file_name if locked_file else "unknown"
 
         await self.repo.remove_attachment(organization_id, asset_id, attachment_id)
+        await self.document_service.unlink_asset_attachment(asset_id, file_id)
 
         await self.file_service.repo.record_audit_log(
             event_code="ASSET_DOCUMENT_DETACHED",

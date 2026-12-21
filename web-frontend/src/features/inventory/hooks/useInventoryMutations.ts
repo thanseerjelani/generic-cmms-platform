@@ -68,6 +68,18 @@ export function useDeactivateMaterialMutation() {
   });
 }
 
+export function useDeleteMaterialMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (materialId: string) => inventoryApi.deleteMaterial(materialId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.materialLists() });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.summary() });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories() });
+    },
+  });
+}
+
 // ── Category Mutations ───────────────────────────────────────────────────────
 
 export function useCreateCategoryMutation() {
@@ -117,6 +129,18 @@ export function useDeactivateCategoryMutation() {
     mutationFn: (categoryId: string) => inventoryApi.deactivateCategory(categoryId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories() });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.summary() });
+    },
+  });
+}
+
+export function useDeleteCategoryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (categoryId: string) => inventoryApi.deleteCategory(categoryId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories() });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.materials() });
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.summary() });
     },
   });
@@ -326,6 +350,7 @@ export function useExportMaterialsMutation() {
 
 function invalidateStockRequestViews(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: inventoryKeys.stockRequests() });
+  void queryClient.invalidateQueries({ queryKey: inventoryKeys.toolIssues() });
   void queryClient.invalidateQueries({ queryKey: inventoryKeys.materials() });
   void queryClient.invalidateQueries({ queryKey: inventoryKeys.summary() });
 }
@@ -362,7 +387,70 @@ export function useRejectStockRequestMutation() {
 export function useReturnStockRequestMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (requestId: string) => inventoryApi.returnStockRequest(requestId),
+    mutationFn: ({
+      requestId,
+      quantity,
+      remarks,
+    }: {
+      requestId: string;
+      quantity: number;
+      remarks?: string | null;
+    }) => inventoryApi.returnStockRequest(requestId, { quantity, remarks }),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useCollectStockRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) => inventoryApi.collectStockRequest(requestId),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useReportToolIssueMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      quantity,
+      category,
+      customCategory,
+      description,
+      files,
+    }: {
+      requestId: string;
+      quantity: number;
+      category: string;
+      customCategory?: string | null;
+      description?: string | null;
+      files?: File[];
+    }) =>
+      inventoryApi.reportToolIssue(requestId, {
+        quantity,
+        category,
+        customCategory,
+        description,
+        files,
+      }),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useAcceptToolIssueMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ issueId, reviewNote }: { issueId: string; reviewNote?: string | null }) =>
+      inventoryApi.acceptToolIssue(issueId, reviewNote),
+    onSuccess: () => invalidateStockRequestViews(queryClient),
+  });
+}
+
+export function useRejectToolIssueMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ issueId, reviewNote }: { issueId: string; reviewNote: string }) =>
+      inventoryApi.rejectToolIssue(issueId, reviewNote),
     onSuccess: () => invalidateStockRequestViews(queryClient),
   });
 }

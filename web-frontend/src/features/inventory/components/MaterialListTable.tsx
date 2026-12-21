@@ -7,7 +7,9 @@ import { Link } from 'react-router-dom';
 import {
   Flame,
   FolderOpen,
+  Pencil,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import {
   SortableTableHeader,
@@ -26,12 +28,31 @@ import type { MaterialListItem } from '@/features/inventory/types/inventory.type
 export interface MaterialCatalogueViewProps {
   items: MaterialListItem[];
   onOpenMaterial: (materialId: string) => void;
+  page?: number;
+  pageSize?: number;
+  total?: number;
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
+  onEditMaterial?: (material: MaterialListItem) => void;
+  onDeleteMaterial?: (material: MaterialListItem) => void;
 }
 
 export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
   items,
   onOpenMaterial,
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  onPageSizeChange,
+  canEdit = false,
+  canDelete = false,
+  onEditMaterial,
+  onDeleteMaterial,
 }) => {
+  const showActions = canEdit || canDelete;
   const [sortField, setSortField] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
 
@@ -65,12 +86,11 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
       className="overflow-hidden rounded-lg border border-border bg-card shadow-card"
       data-testid="inventory-list-table"
     >
-      <div className="overflow-x-auto">
-        <div className="max-h-[500px] overflow-y-auto">
+      <div className="max-h-[500px] overflow-auto" data-testid="inventory-table-scroll">
           <table className="w-full min-w-[860px] border-collapse text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-card">
-              <tr className="border-b border-border bg-card text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3 bg-card">
+            <thead className="sticky top-0 z-10 bg-sky-100">
+              <tr className="bg-sky-100 text-xs font-semibold text-foreground">
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Material Code"
                     active={sortField === 'material_code'}
@@ -78,7 +98,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('material_code')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Material Name"
                     active={sortField === 'material_name'}
@@ -86,7 +106,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('material_name')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Category"
                     active={sortField === 'category'}
@@ -94,7 +114,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('category')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Qty"
                     active={sortField === 'on_hand_quantity'}
@@ -102,7 +122,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('on_hand_quantity')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Unit"
                     active={sortField === 'unit'}
@@ -110,7 +130,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('unit')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Stock Status"
                     active={sortField === 'stock_status'}
@@ -118,8 +138,8 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('stock_status')}
                   />
                 </th>
-                <th className="px-4 py-3 bg-card">Indicators</th>
-                <th className="px-4 py-3 bg-card">
+                <th className="bg-sky-100 px-4 py-3">Indicators</th>
+                <th className="bg-sky-100 px-4 py-3">
                   <SortableTableHeader
                     label="Status"
                     active={sortField === 'is_active'}
@@ -127,6 +147,7 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                     onSort={() => handleSort('is_active')}
                   />
                 </th>
+                {showActions && <th className="bg-sky-100 px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -198,12 +219,54 @@ export const MaterialListTable: React.FC<MaterialCatalogueViewProps> = ({
                   {mat.is_active ? 'Active' : 'Inactive'}
                 </span>
               </td>
+              {showActions && (
+                <td className="px-4 py-3">
+                  <div className="flex items-center justify-end gap-1">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="rounded-md p-1.5 text-primary hover:bg-primary/10"
+                        aria-label={`Edit ${mat.material_name}`}
+                        data-testid={`edit-material-${mat.material_code}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditMaterial?.(mat);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                        aria-label={`Delete ${mat.material_name}`}
+                        data-testid={`delete-material-${mat.material_code}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteMaterial?.(mat);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
           </table>
-        </div>
       </div>
+      {page && pageSize && onPageChange && onPageSizeChange ? (
+        <InventoryPaginationBar
+          page={page}
+          pageSize={pageSize}
+          total={total ?? items.length}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+        />
+      ) : null}
     </div>
   );
 };
@@ -328,7 +391,7 @@ export const InventoryPaginationBar: React.FC<InventoryPaginationBarProps> = ({
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       selectAriaLabel="Rows per page"
-      containerClassName="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3"
+      containerClassName="flex items-center justify-between border-t border-border px-4 py-3"
       containerTestId="inventory-pagination-bar"
       selectTestId="inventory-page-size-select"
       pageLabelTestId="inventory-page-indicator"

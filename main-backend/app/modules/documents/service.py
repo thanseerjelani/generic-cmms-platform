@@ -15,7 +15,9 @@ from sqlalchemy.orm import selectinload
 from app.core.exceptions import NotFoundError, ValidationError
 from app.modules.access_control.repository import AccessControlRepository
 from app.modules.assets.models.asset import Asset
+from app.modules.assets.models.asset_attachment import AssetAttachment
 from app.modules.attachments.models.file_object import FileContent, FileObject
+from app.modules.attachments.repositories.file_repository import FileRepository
 from app.modules.documents.models.document import Document, DocumentAsset
 from app.modules.documents.schemas import (
     DocumentAssetRef,
@@ -56,6 +58,11 @@ def detect_document_type(file_name: str) -> str:
             f"Only {ALLOWED_TYPES_DESCRIPTION} are allowed."
         )
     return ALLOWED_EXTENSION_TO_TYPE[ext]
+
+
+def document_type_for_existing_file(file_name: str) -> str:
+    """Return a document type for a file that is already stored."""
+    return ALLOWED_EXTENSION_TO_TYPE.get(Path(file_name).suffix.lower(), "OTHER")
 
 
 def derive_default_title(file_name: str) -> str:
@@ -362,12 +369,98 @@ class DocumentService:
         self._assert_assigned_visible(document, assigned_only_user_id)
         return document
 
+    async def publish_asset_attachment(
+        self,
+        organization_id: UUID,
+        asset_id: UUID,
+        file_object: FileObject,
+        *,
+        category: str | None = None,
+        caption: str | None = None,
+        uploaded_by: UUID | None = None,
+    ) -> Document:
+        """Mirror an asset-master upload into the documents catalogue."""
+        existing = (
+            await self.session.execute(
+                select(Document).where(Document.file_object_id == file_object.id)
+            )
+        ).scalar_one_or_none()
+        if existing is None:
+            title = (caption or "").strip() or derive_default_title(file_object.file_name)
+            existing = Document(
+                id=uuid4(),
+                organization_id=organization_id,
+                file_object_id=file_object.id,
+                title=title[:255],
+                description=(caption or "").strip() or None,
+                category=(category or "GENERAL")[:50],
+                document_type=document_type_for_existing_file(file_object.file_name),
+                uploaded_by=uploaded_by or file_object.uploaded_by_user_id,
+            )
+            self.session.add(existing)
+            await self.session.flush()
+
+        link = (
+            await self.session.execute(
+                select(DocumentAsset).where(
+                    DocumentAsset.document_id == existing.id,
+                    DocumentAsset.asset_id == asset_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if link is None:
+            self.session.add(DocumentAsset(document_id=existing.id, asset_id=asset_id))
+            await self.session.flush()
+        return existing
+
+    async def unlink_asset_attachment(
+        self,
+        asset_id: UUID,
+        file_object_id: UUID,
+    ) -> None:
+        """Drop the related-asset link after the asset no longer holds the file."""
+        document = (
+            await self.session.execute(
+                select(Document).where(Document.file_object_id == file_object_id)
+            )
+        ).scalar_one_or_none()
+        if document is None:
+            return
+        await self.session.execute(
+            delete(DocumentAsset).where(
+                DocumentAsset.document_id == document.id,
+                DocumentAsset.asset_id == asset_id,
+            )
+        )
+
+    async def sync_asset_attachments(self, organization_id: UUID) -> None:
+        """Publish any asset-master files that are not yet on the documents page."""
+        rows = (
+            await self.session.execute(
+                select(AssetAttachment, FileObject)
+                .join(Asset, Asset.id == AssetAttachment.asset_id)
+                .join(FileObject, FileObject.id == AssetAttachment.file_object_id)
+                .where(Asset.organization_id == organization_id)
+            )
+        ).all()
+        for attachment, file_object in rows:
+            await self.publish_asset_attachment(
+                organization_id,
+                attachment.asset_id,
+                file_object,
+                category=attachment.category,
+                caption=attachment.caption,
+                uploaded_by=file_object.uploaded_by_user_id,
+            )
+
     async def get_summary(
         self,
         organization_id: UUID,
         assigned_only_user_id: UUID | None = None,
     ) -> DocumentSummaryOut:
         """Compute database-aggregated KPI counts and storage usage for the organization."""
+        await self.sync_asset_attachments(organization_id)
+        await self.session.commit()
         totals_where = [Document.organization_id == organization_id]
         if assigned_only_user_id is not None:
             totals_where.append(Document.assigned_user_id == assigned_only_user_id)
@@ -418,6 +511,8 @@ class DocumentService:
         page_size: int = 20,
     ) -> tuple[list[Document], int]:
         """List documents for an organization with search, filters, and pagination."""
+        await self.sync_asset_attachments(organization_id)
+        await self.session.commit()
         base_conditions = [Document.organization_id == organization_id]
 
         if category:
@@ -531,8 +626,10 @@ class DocumentService:
         await self.session.delete(document)
         await self.session.flush()
         if file_object is not None:
-            await self.session.delete(file_object)
-            await self.session.flush()
+            still_referenced = await FileRepository(self.session).is_file_referenced(file_object.id)
+            if not still_referenced:
+                await self.session.delete(file_object)
+                await self.session.flush()
 
     def to_document_out(self, doc: Document) -> DocumentOut:
         """Serialize a loaded Document ORM entity into DocumentOut."""

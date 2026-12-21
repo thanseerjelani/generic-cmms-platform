@@ -41,6 +41,21 @@ class MaterialCategoryValidationError(ValidationError):
     error_code = "MATERIAL_CATEGORY_VALIDATION_ERROR"
 
 
+class MaterialCategoryInUseError(ConflictError):
+    """Raised when deleting a category that still has linked materials."""
+
+    error_code = "MATERIAL_CATEGORY_IN_USE"
+
+    def __init__(
+        self,
+        message: str = (
+            "Cannot delete this category because materials are still assigned to it. "
+            "Reassign or remove those materials first."
+        ),
+    ) -> None:
+        super().__init__(message)
+
+
 class UnitOfMeasureNotFoundError(NotFoundError):
     """Raised when a unit of measure cannot be found."""
 

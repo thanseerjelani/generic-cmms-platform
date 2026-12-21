@@ -63,7 +63,7 @@ class StockPolicy(Base):
         server_default=text("gen_random_uuid()"),
     )
     material_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.materials.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.materials.id", ondelete="CASCADE"),
         nullable=False,
     )
     minimum_quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)

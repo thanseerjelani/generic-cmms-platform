@@ -85,7 +85,7 @@ class Material(Base):
         server_default=text("'INTERNAL'"),
     )
     category_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.material_categories.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.material_categories.id", ondelete="CASCADE"),
         nullable=False,
     )
     material_type: Mapped[str] = mapped_column(

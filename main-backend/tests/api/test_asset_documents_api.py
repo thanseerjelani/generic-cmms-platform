@@ -157,6 +157,15 @@ async def test_asset_document_upload_list_and_download(real_db_client: AsyncClie
     assert content_resp.headers["content-type"] == "application/pdf"
     assert 'inline; filename="pump_manual.pdf"' in content_resp.headers["content-disposition"]
 
+    # 5. The same upload appears on the Documents page with the asset name.
+    documents_resp = await real_db_client.get("/api/v1/documents", headers=headers)
+    assert documents_resp.status_code == 200
+    catalogue = documents_resp.json()["items"]
+    matched = [item for item in catalogue if item["file_object_id"] == file_object_id]
+    assert len(matched) == 1
+    assert matched[0]["title"] == "Official OEM operating manual"
+    assert matched[0]["related_assets"][0]["name"] == "Centrifugal Pump A1"
+
 
 @pytest.mark.anyio
 async def test_asset_document_size_and_signature_validations(real_db_client: AsyncClient) -> None:
@@ -334,7 +343,7 @@ async def test_asset_document_choose_existing_and_shared_file_safety(real_db_cli
     assert asset_2_content.status_code == 200
     assert asset_2_content.content == shared_pdf
 
-    # 7. Now detach from Asset 2 (the final reference) -> file object is purged safely
+    # 7. Detach from Asset 2. The documents catalogue still holds the file.
     detach_2 = await real_db_client.delete(
         f"/api/v1/assets/{asset_2}/documents/{att_2_id}",
         headers=headers,
@@ -343,5 +352,13 @@ async def test_asset_document_choose_existing_and_shared_file_safety(real_db_cli
 
     async with session_factory() as session:
         res_after = await session.execute(select(FileObject).where(FileObject.id == UUID(file_obj_id)))
-        assert res_after.scalar_one_or_none() is None, "File object should be purged when all associations are removed."
+        assert res_after.scalar_one_or_none() is not None, "File stays while the documents catalogue still references it."
     await engine.dispose()
+
+    documents_resp = await real_db_client.get("/api/v1/documents?search=generator", headers=headers)
+    assert documents_resp.status_code == 200
+    matched = [
+        item for item in documents_resp.json()["items"] if item["file_object_id"] == file_obj_id
+    ]
+    assert len(matched) == 1
+    assert matched[0]["related_assets"] == []

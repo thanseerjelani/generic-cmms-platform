@@ -15,6 +15,7 @@ from app.database.base import Base
 if TYPE_CHECKING:
     from app.modules.identity.models import User
     from app.modules.inventory.models.material import Material
+    from app.modules.inventory.models.tool_issue import ToolIssue
 
 
 class StockRequest(Base):
@@ -28,6 +29,12 @@ class StockRequest(Base):
             name="stock_request_status",
         ),
         CheckConstraint("returned_quantity >= 0", name="stock_request_returned_non_negative"),
+        CheckConstraint("collected_quantity >= 0", name="stock_request_collected_non_negative"),
+        CheckConstraint("issue_quantity >= 0", name="stock_request_issue_non_negative"),
+        CheckConstraint(
+            "collected_quantity <= returned_quantity",
+            name="stock_request_collected_not_above_returned",
+        ),
         Index("ix_stock_requests_organization_id", "organization_id"),
         Index("ix_stock_requests_org_status", "organization_id", "status"),
         Index("ix_stock_requests_requester", "requested_by_user_id"),
@@ -45,7 +52,7 @@ class StockRequest(Base):
         nullable=False,
     )
     material_id: Mapped[UUID] = mapped_column(
-        ForeignKey("inventory.materials.id", ondelete="RESTRICT"),
+        ForeignKey("inventory.materials.id", ondelete="CASCADE"),
         nullable=False,
     )
     requested_by_user_id: Mapped[UUID] = mapped_column(
@@ -59,6 +66,35 @@ class StockRequest(Base):
         nullable=False,
         default=Decimal("0"),
         server_default=text("0"),
+    )
+    collected_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+        default=Decimal("0"),
+        server_default=text("0"),
+    )
+    issue_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(14, 3),
+        nullable=False,
+        default=Decimal("0"),
+        server_default=text("0"),
+    )
+    return_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    returned_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("core.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    returned_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    collected_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("core.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    collected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     status: Mapped[str] = mapped_column(
         String(20),
@@ -88,4 +124,15 @@ class StockRequest(Base):
     )
     reviewed_by: Mapped[User | None] = relationship(
         "User", foreign_keys=[reviewed_by_user_id], lazy="selectin"
+    )
+    returned_by: Mapped[User | None] = relationship(
+        "User", foreign_keys=[returned_by_user_id], lazy="selectin"
+    )
+    collected_by: Mapped[User | None] = relationship(
+        "User", foreign_keys=[collected_by_user_id], lazy="selectin"
+    )
+    tool_issues: Mapped[list[ToolIssue]] = relationship(
+        "ToolIssue",
+        back_populates="stock_request",
+        lazy="selectin",
     )

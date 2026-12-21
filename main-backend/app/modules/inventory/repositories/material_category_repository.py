@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.inventory.models.material import Material
 from app.modules.inventory.models.material_category import MaterialCategory
 
 
@@ -80,3 +81,20 @@ class MaterialCategoryRepository:
         await self.session.flush()
         await self.session.refresh(category)
         return category
+
+    async def count_materials(
+        self,
+        organization_id: UUID,
+        category_id: UUID,
+    ) -> int:
+        """Count materials currently assigned to a category within the organization."""
+        stmt = select(func.count()).select_from(Material).where(
+            Material.organization_id == organization_id,
+            Material.category_id == category_id,
+        )
+        return int((await self.session.execute(stmt)).scalar_one() or 0)
+
+    async def delete(self, category: MaterialCategory) -> None:
+        """Hard-delete a material category within the current transaction."""
+        await self.session.delete(category)
+        await self.session.flush()

@@ -50,6 +50,15 @@ class StockRequestReturn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     quantity: Decimal | None = Field(default=None, gt=Decimal("0"))
+    remarks: str | None = None
+
+    @field_validator("remarks")
+    @classmethod
+    def clean_remarks(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
 
 class StockRequestOut(BaseModel):
@@ -67,13 +76,23 @@ class StockRequestOut(BaseModel):
     requested_by_name: str
     quantity: Decimal
     returned_quantity: Decimal
+    collected_quantity: Decimal
+    issue_quantity: Decimal = Decimal("0")
+    pending_return_quantity: Decimal
     remaining_quantity: Decimal
     status: Literal["PENDING", "APPROVED", "REJECTED", "RETURNED"]
     reviewed_by_user_id: UUID | None = None
     reviewed_by_name: str | None = None
     review_note: str | None = None
+    return_note: str | None = None
+    returned_by_user_id: UUID | None = None
+    returned_by_name: str | None = None
+    collected_by_user_id: UUID | None = None
+    collected_by_name: str | None = None
     created_at: datetime
     reviewed_at: datetime | None = None
+    returned_at: datetime | None = None
+    collected_at: datetime | None = None
     available_quantity: Decimal | None = None
 
 

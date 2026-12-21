@@ -80,7 +80,13 @@ async def list_work_orders(
     created_to: datetime | None = Query(default=None),
     search: str | None = Query(default=None, max_length=120),
     sort_by: Literal[
-        "due_at", "created_at", "work_order_number", "priority", "status"
+        "due_at",
+        "created_at",
+        "work_order_number",
+        "priority",
+        "status",
+        "title",
+        "source_type",
     ] = Query(default="due_at"),
     sort_dir: Literal["asc", "desc"] = Query(default="asc"),
     page: int = Query(default=1, ge=1),

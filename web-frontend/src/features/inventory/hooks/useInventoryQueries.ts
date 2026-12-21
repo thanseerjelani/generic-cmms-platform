@@ -9,6 +9,7 @@ import type {
   CategoryListParams,
   MaterialListParams,
   StockRequestListParams,
+  ToolIssueListParams,
 } from '@/features/inventory/types/inventory.types';
 
 export function useInventorySummaryQuery(enabled = true) {
@@ -120,6 +121,14 @@ export function useStockRequestsQuery(params: StockRequestListParams, enabled = 
   return useQuery({
     queryKey: inventoryKeys.stockRequestList(params),
     queryFn: ({ signal }) => inventoryApi.listStockRequests(params, signal),
+    enabled,
+  });
+}
+
+export function useToolIssuesQuery(params: ToolIssueListParams = {}, enabled = true) {
+  return useQuery({
+    queryKey: inventoryKeys.toolIssueList(params),
+    queryFn: ({ signal }) => inventoryApi.listToolIssues(params, signal),
     enabled,
   });
 }

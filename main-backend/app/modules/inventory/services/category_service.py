@@ -6,12 +6,15 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import structlog
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.inventory.exceptions import (
     MaterialCategoryNameConflictError,
     MaterialCategoryNotFoundError,
 )
+from app.modules.inventory.models.material import Material
+from app.modules.inventory.services.material_deletion import cascade_delete_materials
 from app.modules.inventory.models.material_category import MaterialCategory
 from app.modules.inventory.repositories.material_category_repository import (
     MaterialCategoryRepository,
@@ -210,3 +213,39 @@ class MaterialCategoryService:
             )
 
         return MaterialCategoryOut.model_validate(category)
+
+    async def delete_category(
+        self,
+        organization_id: UUID,
+        category_id: UUID,
+        actor_user_id: UUID,
+    ) -> None:
+        """Hard-delete a category and cascade-delete materials assigned to it."""
+        category = await self.repo.get_by_id(organization_id, category_id)
+        if category is None:
+            raise MaterialCategoryNotFoundError(
+                f"Material category '{category_id}' was not found."
+            )
+
+        material_ids = list(
+            (
+                await self.repo.session.execute(
+                    select(Material.id).where(
+                        Material.organization_id == organization_id,
+                        Material.category_id == category_id,
+                    )
+                )
+            ).scalars().all()
+        )
+        await cascade_delete_materials(self.repo.session, organization_id, material_ids)
+
+        category_name = category.name
+        await self.repo.delete(category)
+        await self.repo.session.commit()
+        logger.info(
+            "Material category deleted",
+            category_id=str(category_id),
+            category_name=category_name,
+            organization_id=str(organization_id),
+            actor_user_id=str(actor_user_id),
+        )

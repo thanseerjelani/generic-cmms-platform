@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
+import openpyxl
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -69,6 +71,8 @@ from app.modules.inventory.validators import (
 MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_IMPORT_ROWS = 500
 MAX_EXPORT_ROWS = 5000
+MAX_CATEGORY_NAME_LENGTH = 120
+PENDING_CATEGORY_ID = UUID(int=0)
 
 IMPORT_TEMPLATE_HEADERS: tuple[str, ...] = (
     "material_code",
@@ -155,6 +159,88 @@ def _looks_numeric(text_val: str) -> bool:
         return False
 
 
+def _import_file_kind(file_name: str, data: bytes) -> str | None:
+    lower_name = file_name.lower()
+    if lower_name.endswith(".xlsx") or data.startswith(b"PK\x03\x04"):
+        return "xlsx"
+    if lower_name.endswith(".csv"):
+        return "csv"
+    return None
+
+
+def _cell_to_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    if isinstance(value, float):
+        if value.is_integer():
+            return str(int(value))
+        return format(Decimal(str(value)), "f")
+    return str(value).strip()
+
+
+def _parse_csv_rows(data: bytes) -> tuple[list[str] | None, list[dict[str, str]], list[str]]:
+    try:
+        decoded = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None, [], ["CSV file must be UTF-8 encoded."]
+
+    reader = csv.DictReader(io.StringIO(decoded))
+    raw_headers = reader.fieldnames
+    if not raw_headers:
+        return None, [], ["CSV header row is missing."]
+
+    rows: list[dict[str, str]] = []
+    for raw_row in reader:
+        rows.append(
+            {
+                (k.strip().lower() if k is not None else ""): (v.strip() if v is not None else "")
+                for k, v in raw_row.items()
+            }
+        )
+    return [h for h in raw_headers if h is not None], rows, []
+
+
+def _parse_xlsx_rows(data: bytes) -> tuple[list[str] | None, list[dict[str, str]], list[str]]:
+    try:
+        workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception:
+        return None, [], ["Excel file could not be read. Save it as .xlsx and try again."]
+
+    try:
+        sheet = workbook.active
+        if sheet is None:
+            return None, [], ["Excel file does not contain a worksheet."]
+
+        header_row = next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), None)
+        if header_row is None or not any(cell is not None and str(cell).strip() for cell in header_row):
+            return None, [], ["Excel header row is missing."]
+
+        headers = [_cell_to_text(cell) for cell in header_row]
+        rows: list[dict[str, str]] = []
+        for raw_row in sheet.iter_rows(min_row=2, values_only=True):
+            if raw_row is None or not any(cell is not None and str(cell).strip() for cell in raw_row):
+                continue
+            row: dict[str, str] = {}
+            for index, header in enumerate(headers):
+                key = header.strip().lower()
+                if not key:
+                    continue
+                value = raw_row[index] if index < len(raw_row) else None
+                row[key] = _cell_to_text(value)
+            rows.append(row)
+        return headers, rows, []
+    finally:
+        workbook.close()
+
+
 def _parse_bool(raw: str | None, *, default: bool, field_label: str) -> bool:
     if raw is None or not raw.strip():
         return default
@@ -183,7 +269,8 @@ class _ValidatedImportRow:
         *,
         row_number: int,
         payload: MaterialCreateRequest,
-        category_id: UUID,
+        category_id: UUID | None,
+        category_name: str,
         uom: UnitOfMeasure,
         weight_uom: UnitOfMeasure,
         opening_qty: Decimal,
@@ -196,6 +283,7 @@ class _ValidatedImportRow:
         self.row_number = row_number
         self.payload = payload
         self.category_id = category_id
+        self.category_name = category_name
         self.uom = uom
         self.weight_uom = weight_uom
         self.opening_qty = opening_qty
@@ -448,12 +536,15 @@ class MaterialExportImportService:
         data: bytes,
     ) -> tuple[BulkMaterialValidationResponse, list[_ValidatedImportRow]]:
         file_errors: list[str] = []
-        if not file_name.lower().endswith(".csv"):
-            file_errors.append("Only .csv files are supported for bulk Material upload.")
+        file_kind = _import_file_kind(file_name, data)
+        if file_kind is None:
+            file_errors.append(
+                "Only .csv and .xlsx files are supported for bulk Material upload."
+            )
         if not data:
-            file_errors.append("Uploaded CSV file is empty.")
+            file_errors.append("Uploaded file is empty.")
         elif len(data) > MAX_IMPORT_FILE_BYTES:
-            file_errors.append("CSV file exceeds the maximum allowed size of 5 MB.")
+            file_errors.append("File exceeds the maximum allowed size of 5 MB.")
 
         if file_errors:
             return (
@@ -468,23 +559,22 @@ class MaterialExportImportService:
                 [],
             )
 
-        try:
-            decoded = data.decode("utf-8-sig")
-        except UnicodeDecodeError:
+        if file_kind == "xlsx":
+            raw_headers, raw_rows, parse_errors = _parse_xlsx_rows(data)
+        else:
+            raw_headers, raw_rows, parse_errors = _parse_csv_rows(data)
+        if parse_errors:
             return (
                 BulkMaterialValidationResponse(
                     total_rows=0,
                     valid_rows=0,
                     invalid_rows=0,
                     can_commit=False,
-                    file_errors=["CSV file must be UTF-8 encoded."],
+                    file_errors=parse_errors,
                     rows=[],
                 ),
                 [],
             )
-
-        reader = csv.DictReader(io.StringIO(decoded))
-        raw_headers = reader.fieldnames
         if not raw_headers:
             return (
                 BulkMaterialValidationResponse(
@@ -492,7 +582,7 @@ class MaterialExportImportService:
                     valid_rows=0,
                     invalid_rows=0,
                     can_commit=False,
-                    file_errors=["CSV header row is missing."],
+                    file_errors=["Header row is missing."],
                     rows=[],
                 ),
                 [],
@@ -511,7 +601,7 @@ class MaterialExportImportService:
 
         for req_col in ("material_name", "category_name"):
             if req_col not in normalized_headers:
-                file_errors.append(f"Required column '{req_col}' is missing from CSV header.")
+                file_errors.append(f"Required column '{req_col}' is missing from the header.")
 
         if file_errors:
             return (
@@ -526,7 +616,6 @@ class MaterialExportImportService:
                 [],
             )
 
-        raw_rows = list(reader)
         if not raw_rows:
             return (
                 BulkMaterialValidationResponse(
@@ -534,7 +623,7 @@ class MaterialExportImportService:
                     valid_rows=0,
                     invalid_rows=0,
                     can_commit=False,
-                    file_errors=["CSV contains no data rows to import."],
+                    file_errors=["File contains no data rows to import."],
                     rows=[],
                 ),
                 [],
@@ -547,7 +636,7 @@ class MaterialExportImportService:
                     invalid_rows=len(raw_rows),
                     can_commit=False,
                     file_errors=[
-                        f"CSV contains {len(raw_rows)} rows, exceeding the maximum limit of "
+                        f"File contains {len(raw_rows)} rows, exceeding the maximum limit of "
                         f"{MAX_IMPORT_ROWS} rows per upload."
                     ],
                     rows=[],
@@ -578,7 +667,7 @@ class MaterialExportImportService:
 
         for idx, raw_row in enumerate(raw_rows, start=2):
             row = {
-                (k.strip().lower() if k is not None else ""): (v.strip() if v is not None else "")
+                (k.strip().lower() if k is not None else ""): (v.strip() if isinstance(v, str) else _cell_to_text(v))
                 for k, v in raw_row.items()
             }
             row_errors: list[str] = []
@@ -600,15 +689,15 @@ class MaterialExportImportService:
             ).upper()
             opening_raw = row.get("opening_stock_quantity") or "0"
 
-            # 1. Category lookup
+            # 1. Category lookup (case-insensitive). Missing names are created on commit.
             cat_obj = categories_by_norm.get(cat_name.lower()) if cat_name else None
             if not cat_name:
                 row_errors.append("category_name is required.")
-            elif cat_obj is None:
+            elif len(cat_name) > MAX_CATEGORY_NAME_LENGTH:
                 row_errors.append(
-                    f"Category '{cat_name}' does not exist in this organization."
+                    f"category_name must not exceed {MAX_CATEGORY_NAME_LENGTH} characters."
                 )
-            elif not cat_obj.is_active:
+            elif cat_obj is not None and not cat_obj.is_active:
                 row_errors.append(f"Category '{cat_obj.name}' is inactive.")
 
             # 2. UOM lookups
@@ -677,7 +766,7 @@ class MaterialExportImportService:
                     row_errors.append(str(exc))
 
             # 4. Schema + UOM precision + Stock Policy validation
-            if not row_errors and cat_obj and uom_obj and weight_uom_obj:
+            if not row_errors and cat_name and uom_obj and weight_uom_obj:
                 try:
                     raw_opening = parsed.get("opening_stock_quantity")
                     opening_dec = (
@@ -688,7 +777,7 @@ class MaterialExportImportService:
                         material_name=mat_name or "",
                         description=row.get("description") or None,
                         inventory_type=inv_type,
-                        category_id=cat_obj.id,
+                        category_id=cat_obj.id if cat_obj is not None else PENDING_CATEGORY_ID,
                         material_type=mat_type,
                         unit_of_measure_id=uom_obj.id,
                         weight=parsed.get("weight"),
@@ -732,7 +821,8 @@ class MaterialExportImportService:
                         _ValidatedImportRow(
                             row_number=idx,
                             payload=req_payload,
-                            category_id=cat_obj.id,
+                            category_id=cat_obj.id if cat_obj is not None else None,
+                            category_name=cat_name,
                             uom=uom_obj,
                             weight_uom=weight_uom_obj,
                             opening_qty=opening_qty,
@@ -794,6 +884,70 @@ class MaterialExportImportService:
         )
         return summary
 
+    async def _ensure_import_categories(
+        self,
+        organization_id: UUID,
+        actor_user_id: UUID,
+        validated_rows: list[_ValidatedImportRow],
+        now: datetime,
+    ) -> None:
+        """Create missing categories and bind every import row to a case-insensitive match."""
+        cat_rows = (
+            await self.session.execute(
+                select(MaterialCategory).where(
+                    MaterialCategory.organization_id == organization_id
+                )
+            )
+        ).scalars().all()
+        categories_by_norm = {c.name.strip().lower(): c for c in cat_rows}
+
+        pending_names: dict[str, str] = {}
+        for item in validated_rows:
+            norm = item.category_name.strip().lower()
+            if item.category_id is None and norm not in categories_by_norm:
+                pending_names.setdefault(norm, item.category_name.strip())
+
+        for norm, display_name in pending_names.items():
+            category = MaterialCategory(
+                organization_id=organization_id,
+                name=display_name,
+                is_active=True,
+                created_by_user_id=actor_user_id,
+                updated_by_user_id=actor_user_id,
+                created_at=now,
+                updated_at=now,
+            )
+            try:
+                async with self.session.begin_nested():
+                    self.session.add(category)
+                    await self.session.flush()
+            except IntegrityError:
+                existing = (
+                    await self.session.execute(
+                        select(MaterialCategory).where(
+                            MaterialCategory.organization_id == organization_id,
+                            func.lower(func.btrim(MaterialCategory.name)) == norm,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if existing is None:
+                    raise ValidationError(
+                        f"Category '{display_name}' could not be created. Re-validate the file and try again."
+                    )
+                categories_by_norm[norm] = existing
+                continue
+            categories_by_norm[norm] = category
+
+        for item in validated_rows:
+            matched = categories_by_norm.get(item.category_name.strip().lower())
+            if matched is None:
+                raise ValidationError(
+                    f"Category '{item.category_name}' could not be resolved for import."
+                )
+            if not matched.is_active:
+                raise ValidationError(f"Category '{matched.name}' is inactive.")
+            item.category_id = matched.id
+
     async def commit_bulk_csv(
         self,
         organization_id: UUID,
@@ -815,7 +969,14 @@ class MaterialExportImportService:
         created_items: list[BulkMaterialCreatedItem] = []
         now = datetime.now(timezone.utc)
         try:
+            await self._ensure_import_categories(
+                organization_id, actor_user_id, validated_rows, now
+            )
             for item in validated_rows:
+                if item.category_id is None:
+                    raise ValidationError(
+                        f"Category '{item.category_name}' could not be resolved for import."
+                    )
                 mat_code = item.payload.material_code or await generate_material_code(self.session)
                 mat = Material(
                     material_code=mat_code,

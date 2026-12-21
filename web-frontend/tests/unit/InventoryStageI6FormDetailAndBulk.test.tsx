@@ -322,13 +322,64 @@ describe('Parts Inventory Stage I-6: Create/Edit Form, Details Tabs & Bulk Uploa
     });
   });
 
-  it('enforces Edit Material restrictions: read-only Material Code and no opening stock input', async () => {
+  it('enforces Edit Material restrictions: read-only Material Code and editable stock quantity', async () => {
     renderRoute('/inventory/mat-1/edit', <MaterialEditPage />, '/inventory/:materialId/edit');
 
     const readonlyCode = await screen.findByTestId('material-code-readonly');
     expect(readonlyCode).toHaveValue('MAT-000042');
     expect(readonlyCode).toBeDisabled();
-    expect(screen.queryByTestId('input-opening-stock')).not.toBeInTheDocument();
+    const qtyInput = screen.getByTestId('input-opening-stock');
+    expect(qtyInput).toBeInTheDocument();
+    expect(qtyInput).toHaveValue('15');
+    expect(qtyInput).not.toBeDisabled();
+
+    vi.mocked(inventoryApi.updateMaterial).mockResolvedValue(MOCK_DETAIL);
+    vi.mocked(inventoryApi.replaceCompatibleAssets).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(inventoryApi.adjustStock).mockResolvedValue({
+      transaction: {
+        id: 'tx-adj',
+        transaction_number: 'INVTX-000099',
+        organization_id: 'org-1',
+        material_id: 'mat-1',
+        transaction_type: 'ADJUSTMENT',
+        adjustment_direction: 'INCREASE',
+        quantity: '5',
+        quantity_delta: '5',
+        balance_after: '20',
+        unit_of_measure: MOCK_DETAIL.unit_of_measure,
+        reason_code: 'ADJUSTMENT',
+        reason_text: 'Quantity updated from material edit',
+        reference_text: null,
+        idempotency_key: null,
+        created_by_user_id: 'usr-admin',
+        created_at: '2026-12-03T10:00:00Z',
+      },
+      stock_balance: { ...MOCK_DETAIL.stock_balance, on_hand_quantity: '20', version: 2 },
+      stock_status: MOCK_DETAIL.stock_status,
+      idempotent_replay: false,
+    });
+
+    fireEvent.change(qtyInput, { target: { value: '20' } });
+    fireEvent.click(screen.getByTestId('material-form-submit-btn'));
+    await waitFor(() => {
+      expect(inventoryApi.adjustStock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          material_id: 'mat-1',
+          adjustment_direction: 'INCREASE',
+          quantity: '5',
+        })
+      );
+    });
+    expect(await screen.findByTestId('inventory-list-stub')).toBeInTheDocument();
+  });
+
+  it('returns to the catalogue when leaving the edit page', async () => {
+    renderRoute('/inventory/mat-1/edit', <MaterialEditPage />, '/inventory/:materialId/edit');
+
+    const backBtn = await screen.findByTestId('back-to-inventory-btn');
+    expect(backBtn).toHaveTextContent('Back to Parts Inventory');
+    fireEvent.click(backBtn);
+    expect(await screen.findByTestId('inventory-list-stub')).toBeInTheDocument();
   });
 
   it('supports Material Details tabs: Stock actions, Transactions, Compatible Assets, Documents, and History', async () => {
@@ -608,5 +659,23 @@ describe('Parts Inventory Stage I-6: Create/Edit Form, Details Tabs & Bulk Uploa
 
     URL.createObjectURL = origCreateObjectURL;
     URL.revokeObjectURL = origRevokeObjectURL;
+  });
+
+  it('accepts Excel workbooks for bulk Material upload', async () => {
+    renderRoute('/inventory/import', <MaterialImportPage />, '/inventory/import');
+
+    const xlsxFile = new File(['fake-xlsx'], 'materials.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    fireEvent.change(screen.getByTestId('bulk-csv-file-input'), { target: { files: [xlsxFile] } });
+
+    expect(screen.getByTestId('selected-csv-summary')).toHaveTextContent('materials.xlsx');
+    expect(screen.queryByText(/Only \.csv and \.xlsx files are supported/i)).not.toBeInTheDocument();
+
+    const badFile = new File(['not-a-sheet'], 'materials.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByTestId('bulk-csv-file-input'), { target: { files: [badFile] } });
+    expect(
+      screen.getByText('Only .csv and .xlsx files are supported for bulk Material upload.')
+    ).toBeInTheDocument();
   });
 });

@@ -16,8 +16,27 @@ vi.mock('@/lib/api/inventory.api', () => ({
     approveStockRequest: vi.fn(),
     rejectStockRequest: vi.fn(),
     returnStockRequest: vi.fn(),
+    collectStockRequest: vi.fn(),
+    reportToolIssue: vi.fn(),
+    listToolIssues: vi.fn(),
+    acceptToolIssue: vi.fn(),
+    rejectToolIssue: vi.fn(),
     listCategories: vi.fn(),
-    getSummary: vi.fn(),
+    getSummary: vi.fn().mockResolvedValue({
+      total_materials: 2,
+      active_materials: 2,
+      inactive_materials: 0,
+      critical_materials: 0,
+      hazardous_materials: 0,
+      total_categories: 1,
+      active_categories: 1,
+      inactive_categories: 0,
+      out_of_stock_materials: 1,
+      low_stock_materials: 0,
+      below_minimum_materials: 0,
+      over_maximum_materials: 0,
+      healthy_materials: 1,
+    }),
     exportMaterialsCsv: vi.fn(),
   },
 }));
@@ -119,6 +138,12 @@ describe('Technician inventory request catalogue', () => {
         },
       ],
       total: 1,
+      page: 1,
+      page_size: 200,
+    });
+    vi.mocked(inventoryApi.listToolIssues).mockResolvedValue({
+      items: [],
+      total: 0,
       page: 1,
       page_size: 200,
     });
@@ -226,6 +251,20 @@ describe('Technician inventory request catalogue', () => {
     expect(screen.getByText('ID Code')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Request Angle Plate unavailable' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Request Master Cylinder' })).toBeEnabled();
+
+    const requestCard = screen.getByTestId('technician-inventory-request-table');
+    expect(requestCard).toContainElement(screen.getByTestId('technician-inventory-table-scroll'));
+    expect(requestCard).toContainElement(screen.getByTestId('inventory-pagination-bar'));
+    expect(screen.getByTestId('technician-inventory-table-scroll').className).toContain('max-h-[500px]');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Item Description' }));
+    const requestRows = screen.getAllByTestId(/technician-request-row-/);
+    expect(requestRows[0]).toHaveAttribute('data-testid', 'technician-request-row-AP-0');
+    fireEvent.click(screen.getByRole('button', { name: 'Item Description' }));
+    expect(screen.getAllByTestId(/technician-request-row-/)[0]).toHaveAttribute(
+      'data-testid',
+      'technician-request-row-AM410601'
+    );
   });
 
   it('submits a technician quantity request without changing stock until approval', async () => {
@@ -307,6 +346,236 @@ describe('Technician inventory request catalogue', () => {
     expect(screen.getByTestId('return-tool-req-accepted')).toBeEnabled();
     expect(screen.getByText('Accepted')).toBeInTheDocument();
     expect(screen.getAllByText('Pending').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('kpi-total-requested')).toHaveTextContent('2');
+    expect(screen.getByTestId('kpi-total-collected')).toHaveTextContent('1');
+    expect(screen.getByTestId('kpi-to-return')).toHaveTextContent('1');
+    expect(screen.getByTestId('kpi-yet-to-collect')).toHaveTextContent('0');
+    expect(screen.getByTestId('report-issue-req-accepted')).toBeEnabled();
+    expect(screen.getByTestId('report-issue-req-pending')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Range' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Request tools from the catalogue/i)
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('return-status-filter'), { target: { value: 'PENDING' } });
+    expect(screen.getByTestId('return-row-req-pending')).toBeInTheDocument();
+    expect(screen.queryByTestId('return-row-req-accepted')).not.toBeInTheDocument();
+  });
+
+  it('lets a technician return again while collection is still pending', async () => {
+    vi.mocked(inventoryApi.listStockRequests).mockResolvedValue({
+      items: [
+        {
+          id: 'req-partial',
+          organization_id: 'org-1',
+          material_id: 'mat-one',
+          material_code: 'AM410601',
+          material_name: 'Master Cylinder',
+          dimensions: 'Ø 40 × 80',
+          purpose_of_use: 'Cutting',
+          requested_by_user_id: 'usr-tech',
+          requested_by_name: 'Plant Technician',
+          quantity: '3',
+          returned_quantity: '1',
+          collected_quantity: '0',
+          pending_return_quantity: '1',
+          remaining_quantity: '2',
+          status: 'APPROVED',
+          reviewed_by_user_id: 'usr-admin',
+          reviewed_by_name: 'Plant Admin',
+          review_note: null,
+          created_at: '2026-12-14T10:00:00Z',
+          reviewed_at: '2026-12-14T10:05:00Z',
+          available_quantity: '7',
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 200,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('inventory-tab-return'));
+    expect(await screen.findByTestId('return-tool-req-partial')).toBeEnabled();
+    expect(screen.getByTestId('kpi-to-return')).toHaveTextContent('2');
+    expect(screen.getByTestId('kpi-yet-to-collect')).toHaveTextContent('1');
+    fireEvent.click(screen.getByTestId('return-tool-req-partial'));
+    expect(screen.getByTestId('return-tool-remaining')).toHaveTextContent(
+      'Remaining quantity: 2. You cannot return more than this.'
+    );
+  });
+
+  it('opens Report Issue modal and shows Custom Category when Other is selected', async () => {
+    vi.mocked(inventoryApi.reportToolIssue).mockResolvedValue({
+      id: 'issue-1',
+      organization_id: 'org-1',
+      stock_request_id: 'req-accepted',
+      material_id: 'mat-zero',
+      material_code: 'AP-0',
+      material_name: 'Angle Plate',
+      quantity: '1',
+      category: 'Other',
+      custom_category: 'Bent tip',
+      category_label: 'Bent tip',
+      description: null,
+      status: 'PENDING',
+      reported_by_user_id: 'usr-tech',
+      reported_by_name: 'Plant Technician',
+      reviewed_by_user_id: null,
+      reviewed_by_name: null,
+      review_note: null,
+      created_at: '2026-12-15T10:00:00Z',
+      reviewed_at: null,
+      attachments: [],
+    });
+    vi.mocked(inventoryApi.listToolIssues).mockResolvedValue({
+      items: [
+        {
+          id: 'issue-1',
+          organization_id: 'org-1',
+          stock_request_id: 'req-accepted',
+          material_id: 'mat-zero',
+          material_code: 'AP-0',
+          material_name: 'Angle Plate',
+          quantity: '1',
+          category: 'Other',
+          custom_category: 'Bent tip',
+          category_label: 'Bent tip',
+          description: null,
+          status: 'PENDING',
+          reported_by_user_id: 'usr-tech',
+          reported_by_name: 'Plant Technician',
+          reviewed_by_user_id: null,
+          reviewed_by_name: null,
+          review_note: null,
+          created_at: '2026-12-15T10:00:00Z',
+          reviewed_at: null,
+          attachments: [],
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 200,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('inventory-tab-return'));
+    fireEvent.click(await screen.findByTestId('report-issue-req-accepted'));
+    expect(screen.getByTestId('report-issue-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('report-issue-tool-name')).toHaveValue('Angle Plate');
+    expect(screen.queryByTestId('report-issue-custom-category')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('report-issue-category'), {
+      target: { value: 'Other' },
+    });
+    expect(screen.getByTestId('report-issue-custom-category')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('report-issue-quantity'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('report-issue-custom-category'), {
+      target: { value: 'Bent tip' },
+    });
+    expect(screen.getByTestId('report-issue-submit')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('report-issue-submit'));
+
+    await waitFor(() => {
+      expect(inventoryApi.reportToolIssue).toHaveBeenCalledWith(
+        'req-accepted',
+        expect.objectContaining({
+          quantity: 1,
+          category: 'Other',
+          customCategory: 'Bent tip',
+        })
+      );
+    });
+    expect(await screen.findByTestId('tool-issues-tab')).toBeInTheDocument();
+    expect(screen.getByText('Bent tip')).toBeInTheDocument();
+  });
+
+  it('opens the return modal and submits quantity without restoring stock immediately', async () => {
+    let submitted = false;
+    vi.mocked(inventoryApi.listStockRequests).mockImplementation(async () => ({
+      items: [
+        {
+          id: 'req-accepted',
+          organization_id: 'org-1',
+          material_id: 'mat-zero',
+          material_code: 'AP-0',
+          material_name: 'Angle Plate',
+          dimensions: null,
+          purpose_of_use: 'Drawing Verification',
+          requested_by_user_id: 'usr-tech',
+          requested_by_name: 'Plant Technician',
+          quantity: '1',
+          returned_quantity: submitted ? '1' : '0',
+          collected_quantity: '0',
+          pending_return_quantity: submitted ? '1' : '0',
+          remaining_quantity: submitted ? '0' : '1',
+          status: 'APPROVED',
+          reviewed_by_user_id: 'usr-admin',
+          reviewed_by_name: 'Plant Admin',
+          review_note: null,
+          returned_at: submitted ? '2026-12-14T17:06:25Z' : null,
+          created_at: '2026-12-14T09:00:00Z',
+          reviewed_at: '2026-12-14T09:30:00Z',
+          available_quantity: '0',
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 200,
+    }));
+    vi.mocked(inventoryApi.returnStockRequest).mockImplementation(async () => {
+      submitted = true;
+      return {
+      id: 'req-accepted',
+      organization_id: 'org-1',
+      material_id: 'mat-zero',
+      material_code: 'AP-0',
+      material_name: 'Angle Plate',
+      dimensions: null,
+      requested_by_user_id: 'usr-tech',
+      requested_by_name: 'Plant Technician',
+      quantity: '1',
+      returned_quantity: '1',
+      collected_quantity: '0',
+      pending_return_quantity: '1',
+      remaining_quantity: '0',
+      status: 'APPROVED',
+      reviewed_by_user_id: 'usr-admin',
+      reviewed_by_name: 'Plant Admin',
+      review_note: null,
+      created_at: '2026-12-14T09:00:00Z',
+      reviewed_at: '2026-12-14T09:30:00Z',
+      available_quantity: '0',
+      };
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('inventory-tab-return'));
+    fireEvent.click(await screen.findByTestId('return-tool-req-accepted'));
+    expect(screen.getByTestId('return-tool-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('return-tool-name')).toHaveValue('Angle Plate');
+    expect(screen.getByTestId('return-tool-remaining')).toHaveTextContent(
+      'Remaining quantity: 1. You cannot return more than this.'
+    );
+    fireEvent.change(screen.getByTestId('return-tool-quantity'), { target: { value: '2' } });
+    expect(screen.getByTestId('return-tool-submit')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('return-tool-quantity'), { target: { value: '1' } });
+    fireEvent.change(screen.getByTestId('return-tool-remarks'), { target: { value: 'Job finished' } });
+    fireEvent.click(screen.getByTestId('return-tool-submit'));
+    await waitFor(() => {
+      expect(inventoryApi.returnStockRequest).toHaveBeenCalledWith('req-accepted', {
+        quantity: 1,
+        remarks: 'Job finished',
+      });
+    });
+    expect(await screen.findByTestId('tool-return-status-tab')).toBeInTheDocument();
+    expect(await screen.findByTestId('tool-return-status-req-accepted')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-return-status-label-req-accepted')).toHaveTextContent('PENDING');
+    expect(screen.getByTestId('inventory-tab-count-return-status')).toHaveTextContent('1');
+    const statusCard = screen.getByTestId('tool-return-status-tab');
+    expect(statusCard).toContainElement(screen.getByTestId('tool-return-status-scroll'));
+    expect(statusCard).toContainElement(screen.getByTestId('inventory-pagination-bar'));
+    expect(screen.getByRole('button', { name: 'Tool Name' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Range' })).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('tool-return-status-req-accepted')).toHaveLength(1);
   });
 });
 
@@ -337,6 +606,12 @@ describe('Admin inventory request approval', () => {
       page_size: 10,
     });
     vi.mocked(inventoryApi.listCategories).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 200,
+    });
+    vi.mocked(inventoryApi.listToolIssues).mockResolvedValue({
       items: [],
       total: 0,
       page: 1,
@@ -397,6 +672,12 @@ describe('Admin inventory request approval', () => {
     expect(await screen.findByRole('button', { name: 'Qty' })).toBeInTheDocument();
     expect(screen.getByTestId('material-qty-AM410601')).toHaveTextContent('10');
     expect(screen.getByTestId('material-qty-AP-0')).toHaveTextContent('0');
+    const catalogueCard = screen.getByTestId('inventory-list-table');
+    expect(catalogueCard).toContainElement(screen.getByTestId('inventory-table-scroll'));
+    expect(catalogueCard).toContainElement(screen.getByTestId('inventory-pagination-bar'));
+    expect(screen.getByTestId('inventory-table-scroll').className).toContain('max-h-[500px]');
+    fireEvent.click(screen.getByRole('button', { name: 'Material Name' }));
+    expect(screen.getAllByTestId(/material-row-/)[0]).toHaveAttribute('data-testid', 'material-row-AP-0');
     expect(screen.queryByTestId('requested-tools-tab')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('inventory-tab-requested'));
     expect(await screen.findByTestId('requested-tools-tab')).toBeInTheDocument();
@@ -440,6 +721,80 @@ describe('Admin inventory request approval', () => {
     fireEvent.click(screen.getByTestId('reject-remarks-submit'));
     await waitFor(() => {
       expect(inventoryApi.rejectStockRequest).toHaveBeenCalledWith('req-1', 'Wrong size');
+    });
+  });
+
+  it('shows Collect only after a technician return and restores stock after confirmation', async () => {
+    vi.mocked(inventoryApi.listStockRequests).mockResolvedValue({
+      items: [
+        {
+          id: 'req-return',
+          organization_id: 'org-1',
+          material_id: 'mat-one',
+          material_code: 'AM410601',
+          material_name: 'Master Cylinder',
+          dimensions: 'Ø 40 × 80',
+          requested_by_user_id: 'usr-tech',
+          requested_by_name: 'Plant Technician',
+          quantity: '5',
+          returned_quantity: '3',
+          collected_quantity: '0',
+          pending_return_quantity: '3',
+          remaining_quantity: '2',
+          status: 'APPROVED',
+          reviewed_by_user_id: 'usr-admin',
+          reviewed_by_name: 'Plant Admin',
+          review_note: null,
+          return_note: 'Partial return',
+          returned_by_name: 'Plant Technician',
+          returned_at: '2026-12-14T12:00:00Z',
+          collected_by_name: null,
+          collected_at: null,
+          created_at: '2026-12-14T10:00:00Z',
+          reviewed_at: '2026-12-14T10:05:00Z',
+          available_quantity: '5',
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 100,
+    });
+    vi.mocked(inventoryApi.collectStockRequest).mockResolvedValue({
+      id: 'req-return',
+      organization_id: 'org-1',
+      material_id: 'mat-one',
+      material_code: 'AM410601',
+      material_name: 'Master Cylinder',
+      dimensions: 'Ø 40 × 80',
+      requested_by_user_id: 'usr-tech',
+      requested_by_name: 'Plant Technician',
+      quantity: '5',
+      returned_quantity: '3',
+      collected_quantity: '3',
+      pending_return_quantity: '0',
+      remaining_quantity: '2',
+      status: 'APPROVED',
+      reviewed_by_user_id: 'usr-admin',
+      reviewed_by_name: 'Plant Admin',
+      review_note: null,
+      created_at: '2026-12-14T10:00:00Z',
+      reviewed_at: '2026-12-14T10:05:00Z',
+      available_quantity: '8',
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('inventory-tab-requested'));
+    fireEvent.click(await screen.findByTestId('inventory-tab-returns'));
+    expect(screen.getByTestId('inventory-tab-count-returns')).toHaveTextContent('1');
+    expect(await screen.findByTestId('collect-request-req-return')).toBeInTheDocument();
+    const requestsCard = screen.getByTestId('requested-tools-tab');
+    expect(requestsCard).toContainElement(screen.getByTestId('inventory-requests-table-scroll'));
+    expect(requestsCard).toContainElement(screen.getByTestId('inventory-pagination-bar'));
+    expect(screen.getByRole('button', { name: 'Tool Name' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('collect-request-req-return'));
+    expect(inventoryApi.collectStockRequest).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('confirm-collect-submit'));
+    await waitFor(() => {
+      expect(inventoryApi.collectStockRequest).toHaveBeenCalledWith('req-return');
     });
   });
 });

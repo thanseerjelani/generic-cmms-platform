@@ -6,6 +6,7 @@ import type {
   CategoryListParams,
   MaterialListParams,
   StockRequestListParams,
+  ToolIssueListParams,
 } from '@/features/inventory/types/inventory.types';
 
 export const inventoryKeys = {
@@ -41,4 +42,8 @@ export const inventoryKeys = {
   stockRequests: () => [...inventoryKeys.all, 'stock-requests'] as const,
   stockRequestList: (params: StockRequestListParams = {}) =>
     [...inventoryKeys.stockRequests(), params] as const,
+
+  toolIssues: () => [...inventoryKeys.all, 'tool-issues'] as const,
+  toolIssueList: (params: ToolIssueListParams = {}) =>
+    [...inventoryKeys.toolIssues(), params] as const,
 };

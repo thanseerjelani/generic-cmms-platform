@@ -1,6 +1,6 @@
 /**
- * MaterialImportPage — 3-step all-or-nothing Bulk Material CSV Upload wizard (/inventory/import).
- * 1. Select & Upload (template download + client-side .csv / 5 MB validation)
+ * MaterialImportPage — 3-step all-or-nothing Bulk Material Upload wizard (/inventory/import).
+ * 1. Select & Upload (template download + client-side .csv/.xlsx / 5 MB validation)
  * 2. Dry-Run Validation (valid/invalid counts, file & row diagnostics, blocks commit on errors)
  * 3. Atomic Commit (explicit ConfirmDialog -> all-or-nothing persistence + generated MAT codes)
  */
@@ -35,7 +35,12 @@ import type {
   BulkMaterialValidationResponse,
 } from '@/features/inventory/types/inventory.types';
 
-const MAX_CSV_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+function isSupportedImportFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return name.endsWith('.csv') || name.endsWith('.xlsx');
+}
 
 export function MaterialImportPage() {
   const navigate = useNavigate();
@@ -76,18 +81,18 @@ export function MaterialImportPage() {
       setSelectedFile(null);
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setClientError('Only .csv files are supported for bulk Material upload.');
+    if (!isSupportedImportFile(file)) {
+      setClientError('Only .csv and .xlsx files are supported for bulk Material upload.');
       setSelectedFile(null);
       return;
     }
     if (file.size === 0) {
-      setClientError('The selected CSV file is empty.');
+      setClientError('The selected file is empty.');
       setSelectedFile(null);
       return;
     }
-    if (file.size > MAX_CSV_BYTES) {
-      setClientError('CSV file exceeds the 5 MB limit.');
+    if (file.size > MAX_IMPORT_BYTES) {
+      setClientError('File exceeds the 5 MB limit.');
       setSelectedFile(null);
       return;
     }
@@ -129,14 +134,14 @@ export function MaterialImportPage() {
         backLabel: 'Back to Parts Inventory',
         backTestId: 'back-to-inventory-from-import',
         title: 'Bulk Material Upload',
-        subtitle: 'Import multiple materials via CSV with dry-run validation and atomic commit',
+        subtitle: 'Import multiple materials via CSV or Excel with dry-run validation and atomic commit',
       }}
     >
       <div className="space-y-5">
         {/* 3-Step Indicator */}
         <ol className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-card p-4 shadow-card sm:grid-cols-3">
           {[
-            { num: 1, title: 'Select & Upload', desc: 'Template & CSV selection' },
+            { num: 1, title: 'Select & Upload', desc: 'Template & file selection' },
             { num: 2, title: 'Dry-Run Validation', desc: 'Row checks & error diagnostics' },
             { num: 3, title: 'Atomic Commit', desc: 'All-or-nothing creation' },
           ].map((s) => {
@@ -210,16 +215,16 @@ export function MaterialImportPage() {
                 <Upload className="h-6 w-6" />
               </div>
               <p className="text-sm font-medium text-foreground">
-                Select a CSV file to validate and import
+                Select a CSV or Excel file to validate and import
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Supported format: .csv · Maximum file size: 5 MB · Maximum rows: 500
+                Supported formats: .csv, .xlsx · Maximum file size: 5 MB · Maximum rows: 500
               </p>
 
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={(e) => handleFileSelected(e.target.files?.[0] ?? null)}
                 className="sr-only"
                 data-testid="bulk-csv-file-input"
@@ -232,7 +237,7 @@ export function MaterialImportPage() {
                 onClick={() => fileInputRef.current?.click()}
                 data-testid="browse-csv-btn"
               >
-                Choose CSV File
+                Choose CSV or Excel File
               </Button>
 
               {selectedFile && (
@@ -310,7 +315,7 @@ export function MaterialImportPage() {
             {!validation.can_commit && validation.file_errors.length === 0 && (
               <Alert type="warning" title="Fix errors before importing">
                 Bulk upload is strictly all-or-nothing. Correct the invalid row(s) below and
-                re-upload your CSV before committing.
+                re-upload your file before committing.
               </Alert>
             )}
 
@@ -447,7 +452,7 @@ export function MaterialImportPage() {
                   setCommitResult(null);
                 }}
               >
-                Upload Another CSV
+                Upload Another File
               </Button>
               <Button type="button" variant="primary" onClick={() => navigate('/inventory')}>
                 Return to Parts Inventory
