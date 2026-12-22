@@ -42,7 +42,7 @@ export const workOrdersApi = {
     if (params.sort_by) query.set('sort_by', params.sort_by);
     if (params.sort_dir) query.set('sort_dir', params.sort_dir);
     query.set('page', String(params.page ?? 1));
-    query.set('page_size', String(params.page_size ?? 25));
+    query.set('page_size', String(params.page_size ?? 10));
 
     const res = await apiClient.get<PaginatedWorkOrderListResponse>(
       `/work-orders?${query.toString()}`,

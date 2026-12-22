@@ -134,7 +134,7 @@ export function WorkOrdersPage() {
   const [sortBy, setSortBy] = useState<WorkOrderSortBy>('created_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
 
   const canReadAssets = permissions.includes('assets.read');
   const canReadUsers = permissions.includes('users.read');

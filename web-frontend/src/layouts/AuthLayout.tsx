@@ -103,7 +103,7 @@ export function AuthLayout({
               <span className="whitespace-nowrap">Engineered for Industrial Excellence.</span>
             </h1>
 
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-300 xl:text-lg">
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-300 xl:text-lg whitespace-nowrap">
               Bring maintenance, assets and operations together in one connected platform.
             </p>
           </div>

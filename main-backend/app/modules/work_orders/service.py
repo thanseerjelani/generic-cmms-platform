@@ -1288,7 +1288,7 @@ class WorkOrderService:
         ] = "due_at",
         sort_dir: Literal["asc", "desc"] = "asc",
         page: int = 1,
-        page_size: int = 25,
+        page_size: int = 10,
     ) -> PaginatedWorkOrderListResponse:
         """List Work Orders visible to the authenticated user."""
         if user.organization_id is None:
