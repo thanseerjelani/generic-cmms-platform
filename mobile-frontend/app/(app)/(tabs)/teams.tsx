@@ -1,18 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Badge } from '../../../src/components/ui/Badge';
 import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
+import { SearchInput } from '../../../src/components/ui/SearchInput';
 import { STRINGS } from '../../../src/constants/strings';
 import { THEME } from '../../../src/constants/theme';
 import { teamsApi } from '../../../src/features/teams/api/teams.api';
@@ -104,9 +105,7 @@ export default function TeamsTabScreen() {
           <View style={styles.cardTopRow}>
             <View style={styles.nameWithCode}>
               <Text style={styles.teamName}>{item.name}</Text>
-              <View style={styles.codePill}>
-                <Text style={styles.codeText}>{item.team_code}</Text>
-              </View>
+              <Badge label={item.team_code} tone="neutral" mono />
             </View>
             <View
               style={[
@@ -184,25 +183,10 @@ export default function TeamsTabScreen() {
                     <Text style={styles.memberName}>{member.full_name}</Text>
                     <Text style={styles.memberCode}>{member.user_code}</Text>
                   </View>
-                  <View
-                    style={[
-                      styles.roleTag,
-                      member.membership_role === 'LEAD'
-                        ? styles.roleLead
-                        : styles.roleMember,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.roleTagText,
-                        member.membership_role === 'LEAD'
-                          ? styles.roleLeadText
-                          : styles.roleMemberText,
-                      ]}
-                    >
-                      {getRoleLabel(member.membership_role)}
-                    </Text>
-                  </View>
+                  <Badge
+                    label={getRoleLabel(member.membership_role)}
+                    tone={member.membership_role === 'LEAD' ? 'warning' : 'primary'}
+                  />
                 </View>
               ))
             ) : (
@@ -227,13 +211,11 @@ export default function TeamsTabScreen() {
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={STRINGS.team.searchPlaceholder}
-          placeholderTextColor={THEME.colors.textMuted}
+        <SearchInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          clearButtonMode="while-editing"
+          placeholder={STRINGS.team.searchPlaceholder}
+          containerStyle={styles.searchCardInput}
         />
       </View>
 
@@ -310,15 +292,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.lg,
     paddingVertical: THEME.spacing.sm,
   },
-  searchInput: {
-    minHeight: THEME.dimensions.inputHeight,
+  searchCardInput: {
     backgroundColor: THEME.colors.card,
-    borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    paddingHorizontal: THEME.spacing.md,
-    fontSize: THEME.fontSize.base,
-    color: THEME.colors.textPrimary,
     ...THEME.shadows.card,
   },
 
@@ -357,20 +332,6 @@ const styles = StyleSheet.create({
     fontSize: THEME.fontSize.base,
     fontWeight: '700',
     color: THEME.colors.textPrimary,
-  },
-  codePill: {
-    backgroundColor: THEME.colors.neutralBadgeBg,
-    borderColor: THEME.colors.neutralBadgeBorder,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: THEME.borderRadius.xs,
-  },
-  codeText: {
-    fontSize: THEME.fontSize.xs,
-    fontWeight: '700',
-    color: THEME.colors.textSecondary,
-    fontFamily: 'monospace',
   },
   statusBadge: {
     flexDirection: 'row',
@@ -504,31 +465,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.textMuted,
     fontFamily: 'monospace',
     marginTop: 1,
-  },
-  roleTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: THEME.borderRadius.xs,
-  },
-  roleLead: {
-    backgroundColor: THEME.colors.warningBg,
-    borderColor: THEME.colors.warningBorder,
-    borderWidth: 1,
-  },
-  roleMember: {
-    backgroundColor: THEME.colors.primaryLight,
-    borderColor: THEME.colors.primaryBorder,
-    borderWidth: 1,
-  },
-  roleTagText: {
-    fontSize: THEME.fontSize.xs,
-    fontWeight: '700',
-  },
-  roleLeadText: {
-    color: THEME.colors.warningText,
-  },
-  roleMemberText: {
-    color: THEME.colors.primary,
   },
   noMembersText: {
     fontSize: THEME.fontSize.sm,

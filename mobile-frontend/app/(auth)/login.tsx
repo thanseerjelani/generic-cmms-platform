@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -23,7 +23,8 @@ import { Button } from '../../src/components/ui/Button';
 import { TextField } from '../../src/components/ui/TextField';
 import { type LoginFormData, loginSchema } from '../../src/features/auth/schemas/auth.schema';
 import { loginApi, getMeApi } from '../../src/features/auth/api/auth.api';
-import { saveAccessToken } from '../../src/lib/storage/secure-store';
+import { hasTechnicianMobileAccess } from '../../src/features/auth/utils/roleGuard';
+import { clearAuthTokens, saveAccessToken } from '../../src/lib/storage/secure-store';
 import { useAuthStore } from '../../src/store/auth.store';
 
 export default function LoginScreen() {
@@ -75,24 +76,16 @@ export default function LoginScreen() {
       // 2. Fetch authenticated user profile, roles, and permissions
       const meResp = await getMeApi(accessToken);
 
-      // 3. Role & Permission Verification for field operations
-      const isTechnician =
-        meResp.roles?.some(
-          (r) =>
-            r.code === 'TECHNICIAN' ||
-            r.code === 'OPERATOR_TECHNICIAN' ||
-            r.code === 'OPERATOR'
-        ) ||
-        meResp.effective_permissions?.includes('work_orders.execute') ||
-        meResp.effective_permissions?.includes('work_orders.read');
-
-      if (!isTechnician) {
-        setErrorMessage('This app is for technicians only. Please contact your admin.');
+      // 3. Strict role verification: allow TECHNICIAN role only
+      if (!hasTechnicianMobileAccess(meResp.roles)) {
+        await clearAuthTokens();
+        setErrorMessage('This app is for Technicians only. Please sign in with a Technician account.');
         return;
       }
 
       // Check account active status
       if (meResp.user.status !== 'ACTIVE') {
+        await clearAuthTokens();
         setErrorMessage('Your account is inactive. Please contact your supervisor.');
         return;
       }
@@ -170,7 +163,7 @@ export default function LoginScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <TextField
                     label="Work Email"
-                    placeholder="technician@plant.com"
+                    placeholder="email@gmail.com"
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoComplete="email"

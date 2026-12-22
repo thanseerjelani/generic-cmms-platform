@@ -5,8 +5,12 @@ export interface UserProfile {
   id: string;
   user_code: string;
   email: string;
-  first_name: string;
-  last_name: string;
+  full_name?: string;
+  preferred_display_name?: string | null;
+  first_name?: string;
+  last_name?: string;
+  mobile_number?: string | null;
+  employee_id?: string | null;
   status: string;
   organization_id?: string;
 }
@@ -30,7 +34,6 @@ interface AuthState {
     permissions?: string[]
   ) => void;
   clearSession: () => Promise<void>;
-  setLoading: (isLoading: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -60,5 +63,4 @@ export const useAuthStore = create<AuthState>((set) => ({
       isLoading: false,
     });
   },
-  setLoading: (isLoading) => set({ isLoading }),
 }));
