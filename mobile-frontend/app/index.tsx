@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 
 import { LoadingScreen } from '../src/components/feedback/LoadingScreen';
 import { getAccessToken, clearAuthTokens } from '../src/lib/storage/secure-store';
 import { getMeApi } from '../src/features/auth/api/auth.api';
+import { hasTechnicianMobileAccess } from '../src/features/auth/utils/roleGuard';
 import { useAuthStore } from '../src/store/auth.store';
 
 export default function IndexBootstrapRoute() {
@@ -29,15 +30,7 @@ export default function IndexBootstrapRoute() {
         // Verify token with backend
         const meResp = await getMeApi(token);
 
-        const isTechnician =
-          meResp.roles?.some(
-            (r) =>
-              r.code === 'TECHNICIAN' ||
-              r.code === 'OPERATOR_TECHNICIAN' ||
-              r.code === 'OPERATOR'
-          ) ||
-          meResp.effective_permissions?.includes('work_orders.execute') ||
-          meResp.effective_permissions?.includes('work_orders.read');
+        const isTechnician = hasTechnicianMobileAccess(meResp.roles);
 
         if (isTechnician && meResp.user.status === 'ACTIVE') {
           setSession(token, meResp.user, meResp.roles, meResp.effective_permissions);

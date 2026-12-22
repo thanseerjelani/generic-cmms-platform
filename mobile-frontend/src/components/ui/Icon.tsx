@@ -4,10 +4,11 @@ import { StyleSheet, View } from 'react-native';
 export type IconName =
   | 'clipboard'
   | 'alert'
-  | 'qr'
   | 'users'
-  | 'user'
-  | 'wrench'
+  | 'play'
+  | 'check'
+  | 'search'
+  | 'chevronDown'
   | 'chevronRight'
   | 'chevronLeft';
 
@@ -90,59 +91,6 @@ export const Icon: React.FC<IconProps> = ({
         </View>
       );
 
-    case 'qr':
-      return (
-        <View
-          style={[
-            styles.qrContainer,
-            { width: size, height: size, borderColor: color },
-          ]}
-        >
-          <View
-            style={[
-              styles.qrCorner,
-              {
-                width: size * 0.35,
-                height: size * 0.35,
-                borderColor: color,
-                top: 2,
-                left: 2,
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.qrCorner,
-              {
-                width: size * 0.35,
-                height: size * 0.35,
-                borderColor: color,
-                top: 2,
-                right: 2,
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.qrCorner,
-              {
-                width: size * 0.35,
-                height: size * 0.35,
-                borderColor: color,
-                bottom: 2,
-                left: 2,
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.qrCenterDot,
-              { width: 3, height: 3, backgroundColor: color },
-            ]}
-          />
-        </View>
-      );
-
     case 'users':
       return (
         <View style={[styles.usersWrap, { width: size, height: size }]}>
@@ -175,60 +123,6 @@ export const Icon: React.FC<IconProps> = ({
         </View>
       );
 
-    case 'user':
-      return (
-        <View style={[styles.userWrap, { width: size, height: size }]}>
-          <View
-            style={[
-              styles.userHead,
-              {
-                width: size * 0.45,
-                height: size * 0.45,
-                borderRadius: size * 0.23,
-                borderColor: color,
-                top: 2,
-                alignSelf: 'center',
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.userBody,
-              {
-                width: size * 0.75,
-                height: size * 0.38,
-                borderColor: color,
-                bottom: 2,
-                alignSelf: 'center',
-              },
-            ]}
-          />
-        </View>
-      );
-
-    case 'wrench':
-      return (
-        <View
-          style={[
-            styles.wrenchContainer,
-            { width: size, height: size, borderColor: color },
-          ]}
-        >
-          <View
-            style={[
-              styles.wrenchJaw,
-              { width: size * 0.6, height: size * 0.4, borderColor: color },
-            ]}
-          />
-          <View
-            style={[
-              styles.wrenchHandle,
-              { width: 3, height: size * 0.55, backgroundColor: color },
-            ]}
-          />
-        </View>
-      );
-
     case 'chevronRight':
       return (
         <View style={[styles.chevronWrap, { width: size, height: size }]}>
@@ -253,6 +147,97 @@ export const Icon: React.FC<IconProps> = ({
                 transform: [{ rotate: '-45deg' }, { translateY: size * 0.12 }],
               },
             ]}
+          />
+        </View>
+      );
+
+    case 'play':
+      return (
+        <View style={[styles.playWrap, { width: size, height: size }]}>
+          <View
+            style={{
+              width: 0,
+              height: 0,
+              marginLeft: 2,
+              borderTopWidth: size * 0.34,
+              borderBottomWidth: size * 0.34,
+              borderLeftWidth: size * 0.56,
+              borderTopColor: 'transparent',
+              borderBottomColor: 'transparent',
+              borderLeftColor: color,
+            }}
+          />
+        </View>
+      );
+
+    case 'check':
+      return (
+        <View
+          style={[
+            styles.checkCircle,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              borderColor: color,
+            },
+          ]}
+        >
+          <View
+            style={{
+              width: size * 0.45,
+              height: size * 0.25,
+              borderLeftWidth: 2,
+              borderBottomWidth: 2,
+              borderColor: color,
+              transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+            }}
+          />
+        </View>
+      );
+
+    case 'search':
+      return (
+        <View style={[styles.searchWrap, { width: size, height: size }]}>
+          <View
+            style={{
+              width: size * 0.64,
+              height: size * 0.64,
+              borderRadius: size * 0.32,
+              borderWidth: 2,
+              borderColor: color,
+              position: 'absolute',
+              top: 1,
+              left: 1,
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.36,
+              height: 2,
+              borderRadius: 1,
+              backgroundColor: color,
+              position: 'absolute',
+              bottom: 3,
+              right: 1,
+              transform: [{ rotate: '45deg' }],
+            }}
+          />
+        </View>
+      );
+
+    case 'chevronDown':
+      return (
+        <View style={[styles.chevronWrap, { width: size, height: size }]}>
+          <View
+            style={{
+              width: size * 0.45,
+              height: size * 0.45,
+              borderRightWidth: 2,
+              borderBottomWidth: 2,
+              borderColor: color,
+              transform: [{ rotate: '45deg' }, { translateY: -size * 0.1 }],
+            }}
           />
         </View>
       );
@@ -314,25 +299,7 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   alertDot: {},
-  qrContainer: {
-    borderWidth: 1.5,
-    borderRadius: 3,
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qrCorner: {
-    position: 'absolute',
-    borderWidth: 1.5,
-    borderRadius: 1,
-  },
-  qrCenterDot: {
-    borderRadius: 1,
-  },
   usersWrap: {
-    position: 'relative',
-  },
-  userWrap: {
     position: 'relative',
   },
   userHead: {
@@ -346,25 +313,24 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 6,
     borderTopRightRadius: 6,
   },
-  wrenchContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wrenchJaw: {
-    borderWidth: 2,
-    borderBottomWidth: 0,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-  },
-  wrenchHandle: {
-    borderRadius: 1,
-  },
   chevronWrap: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   chevronArm: {
     borderRadius: 1,
+  },
+  playWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkCircle: {
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchWrap: {
+    position: 'relative',
   },
 });
 
