@@ -4,7 +4,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
-import { THEME } from '../../../constants/theme';
+import { THEME, useAppTheme, type Theme } from '../../../constants/theme';
 import type { WorkOrderSummary } from '../types/workOrder.types';
 import {
   formatCleanTaskTitle,
@@ -25,19 +25,19 @@ interface WorkOrderQueueCardProps {
   onPressCard: (wo: WorkOrderSummary) => void;
 }
 
-function getLeftAccentColor(wo: WorkOrderSummary, overdue: boolean): string {
-  if (overdue) return THEME.colors.danger;
+function getLeftAccentColor(wo: WorkOrderSummary, overdue: boolean, theme: Theme): string {
+  if (overdue) return theme.colors.danger;
   switch (wo.status) {
     case 'ON_HOLD':
-      return THEME.colors.warning;
+      return theme.colors.warning;
     case 'COMPLETED':
     case 'VERIFIED':
     case 'CLOSED':
-      return THEME.colors.success;
+      return theme.colors.success;
     case 'CANCELLED':
-      return THEME.colors.textMuted;
+      return theme.colors.textMuted;
     default:
-      return THEME.colors.primary;
+      return theme.colors.primary;
   }
 }
 
@@ -50,9 +50,10 @@ export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
   onPrimaryAction,
   onPressCard,
 }) => {
+  const theme = useAppTheme();
   const overdue = isWorkOrderOverdue(workOrder, todayStartMs);
-  const statusColors = getStatusBadgeColors(workOrder.status);
-  const priorityColors = getPriorityBadgeColors(workOrder.priority);
+  const statusColors = getStatusBadgeColors(workOrder.status, theme);
+  const priorityColors = getPriorityBadgeColors(workOrder.priority, theme);
   const assignmentLabel =
     workOrder.active_assignment?.assignee_type === 'TEAM' ? 'Team Job' : 'Direct';
   const needsApproval =
@@ -75,7 +76,7 @@ export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
   })();
 
   const actionVariant = canDirectStart || isInProgress || canResume ? 'primary' : 'outline';
-  const leftAccentColor = getLeftAccentColor(workOrder, overdue);
+  const leftAccentColor = getLeftAccentColor(workOrder, overdue, theme);
   const machineName = workOrder.asset_name || workOrder.asset_id;
   const cleanTitle = formatCleanTaskTitle(workOrder.title, workOrder.asset_name);
 
@@ -85,20 +86,29 @@ export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
       onPress={() => onPressCard(workOrder)}
       style={[
         styles.card,
-        { borderLeftColor: leftAccentColor },
-        overdue && styles.cardOverdue,
+        {
+          backgroundColor: theme.colors.card,
+          borderColor: theme.colors.cardBorder,
+          borderLeftColor: leftAccentColor,
+        },
+        overdue && {
+          borderColor: theme.colors.dangerBorder,
+          backgroundColor: theme.isDark ? '#1A1116' : '#FFFBFB',
+        },
       ]}
     >
       {/* Top Row: WO # on left, key status/priority on right */}
       <View style={styles.topRow}>
-        <Text style={styles.woNumber}>{workOrder.work_order_number}</Text>
+        <Text style={[styles.woNumber, { color: theme.colors.textMuted }]}>
+          {workOrder.work_order_number}
+        </Text>
 
         <View style={styles.rightBadges}>
           {overdue ? (
             <Badge
               label="OVERDUE"
               tone="danger"
-              leftIcon={<Icon name="alert" size={11} color={THEME.colors.dangerText} />}
+              leftIcon={<Icon name="alert" size={11} color={theme.colors.dangerText} />}
               textStyle={styles.compactBadgeText}
             />
           ) : (
@@ -109,24 +119,32 @@ export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
       </View>
 
       {/* Machine Name & Clean Task Title */}
-      <Text style={styles.machineTitle} numberOfLines={1}>
+      <Text style={[styles.machineTitle, { color: theme.colors.textPrimary }]} numberOfLines={1}>
         {machineName}
       </Text>
-      <Text style={styles.taskTitle} numberOfLines={2}>
+      <Text style={[styles.taskTitle, { color: theme.colors.textSecondary }]} numberOfLines={2}>
         {cleanTitle}
       </Text>
 
       {/* Single Clean Meta Line */}
       <View style={styles.metaRow}>
-        <Text style={[styles.metaText, overdue && styles.overdueDateText]}>
+        <Text
+          style={[
+            styles.metaText,
+            { color: theme.colors.textMuted },
+            overdue && { color: theme.colors.danger, fontWeight: '700' },
+          ]}
+        >
           Due: {formatWorkOrderDueLabel(workOrder.due_at, workOrder.source_type)}
         </Text>
-        <Text style={styles.metaDot}>·</Text>
-        <Text style={styles.metaText}>{assignmentLabel}</Text>
+        <Text style={[styles.metaDot, { color: theme.colors.textMuted }]}>·</Text>
+        <Text style={[styles.metaText, { color: theme.colors.textMuted }]}>{assignmentLabel}</Text>
         {needsApproval ? (
           <>
-            <Text style={styles.metaDot}>·</Text>
-            <Text style={styles.approvalText}>Needs Approval</Text>
+            <Text style={[styles.metaDot, { color: theme.colors.textMuted }]}>·</Text>
+            <Text style={[styles.approvalText, { color: theme.colors.warning }]}>
+              Needs Approval
+            </Text>
           </>
         ) : null}
       </View>

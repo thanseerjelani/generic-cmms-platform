@@ -17,7 +17,7 @@ import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
 import { SearchInput } from '../../../src/components/ui/SearchInput';
 import { STRINGS } from '../../../src/constants/strings';
-import { THEME } from '../../../src/constants/theme';
+import { THEME, useAppTheme, type Theme } from '../../../src/constants/theme';
 import { OverdueWorkOrdersModal } from '../../../src/features/dashboard/components/OverdueWorkOrdersModal';
 import {
   TechnicianKpiGrid,
@@ -63,6 +63,8 @@ const PRIORITY_OPTIONS: Array<{ value: WorkOrderPriority | ''; label: string }> 
 ];
 
 export default function TechnicianDashboardScreen() {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { user, roles, permissions, clearSession } = useAuthStore();
 
@@ -180,12 +182,12 @@ export default function TechnicianDashboardScreen() {
 
   const activeAccentColor =
     queueTab === 'OVERDUE'
-      ? THEME.colors.danger
+      ? theme.colors.danger
       : queueTab === 'ON_HOLD'
-        ? THEME.colors.warning
+        ? theme.colors.warning
         : queueTab === 'COMPLETED'
-          ? THEME.colors.success
-          : THEME.colors.primary;
+          ? theme.colors.success
+          : theme.colors.primary;
 
   const total = queueQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -315,7 +317,7 @@ export default function TechnicianDashboardScreen() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void handleRefresh()}
-            tintColor={THEME.colors.primary}
+            tintColor={theme.colors.primary}
           />
         }
         showsVerticalScrollIndicator={false}
@@ -548,12 +550,12 @@ export default function TechnicianDashboardScreen() {
             {/* Live Assigned Work Orders */}
             {queueQuery.isLoading ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="small" color={THEME.colors.primary} />
+                <ActivityIndicator size="small" color={theme.colors.primary} />
                 <Text style={styles.centerBoxText}>{STRINGS.feedback.loadingWork}</Text>
               </View>
             ) : items.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Icon name="clipboard" size={28} color={THEME.colors.textMuted} />
+                <Icon name="clipboard" size={28} color={theme.colors.textMuted} />
                 <Text style={styles.emptyTitle}>
                   No tasks in &ldquo;{activeTabDef?.label ?? 'Queue'}&rdquo;
                 </Text>
@@ -629,14 +631,14 @@ export default function TechnicianDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
   },
   scrollView: {
     flex: 1,
-    backgroundColor: THEME.colors.background,
+    backgroundColor: theme.colors.background,
   },
   scrollContent: {
     padding: THEME.spacing.md,
@@ -646,9 +648,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.cardBorder,
+    borderBottomColor: theme.colors.cardBorder,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
@@ -656,16 +658,16 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: THEME.colors.primaryLight,
+    backgroundColor: theme.colors.primaryLight,
     borderWidth: 1.5,
-    borderColor: THEME.colors.primaryBorder,
+    borderColor: theme.colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   profileIconText: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   searchFilterRow: {
     flexDirection: 'row',
@@ -675,37 +677,37 @@ const styles = StyleSheet.create({
   },
   searchFlex: {
     flex: 1,
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
   },
   filterToggleBtn: {
     minHeight: 44,
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.card,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.card,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     ...THEME.shadows.card,
   },
   filterToggleBtnActive: {
-    borderColor: THEME.colors.primary,
-    backgroundColor: THEME.colors.primaryLight,
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryLight,
   },
   filterToggleText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   filterToggleTextActive: {
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   filterCountDot: {
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: THEME.colors.primary,
+    backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -713,13 +715,13 @@ const styles = StyleSheet.create({
   filterCountDotText: {
     fontSize: 10,
     fontWeight: '800',
-    color: THEME.colors.primaryText,
+    color: theme.colors.primaryText,
   },
   toolbarCard: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
     gap: THEME.spacing.sm,
@@ -731,7 +733,7 @@ const styles = StyleSheet.create({
   filterLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
@@ -746,30 +748,30 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: THEME.borderRadius.full,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.background,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
   quickChipActive: {
-    backgroundColor: THEME.colors.primary,
-    borderColor: THEME.colors.primary,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   quickChipDanger: {
-    backgroundColor: THEME.colors.danger,
-    borderColor: THEME.colors.danger,
+    backgroundColor: theme.colors.danger,
+    borderColor: theme.colors.danger,
   },
   quickChipWarning: {
-    backgroundColor: THEME.colors.warning,
-    borderColor: THEME.colors.warning,
+    backgroundColor: theme.colors.warning,
+    borderColor: theme.colors.warning,
   },
   quickChipText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   quickChipTextActive: {
-    color: THEME.colors.primaryText,
+    color: theme.colors.primaryText,
   },
   currentSectionRow: {
     flexDirection: 'row',
@@ -792,7 +794,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   resetFiltersBtn: {
     paddingHorizontal: THEME.spacing.sm,
@@ -801,56 +803,56 @@ const styles = StyleSheet.create({
   resetFiltersText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   warningBanner: {
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.warningBorder,
-    backgroundColor: THEME.colors.warningBg,
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
     padding: THEME.spacing.lg,
   },
   warningBannerText: {
     fontSize: THEME.fontSize.sm,
-    color: THEME.colors.warningText,
+    color: theme.colors.warningText,
     fontWeight: '600',
   },
   errorBanner: {
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.dangerBorder,
-    backgroundColor: THEME.colors.dangerBg,
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerBg,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
     gap: THEME.spacing.sm,
   },
   errorBannerText: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
     fontWeight: '600',
   },
   retryBtn: {
     alignSelf: 'flex-start',
   },
   centerBox: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.xxl,
     alignItems: 'center',
     gap: THEME.spacing.sm,
   },
   centerBoxText: {
     fontSize: THEME.fontSize.sm,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   emptyBox: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.xxl,
     alignItems: 'center',
     gap: THEME.spacing.xs,
@@ -859,12 +861,12 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.xs,
     fontSize: THEME.fontSize.base,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
     textAlign: 'center',
   },
   emptySubtitle: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
     textAlign: 'center',
   },
   paginationRow: {
@@ -881,6 +883,6 @@ const styles = StyleSheet.create({
     fontSize: THEME.fontSize.xs,
     fontFamily: 'monospace',
     fontWeight: '700',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
 });

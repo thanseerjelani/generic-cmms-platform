@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { THEME } from '../../constants/theme';
+import { THEME, useAppTheme } from '../../constants/theme';
 
 export type TextInputInstance = ComponentRef<typeof TextInput>;
 
@@ -21,24 +21,35 @@ export interface TextFieldProps extends TextInputProps {
 
 export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
   ({ label, error, isPassword = false, leftIcon, style, onFocus, onBlur, ...props }, ref) => {
+    const theme = useAppTheme();
     const [isSecure, setIsSecure] = useState(isPassword);
     const [isFocused, setIsFocused] = useState(false);
 
     return (
       <View style={styles.container}>
-        {label ? <Text style={styles.label}>{label}</Text> : null}
+        {label ? <Text style={[styles.label, { color: theme.colors.textPrimary }]}>{label}</Text> : null}
         <View
           style={[
             styles.inputWrapper,
-            isFocused && styles.inputFocused,
-            Boolean(error) && styles.inputError,
+            {
+              borderColor: theme.colors.cardBorder,
+              backgroundColor: theme.colors.background,
+            },
+            isFocused && {
+              borderColor: theme.colors.primary,
+              backgroundColor: theme.colors.card,
+            },
+            Boolean(error) && {
+              borderColor: theme.colors.danger,
+              backgroundColor: theme.colors.dangerBg,
+            },
           ]}
         >
           {leftIcon ? <View style={styles.leftIconWrap}>{leftIcon}</View> : null}
           <TextInput
             ref={ref}
-            style={[styles.input, style]}
-            placeholderTextColor={THEME.colors.textMuted}
+            style={[styles.input, { color: theme.colors.textPrimary }, style]}
+            placeholderTextColor={theme.colors.textMuted}
             secureTextEntry={isSecure}
             autoCapitalize="none"
             onFocus={(e) => {
@@ -54,11 +65,11 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
           {isPassword ? (
             <TouchableOpacity
               onPress={() => setIsSecure((prev) => !prev)}
-              style={styles.visibilityToggle}
+              style={[styles.visibilityToggle, { backgroundColor: theme.colors.neutralBadgeBg }]}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               activeOpacity={0.7}
             >
-              <Text style={styles.visibilityToggleText}>
+              <Text style={[styles.visibilityToggleText, { color: theme.colors.textSecondary }]}>
                 {isSecure ? 'Show' : 'Hide'}
               </Text>
             </TouchableOpacity>

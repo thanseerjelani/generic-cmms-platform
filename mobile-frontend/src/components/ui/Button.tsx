@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { THEME } from '../../constants/theme';
+import { THEME, useAppTheme } from '../../constants/theme';
 
 export interface ButtonProps extends TouchableOpacityProps {
   title: string;
@@ -30,7 +30,22 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   ...props
 }) => {
+  const theme = useAppTheme();
   const isButtonDisabled = disabled || isLoading;
+  const variantContainerStyle =
+    variant === 'primary'
+      ? { backgroundColor: theme.colors.primary }
+      : variant === 'secondary'
+        ? { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }
+        : variant === 'outline'
+          ? { borderColor: theme.colors.primary }
+          : { backgroundColor: theme.colors.danger };
+  const variantTextStyle =
+    variant === 'secondary'
+      ? { color: theme.colors.textPrimary }
+      : variant === 'outline'
+        ? { color: theme.colors.primary }
+        : { color: theme.colors.primaryText };
 
   return (
     <TouchableOpacity
@@ -39,6 +54,7 @@ export const Button: React.FC<ButtonProps> = ({
       style={[
         styles.base,
         styles[variant],
+        variantContainerStyle,
         styles[size],
         isButtonDisabled && styles.disabled,
         style,
@@ -48,15 +64,19 @@ export const Button: React.FC<ButtonProps> = ({
       {isLoading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'outline' ? THEME.colors.primary : THEME.colors.primaryText}
+          color={variant === 'outline' ? theme.colors.primary : theme.colors.primaryText}
         />
       ) : (
         <View style={styles.content}>
           {leftIcon && <View style={styles.leftIconContainer}>{leftIcon}</View>}
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
             style={[
               styles.textBase,
               styles[`${variant}Text`],
+              variantTextStyle,
               styles[`${size}Text`],
             ]}
           >
@@ -83,10 +103,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   leftIconContainer: {
-    marginRight: THEME.spacing.sm,
+    marginRight: 6,
   },
   rightIconContainer: {
-    marginLeft: THEME.spacing.sm,
+    marginLeft: 6,
   },
 
   // Variants

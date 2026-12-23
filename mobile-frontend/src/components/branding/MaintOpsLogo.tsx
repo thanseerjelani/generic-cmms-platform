@@ -1,6 +1,8 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useAppTheme } from '../../constants/theme';
+
 interface MaintOpsLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showDescriptor?: boolean;
@@ -12,6 +14,7 @@ export const MaintOpsLogo: React.FC<MaintOpsLogoProps> = ({
   showDescriptor = true,
   style,
 }) => {
+  const theme = useAppTheme();
   const iconSize = size === 'sm' ? 32 : size === 'lg' ? 56 : 42;
   const textSize = size === 'sm' ? 18 : size === 'lg' ? 28 : 22;
 
@@ -23,11 +26,15 @@ export const MaintOpsLogo: React.FC<MaintOpsLogoProps> = ({
       />
       <View style={styles.textWrap}>
         <View style={styles.brandRow}>
-          <Text style={[styles.brandMaint, { fontSize: textSize }]}>Maint</Text>
-          <Text style={[styles.brandOps, { fontSize: textSize }]}>Ops</Text>
+          <Text style={[styles.brandMaint, { fontSize: textSize, color: theme.colors.textPrimary }]}>
+            Maint
+          </Text>
+          <Text style={[styles.brandOps, { fontSize: textSize, color: theme.colors.primary }]}>
+            Ops
+          </Text>
         </View>
         {showDescriptor && (
-          <Text style={styles.descriptor}>
+          <Text style={[styles.descriptor, { color: theme.colors.textMuted }]}>
             INDUSTRIAL OPERATIONS PLATFORM
           </Text>
         )}
