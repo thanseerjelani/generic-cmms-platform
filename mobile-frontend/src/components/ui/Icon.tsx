@@ -8,7 +8,8 @@ export type IconName =
   | 'play'
   | 'check'
   | 'search'
-  | 'chevronDown'
+  | 'mail'
+  | 'lock'
   | 'chevronRight'
   | 'chevronLeft';
 
@@ -226,19 +227,85 @@ export const Icon: React.FC<IconProps> = ({
         </View>
       );
 
-    case 'chevronDown':
+    case 'mail':
       return (
-        <View style={[styles.chevronWrap, { width: size, height: size }]}>
+        <View
+          style={[
+            styles.mailWrap,
+            { width: size, height: size, justifyContent: 'center', alignItems: 'center' },
+          ]}
+        >
+          <View
+            style={[
+              styles.mailBox,
+              { width: size * 0.92, height: size * 0.68, borderColor: color },
+            ]}
+          >
+            <View
+              style={{
+                position: 'absolute',
+                top: 2,
+                left: 1,
+                width: size * 0.52,
+                height: 1.8,
+                backgroundColor: color,
+                transform: [{ rotate: '32deg' }],
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                top: 2,
+                right: 1,
+                width: size * 0.52,
+                height: 1.8,
+                backgroundColor: color,
+                transform: [{ rotate: '-32deg' }],
+              }}
+            />
+          </View>
+        </View>
+      );
+
+    case 'lock':
+      return (
+        <View
+          style={[
+            styles.lockWrap,
+            { width: size, height: size, alignItems: 'center', justifyContent: 'center' },
+          ]}
+        >
           <View
             style={{
-              width: size * 0.45,
-              height: size * 0.45,
-              borderRightWidth: 2,
-              borderBottomWidth: 2,
+              width: size * 0.52,
+              height: size * 0.34,
+              borderWidth: 1.8,
+              borderBottomWidth: 0,
               borderColor: color,
-              transform: [{ rotate: '45deg' }, { translateY: -size * 0.1 }],
+              borderTopLeftRadius: size * 0.26,
+              borderTopRightRadius: size * 0.26,
             }}
           />
+          <View
+            style={{
+              width: size * 0.74,
+              height: size * 0.5,
+              borderWidth: 1.8,
+              borderColor: color,
+              borderRadius: 3,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 3,
+                height: 4,
+                borderRadius: 1.5,
+                backgroundColor: color,
+              }}
+            />
+          </View>
         </View>
       );
 
@@ -330,6 +397,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   searchWrap: {
+    position: 'relative',
+  },
+  mailWrap: {
+    position: 'relative',
+  },
+  mailBox: {
+    borderWidth: 1.8,
+    borderRadius: 3,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  lockWrap: {
     position: 'relative',
   },
 });

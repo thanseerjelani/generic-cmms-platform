@@ -39,6 +39,8 @@ interface CheckpointExecutionCardProps {
   evidence: WorkOrderCheckpointEvidence[];
   isEditable: boolean;
   hasMissingError: boolean;
+  embedded?: boolean;
+  showTopDivider?: boolean;
   isUploadingEvidence: boolean;
   deletingEvidenceId: string | null;
   onChange: (patch: Partial<LocalCheckpointDraft>) => void;
@@ -82,6 +84,8 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
   evidence,
   isEditable,
   hasMissingError,
+  embedded = false,
+  showTopDivider = false,
   isUploadingEvidence,
   deletingEvidenceId,
   onChange,
@@ -109,8 +113,15 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
     documentPolicy !== 'DISABLED' ||
     evidence.length > 0;
 
-  const borderStyle =
-    hasMissingError && !isAnswered
+  const borderStyle = embedded
+    ? hasMissingError && !isAnswered
+      ? { borderLeftWidth: 3, borderLeftColor: THEME.colors.warning }
+      : conformity === 'non_conforming'
+        ? { borderLeftWidth: 3, borderLeftColor: THEME.colors.danger }
+        : conformity === 'conforming'
+          ? { borderLeftWidth: 3, borderLeftColor: THEME.colors.success }
+          : null
+    : hasMissingError && !isAnswered
       ? { borderColor: THEME.colors.warning, borderWidth: 1.5 }
       : conformity === 'non_conforming'
         ? { borderColor: THEME.colors.dangerBorder, borderWidth: 1.5 }
@@ -135,7 +146,13 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
   };
 
   return (
-    <View style={[styles.card, borderStyle]}>
+    <View
+      style={[
+        embedded ? styles.embeddedRow : styles.card,
+        embedded && showTopDivider && styles.embeddedDivider,
+        borderStyle,
+      ]}
+    >
       {/* Header Row */}
       <View style={styles.headerRow}>
         <View style={styles.stepPill}>
@@ -368,6 +385,14 @@ const styles = StyleSheet.create({
     marginBottom: THEME.spacing.md,
     gap: THEME.spacing.sm,
     ...THEME.shadows.card,
+  },
+  embeddedRow: {
+    padding: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+  },
+  embeddedDivider: {
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.cardBorderSubtle,
   },
   headerRow: {
     flexDirection: 'row',

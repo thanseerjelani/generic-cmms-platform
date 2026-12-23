@@ -27,12 +27,14 @@ interface AuthState {
   permissions: string[];
   isAuthenticated: boolean;
   isLoading: boolean;
+  overdueDismissedForUserId: string | null;
   setSession: (
     token: string,
     user: UserProfile,
     roles?: UserRole[],
     permissions?: string[]
   ) => void;
+  dismissOverdueModal: (userId: string) => void;
   clearSession: () => Promise<void>;
 }
 
@@ -43,6 +45,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   permissions: [],
   isAuthenticated: false,
   isLoading: true,
+  overdueDismissedForUserId: null,
   setSession: (token, user, roles = [], permissions = []) =>
     set({
       token,
@@ -51,7 +54,9 @@ export const useAuthStore = create<AuthState>((set) => ({
       permissions,
       isAuthenticated: true,
       isLoading: false,
+      overdueDismissedForUserId: null,
     }),
+  dismissOverdueModal: (userId) => set({ overdueDismissedForUserId: userId }),
   clearSession: async () => {
     await clearAuthTokens();
     set({
@@ -61,6 +66,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       permissions: [],
       isAuthenticated: false,
       isLoading: false,
+      overdueDismissedForUserId: null,
     });
   },
 }));

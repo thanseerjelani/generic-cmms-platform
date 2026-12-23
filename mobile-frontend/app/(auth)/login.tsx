@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -17,12 +15,13 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 
-import { MaintOpsLogo } from '../../src/components/branding/MaintOpsLogo';
 import { CmtiLogo } from '../../src/components/branding/CmtiLogo';
 import { Button } from '../../src/components/ui/Button';
-import { TextField } from '../../src/components/ui/TextField';
+import { Icon } from '../../src/components/ui/Icon';
+import { TextField, type TextInputInstance } from '../../src/components/ui/TextField';
+import { THEME } from '../../src/constants/theme';
+import { getMeApi, loginApi } from '../../src/features/auth/api/auth.api';
 import { type LoginFormData, loginSchema } from '../../src/features/auth/schemas/auth.schema';
-import { loginApi, getMeApi } from '../../src/features/auth/api/auth.api';
 import { hasTechnicianMobileAccess } from '../../src/features/auth/utils/roleGuard';
 import { clearAuthTokens, saveAccessToken } from '../../src/lib/storage/secure-store';
 import { useAuthStore } from '../../src/store/auth.store';
@@ -31,27 +30,25 @@ export default function LoginScreen() {
   const router = useRouter();
   const setSession = useAuthStore((state) => state.setSession);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const passwordInputRef = useRef<TextInputInstance>(null);
 
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(18)).current;
 
   useEffect(() => {
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    pulseLoop.start();
-    return () => pulseLoop.stop();
-  }, [pulseAnim]);
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 420,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 420,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
 
   const {
     control,
@@ -69,336 +66,384 @@ export default function LoginScreen() {
     try {
       setErrorMessage(null);
 
-      // 1. Authenticate with backend API
-      const tokenResp = await loginApi(data);
+      const tokenResp = await loginApi({
+        email: data.email.trim(),
+        password: data.password,
+      });
       const accessToken = tokenResp.access_token;
-
-      // 2. Fetch authenticated user profile, roles, and permissions
       const meResp = await getMeApi(accessToken);
 
-      // 3. Strict role verification: allow TECHNICIAN role only
       if (!hasTechnicianMobileAccess(meResp.roles)) {
         await clearAuthTokens();
-        setErrorMessage('This app is for Technicians only. Please sign in with a Technician account.');
+        setErrorMessage(
+          'This mobile app is for Technicians only. Please sign in with a Technician account.'
+        );
         return;
       }
 
-      // Check account active status
       if (meResp.user.status !== 'ACTIVE') {
         await clearAuthTokens();
         setErrorMessage('Your account is inactive. Please contact your supervisor.');
         return;
       }
 
-      // 4. Save token to hardware-encrypted SecureStore
       await saveAccessToken(accessToken);
-
-      // 5. Update global Zustand session store
-      setSession(
-        accessToken,
-        meResp.user,
-        meResp.roles,
-        meResp.effective_permissions
-      );
-
-      // 6. Navigate to Technician Welcome Dashboard
+      setSession(accessToken, meResp.user, meResp.roles, meResp.effective_permissions);
       router.replace('/(app)/(tabs)');
-    } catch (err: any) {
-      console.error('Login error:', err);
-      if (err.response?.status === 401) {
+    } catch (err: unknown) {
+      const errObj = err as {
+        response?: { status?: number; data?: { message?: string } };
+        code?: string;
+        message?: string;
+      };
+      if (errObj.response?.status === 401) {
         setErrorMessage('Invalid email or password.');
-      } else if (err.code === 'ECONNABORTED' || err.message?.includes('Network Error')) {
-        setErrorMessage('Unable to connect to server. Please check your network.');
+      } else if (
+        errObj.code === 'ECONNABORTED' ||
+        errObj.message?.includes('Network Error')
+      ) {
+        setErrorMessage('Unable to connect to server. Please check your Wi-Fi connection.');
       } else {
-        setErrorMessage('Unable to sign in. Please try again.');
+        setErrorMessage(
+          errObj.response?.data?.message || 'Unable to sign in. Please try again.'
+        );
       }
     }
   };
 
-  const year = new Date().getFullYear();
-
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <StatusBar style="dark" />
+    <View style={styles.root}>
+      <StatusBar style="light" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
+        style={styles.flexOne}
       >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          bounces={false}
           showsVerticalScrollIndicator={false}
         >
-          {/* Main Card Container matching web frontend mobile layout */}
-          <View style={styles.contentWrapper}>
-            {/* Top Official Brand Logo */}
-            <View style={styles.brandContainer}>
-              <MaintOpsLogo size="md" showDescriptor />
-            </View>
+          {/* Layered Industrial Hero Banner */}
+          <SafeAreaView edges={['top']} style={styles.heroSafe}>
+            <View style={styles.heroDecorCircleLg} />
+            <View style={styles.heroDecorCircleSm} />
+            <View style={styles.heroGridLineTop} />
+            <View style={styles.heroGridLineBottom} />
 
-            {/* Header Titles */}
-            <View style={styles.headerTitles}>
-              <Text style={styles.title}>Sign in to workspace</Text>
-              <Text style={styles.subtitle}>
-                Use your assigned plant credentials to continue.
-              </Text>
-            </View>
-
-            {/* Error Alert Banner matching web frontend Alert */}
-            {errorMessage && (
-              <View style={styles.alertCard}>
-                <View style={styles.alertDot} />
-                <View style={styles.alertTextWrap}>
-                  <Text style={styles.alertTitle}>Authentication Failed</Text>
-                  <Text style={styles.alertMessage}>{errorMessage}</Text>
+            <View style={styles.heroContent}>
+              <View style={styles.emblemGlow}>
+                <View style={styles.logoTile}>
+                  <Image
+                    source={require('../../assets/branding/maintops-logo-2.png')}
+                    style={styles.logoImg}
+                  />
                 </View>
               </View>
-            )}
 
-            {/* Login Form */}
-            <View style={styles.form}>
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Work Email"
-                    placeholder="email@gmail.com"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    value={value}
-                    error={errors.email?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="password"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextField
-                    label="Password"
-                    placeholder="Enter password"
-                    isPassword
-                    autoCapitalize="none"
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    value={value}
-                    error={errors.password?.message}
-                  />
-                )}
-              />
-
-              <Button
-                title="SIGN IN"
-                variant="primary"
-                size="lg"
-                onPress={() => handleSubmit(onSubmit)()}
-                isLoading={isSubmitting}
-                rightIcon={<Text style={styles.buttonArrow}>→</Text>}
-                style={styles.submitButton}
-              />
+              <View style={styles.wordmarkRow}>
+                <Text style={styles.brandMaint}>Maint</Text>
+                <Text style={styles.brandOps}>Ops</Text>
+              </View>
+              <Text style={styles.heroTagline}>Field Maintenance</Text>
             </View>
+          </SafeAreaView>
 
-            {/* Help / Password Notice */}
-            <View style={styles.helpBox}>
-              <Text style={styles.helpText}>
-                Need access or a password reset? Contact your plant supervisor or administrator.
-              </Text>
-            </View>
-          </View>
+          {/* Overlapping Elevated Login Card */}
+          <View style={styles.lowerBody}>
+            <Animated.View
+              style={[
+                styles.card,
+                {
+                  opacity: fadeAnim,
+                  transform: [{ translateY: slideAnim }],
+                },
+              ]}
+            >
+              <View style={styles.cardAccentBar} />
 
-          {/* Footer matching web frontend */}
-          <View style={styles.footer}>
-            <CmtiLogo />
-            <Text style={styles.copyright}>&copy; {year} CMTI</Text>
+              <View style={styles.cardHeader}>
+                <Text style={styles.welcomeTitle}>Welcome back</Text>
+                <Text style={styles.welcomeSubtitle}>Sign in to start your shift</Text>
+              </View>
+
+              {errorMessage ? (
+                <View style={styles.alertBox}>
+                  <Icon name="alert" size={18} color={THEME.colors.danger} />
+                  <Text style={styles.alertMessage}>{errorMessage}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.formArea}>
+                <Controller
+                  control={control}
+                  name="email"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <TextField
+                      label="Work Email"
+                      placeholder="technician@plant.com"
+                      leftIcon={<Icon name="mail" size={18} color={THEME.colors.textMuted} />}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoComplete="email"
+                      autoCorrect={false}
+                      returnKeyType="next"
+                      blurOnSubmit={false}
+                      onSubmitEditing={() => passwordInputRef.current?.focus()}
+                      onBlur={onBlur}
+                      onChangeText={onChange}
+                      value={value}
+                      error={errors.email?.message}
+                    />
+                  )}
+                />
+
+                <Controller
+                  control={control}
+                  name="password"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <TextField
+                      ref={passwordInputRef}
+                      label="Password"
+                      placeholder="Enter your password"
+                      leftIcon={<Icon name="lock" size={18} color={THEME.colors.textMuted} />}
+                      isPassword
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      onSubmitEditing={() => void handleSubmit(onSubmit)()}
+                      onBlur={onBlur}
+                      onChangeText={onChange}
+                      value={value}
+                      error={errors.password?.message}
+                    />
+                  )}
+                />
+
+                <Button
+                  title={isSubmitting ? 'Signing In...' : 'Sign In'}
+                  variant="primary"
+                  size="lg"
+                  onPress={() => void handleSubmit(onSubmit)()}
+                  isLoading={isSubmitting}
+                  rightIcon={
+                    <Icon name="chevronRight" size={18} color={THEME.colors.primaryText} />
+                  }
+                  style={styles.submitButton}
+                />
+              </View>
+            </Animated.View>
+
+            {/* Balanced Bottom Help + Branding Footer */}
+            <SafeAreaView edges={['bottom']} style={styles.footerSafe}>
+              <View style={styles.helpPill}>
+                <Text style={styles.helpText}>
+                  Need access or password help? Contact your supervisor.
+                </Text>
+              </View>
+              <CmtiLogo style={styles.cmtiLogo} />
+            </SafeAreaView>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* Smooth Industrial Authenticating Overlay */}
-      {isSubmitting && (
-        <Modal transparent animationType="fade" visible={isSubmitting}>
-          <View style={styles.loadingOverlay}>
-            <View style={styles.loadingCard}>
-              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                <Image
-                  source={require('../../assets/branding/maintops-logo-2.png')}
-                  style={styles.modalLogo}
-                />
-              </Animated.View>
-              <Text style={styles.loadingTitle}>AUTHENTICATING</Text>
-              <Text style={styles.loadingSubtitle}>
-                Verifying plant credentials &amp; workstation role...
-              </Text>
-              <ActivityIndicator
-                size="small"
-                color="#2563eb"
-                style={{ marginTop: 16 }}
-              />
-            </View>
-          </View>
-        </Modal>
-      )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  root: {
     flex: 1,
-    backgroundColor: '#ffffff', // Clean unified background
+    backgroundColor: THEME.colors.background,
   },
-  keyboardView: {
+  flexOne: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 32,
-    paddingBottom: 24,
   },
-  contentWrapper: {
+  heroSafe: {
+    backgroundColor: '#0F172A',
+    paddingTop: THEME.spacing.xl,
+    paddingBottom: 56,
+    paddingHorizontal: THEME.spacing.xl,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroDecorCircleLg: {
+    position: 'absolute',
+    top: -60,
+    right: -40,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: 'rgba(37, 99, 235, 0.16)',
+  },
+  heroDecorCircleSm: {
+    position: 'absolute',
+    bottom: -50,
+    left: -30,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(59, 130, 246, 0.10)',
+  },
+  heroGridLineTop: {
+    position: 'absolute',
+    top: 44,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  heroGridLineBottom: {
+    position: 'absolute',
+    bottom: 34,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  heroContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emblemGlow: {
+    padding: 8,
+    borderRadius: 24,
+    backgroundColor: 'rgba(37, 99, 235, 0.22)',
+    marginBottom: THEME.spacing.md,
+  },
+  logoTile: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: THEME.colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  logoImg: {
+    width: 38,
+    height: 38,
+    resizeMode: 'contain',
+  },
+  wordmarkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandMaint: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#60A5FA',
+    letterSpacing: -0.6,
+  },
+  brandOps: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.6,
+  },
+  heroTagline: {
+    marginTop: 4,
+    fontSize: THEME.fontSize.sm,
+    color: '#CBD5E1',
+    fontWeight: '500',
+  },
+  lowerBody: {
+    flex: 1,
+    paddingHorizontal: THEME.spacing.lg,
+    marginTop: -30,
+    justifyContent: 'space-between',
+  },
+  card: {
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-  },
-  brandContainer: {
-    marginBottom: 32,
-  },
-  headerTitles: {
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#0f172a',
-    letterSpacing: -0.6,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#64748b',
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  alertCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#fef2f2',
+    backgroundColor: THEME.colors.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#fecaca',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 20,
-    gap: 10,
+    borderColor: THEME.colors.cardBorder,
+    padding: THEME.spacing.xl,
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    elevation: 5,
   },
-  alertDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#dc2626',
+  cardAccentBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    backgroundColor: THEME.colors.primary,
+  },
+  cardHeader: {
     marginTop: 4,
+    marginBottom: THEME.spacing.lg,
+    gap: 2,
   },
-  alertTextWrap: {
-    flex: 1,
+  welcomeTitle: {
+    fontSize: THEME.fontSize.xl,
+    fontWeight: '800',
+    color: THEME.colors.textPrimary,
+    letterSpacing: -0.4,
   },
-  alertTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#991b1b',
-    marginBottom: 2,
+  welcomeSubtitle: {
+    fontSize: THEME.fontSize.sm,
+    color: THEME.colors.textMuted,
+  },
+  alertBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    backgroundColor: THEME.colors.dangerBg,
+    borderWidth: 1,
+    borderColor: THEME.colors.dangerBorder,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
   },
   alertMessage: {
-    fontSize: 12,
-    color: '#b91c1c',
-    lineHeight: 16,
+    flex: 1,
+    fontSize: THEME.fontSize.xs,
+    fontWeight: '600',
+    color: THEME.colors.dangerText,
+    lineHeight: 18,
   },
-  form: {
+  formArea: {
     width: '100%',
   },
   submitButton: {
-    marginTop: 8,
-    height: 48,
-    borderRadius: 8,
+    marginTop: THEME.spacing.xs,
+    minHeight: 54,
+    borderRadius: 14,
   },
-  buttonArrow: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '700',
+  footerSafe: {
+    alignItems: 'center',
+    paddingTop: THEME.spacing.xl,
+    paddingBottom: THEME.spacing.md,
+    gap: THEME.spacing.lg,
   },
-  helpBox: {
-    marginTop: 24,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+  helpPill: {
+    backgroundColor: THEME.colors.neutralBadgeBg,
+    borderWidth: 1,
+    borderColor: THEME.colors.cardBorder,
+    borderRadius: THEME.borderRadius.full,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: 8,
   },
   helpText: {
-    fontSize: 12,
-    color: '#64748b',
+    fontSize: THEME.fontSize.xs,
+    color: THEME.colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
+    fontWeight: '500',
   },
-  footer: {
-    marginTop: 40,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    maxWidth: 420,
-    alignSelf: 'center',
-  },
-  copyright: {
-    fontSize: 11,
-    color: '#94a3b8',
-  },
-  loadingOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)', // Sleek blurred dark backdrop
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  loadingCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    paddingVertical: 28,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: 320,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  modalLogo: {
-    width: 52,
-    height: 52,
-    resizeMode: 'contain',
-    marginBottom: 16,
-  },
-  loadingTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#2563eb',
-    letterSpacing: 1.2,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    marginBottom: 6,
-  },
-  loadingSubtitle: {
-    fontSize: 13,
-    color: '#64748b',
-    textAlign: 'center',
-    lineHeight: 18,
+  cmtiLogo: {
+    opacity: 0.9,
   },
 });

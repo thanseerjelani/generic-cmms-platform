@@ -1,3 +1,4 @@
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { Badge } from '../../../components/ui/Badge';
@@ -6,8 +7,8 @@ import { Icon } from '../../../components/ui/Icon';
 import { THEME } from '../../../constants/theme';
 import type { WorkOrderSummary } from '../types/workOrder.types';
 import {
-  formatDateTime,
-  formatSourceLabel,
+  formatCleanTaskTitle,
+  formatWorkOrderDueLabel,
   getPriorityBadgeColors,
   getStatusBadgeColors,
   getStatusLabel,
@@ -24,6 +25,22 @@ interface WorkOrderQueueCardProps {
   onPressCard: (wo: WorkOrderSummary) => void;
 }
 
+function getLeftAccentColor(wo: WorkOrderSummary, overdue: boolean): string {
+  if (overdue) return THEME.colors.danger;
+  switch (wo.status) {
+    case 'ON_HOLD':
+      return THEME.colors.warning;
+    case 'COMPLETED':
+    case 'VERIFIED':
+    case 'CLOSED':
+      return THEME.colors.success;
+    case 'CANCELLED':
+      return THEME.colors.textMuted;
+    default:
+      return THEME.colors.primary;
+  }
+}
+
 export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
   workOrder,
   todayStartMs,
@@ -37,7 +54,7 @@ export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
   const statusColors = getStatusBadgeColors(workOrder.status);
   const priorityColors = getPriorityBadgeColors(workOrder.priority);
   const assignmentLabel =
-    workOrder.active_assignment?.assignee_type === 'TEAM' ? 'Team Job' : 'Assigned to You';
+    workOrder.active_assignment?.assignee_type === 'TEAM' ? 'Team Job' : 'Direct';
   const needsApproval =
     (workOrder.status === 'OPEN' || workOrder.status === 'ASSIGNED') &&
     workOrder.requires_approval &&
@@ -58,51 +75,60 @@ export const WorkOrderQueueCard: React.FC<WorkOrderQueueCardProps> = ({
   })();
 
   const actionVariant = canDirectStart || isInProgress || canResume ? 'primary' : 'outline';
+  const leftAccentColor = getLeftAccentColor(workOrder, overdue);
+  const machineName = workOrder.asset_name || workOrder.asset_id;
+  const cleanTitle = formatCleanTaskTitle(workOrder.title, workOrder.asset_name);
 
   return (
     <TouchableOpacity
       activeOpacity={0.92}
       onPress={() => onPressCard(workOrder)}
-      style={[styles.card, overdue && styles.cardOverdue]}
+      style={[
+        styles.card,
+        { borderLeftColor: leftAccentColor },
+        overdue && styles.cardOverdue,
+      ]}
     >
-      <View style={styles.badgeRow}>
+      {/* Top Row: WO # on left, key status/priority on right */}
+      <View style={styles.topRow}>
         <Text style={styles.woNumber}>{workOrder.work_order_number}</Text>
 
-        <Badge label={getStatusLabel(workOrder.status)} colors={statusColors} />
-        <Badge label={workOrder.priority} colors={priorityColors} />
-
-        {overdue ? (
-          <Badge
-            label="OVERDUE"
-            tone="danger"
-            leftIcon={<Icon name="alert" size={11} color={THEME.colors.dangerText} />}
-            textStyle={styles.compactBadgeText}
-          />
-        ) : null}
-
-        {needsApproval ? (
-          <Badge
-            label="Waiting Approval"
-            tone="warning"
-            textStyle={styles.compactBadgeText}
-          />
-        ) : null}
+        <View style={styles.rightBadges}>
+          {overdue ? (
+            <Badge
+              label="OVERDUE"
+              tone="danger"
+              leftIcon={<Icon name="alert" size={11} color={THEME.colors.dangerText} />}
+              textStyle={styles.compactBadgeText}
+            />
+          ) : (
+            <Badge label={getStatusLabel(workOrder.status)} colors={statusColors} />
+          )}
+          <Badge label={workOrder.priority} colors={priorityColors} />
+        </View>
       </View>
 
-      <Text style={styles.title}>{workOrder.title}</Text>
+      {/* Machine Name & Clean Task Title */}
+      <Text style={styles.machineTitle} numberOfLines={1}>
+        {machineName}
+      </Text>
+      <Text style={styles.taskTitle} numberOfLines={2}>
+        {cleanTitle}
+      </Text>
 
-      <View style={styles.metaList}>
-        <Text style={styles.metaText}>
-          Machine:{' '}
-          <Text style={styles.metaStrong}>
-            {workOrder.asset_name || workOrder.asset_id}
-          </Text>
-          {workOrder.asset_code ? ` (${workOrder.asset_code})` : ''}
+      {/* Single Clean Meta Line */}
+      <View style={styles.metaRow}>
+        <Text style={[styles.metaText, overdue && styles.overdueDateText]}>
+          Due: {formatWorkOrderDueLabel(workOrder.due_at, workOrder.source_type)}
         </Text>
-        <Text style={styles.metaText}>
-          Due: {formatDateTime(workOrder.due_at)} · {assignmentLabel} ·{' '}
-          {formatSourceLabel(workOrder.source_type)}
-        </Text>
+        <Text style={styles.metaDot}>·</Text>
+        <Text style={styles.metaText}>{assignmentLabel}</Text>
+        {needsApproval ? (
+          <>
+            <Text style={styles.metaDot}>·</Text>
+            <Text style={styles.approvalText}>Needs Approval</Text>
+          </>
+        ) : null}
       </View>
 
       <Button
@@ -130,6 +156,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
+    borderLeftWidth: 4,
     borderColor: THEME.colors.cardBorder,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
@@ -137,43 +164,66 @@ const styles = StyleSheet.create({
   },
   cardOverdue: {
     borderColor: THEME.colors.dangerBorder,
-    borderWidth: 1.5,
+    backgroundColor: '#FFFDFD',
   },
-  badgeRow: {
+  topRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    justifyContent: 'space-between',
+    gap: THEME.spacing.sm,
+    marginBottom: 8,
   },
   woNumber: {
     fontFamily: 'monospace',
     fontSize: THEME.fontSize.xs,
     fontWeight: '800',
     color: THEME.colors.primary,
-    marginRight: 2,
+  },
+  rightBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   compactBadgeText: {
     fontSize: 10,
     fontWeight: '800',
   },
-  title: {
+  machineTitle: {
     fontSize: THEME.fontSize.base,
-    fontWeight: '700',
+    fontWeight: '800',
     color: THEME.colors.textPrimary,
-    marginBottom: 6,
+    marginBottom: 2,
   },
-  metaList: {
-    gap: 2,
+  taskTitle: {
+    fontSize: THEME.fontSize.sm,
+    fontWeight: '500',
+    color: THEME.colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
     marginBottom: THEME.spacing.md,
   },
   metaText: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textSecondary,
+    color: THEME.colors.textMuted,
   },
-  metaStrong: {
-    color: THEME.colors.textPrimary,
+  metaDot: {
+    fontSize: THEME.fontSize.xs,
+    color: THEME.colors.textMuted,
+  },
+  overdueDateText: {
+    color: THEME.colors.danger,
     fontWeight: '700',
+  },
+  approvalText: {
+    fontSize: THEME.fontSize.xs,
+    fontWeight: '700',
+    color: THEME.colors.warningText,
   },
   ctaButton: {
     width: '100%',
