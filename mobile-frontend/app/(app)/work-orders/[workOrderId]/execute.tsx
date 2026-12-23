@@ -16,7 +16,8 @@ import { Badge } from '../../../../src/components/ui/Badge';
 import { Button } from '../../../../src/components/ui/Button';
 import { AnimatedChevron, Collapsible } from '../../../../src/components/ui/Collapsible';
 import { Icon } from '../../../../src/components/ui/Icon';
-import { THEME } from '../../../../src/constants/theme';
+import { THEME, useAppTheme, type Theme } from '../../../../src/constants/theme';
+import { hasTechnicianMobileAccess } from '../../../../src/features/auth/utils/roleGuard';
 import {
   CheckpointExecutionCard,
   type LocalCheckpointDraft,
@@ -68,9 +69,12 @@ function isRuleAnswered(
 }
 
 export default function WorkOrderExecutionScreen() {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { workOrderId } = useLocalSearchParams<{ workOrderId: string }>();
   const router = useRouter();
-  const { user, permissions } = useAuthStore();
+  const { user, roles, permissions } = useAuthStore();
+  const isTechnician = hasTechnicianMobileAccess(roles);
 
   const woId = typeof workOrderId === 'string' ? workOrderId : '';
 
@@ -489,7 +493,7 @@ export default function WorkOrderExecutionScreen() {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.loadingScreen}>
-          <ActivityIndicator size="large" color={THEME.colors.primary} />
+          <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={styles.loadingText}>Loading Work Order workspace...</Text>
         </View>
       </SafeAreaView>
@@ -506,7 +510,7 @@ export default function WorkOrderExecutionScreen() {
             title="Back to Tasks"
             variant="outline"
             size="md"
-            leftIcon={<Icon name="chevronLeft" size={16} color={THEME.colors.primary} />}
+            leftIcon={<Icon name="chevronLeft" size={16} color={theme.colors.primary} />}
             onPress={() => router.back()}
           />
           <View style={styles.errorCard}>
@@ -556,7 +560,7 @@ export default function WorkOrderExecutionScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back to My Tasks"
         >
-          <Icon name="chevronLeft" size={18} color={THEME.colors.textPrimary} />
+          <Icon name="chevronLeft" size={18} color={theme.colors.textPrimary} />
           <Text style={styles.backBtnText}>Tasks</Text>
         </TouchableOpacity>
 
@@ -584,7 +588,7 @@ export default function WorkOrderExecutionScreen() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void handleRefresh()}
-            tintColor={THEME.colors.primary}
+            tintColor={theme.colors.primary}
           />
         }
         showsVerticalScrollIndicator={false}
@@ -597,7 +601,7 @@ export default function WorkOrderExecutionScreen() {
               variant="primary"
               size="lg"
               isLoading={actionMutation.isPending}
-              leftIcon={<Icon name="play" size={16} color={THEME.colors.primaryText} />}
+              leftIcon={<Icon name="play" size={16} color={theme.colors.primaryText} />}
               onPress={async () => {
                 setErrorMsg(null);
                 try {
@@ -756,8 +760,8 @@ export default function WorkOrderExecutionScreen() {
                           : 100
                       }%`,
                       backgroundColor: data.completeness.ready_for_submission
-                        ? THEME.colors.success
-                        : THEME.colors.primary,
+                        ? theme.colors.success
+                        : theme.colors.primary,
                     },
                   ]}
                 />
@@ -903,7 +907,7 @@ export default function WorkOrderExecutionScreen() {
           </>
         ) : (
           <View style={styles.manualCard}>
-            <Icon name="clipboard" size={26} color={THEME.colors.textSecondary} />
+            <Icon name="clipboard" size={26} color={theme.colors.textSecondary} />
             <Text style={styles.manualTitle}>Manual / Corrective Work Order</Text>
             <Text style={styles.manualSubtitle}>
               No checklist is attached to this job. Once you finish the repair, tap Complete Work below to add your notes and finish.
@@ -911,8 +915,8 @@ export default function WorkOrderExecutionScreen() {
           </View>
         )}
 
-        {/* Collapsible Activity Timeline (CLOSED by default) */}
-        {wo.status_history && wo.status_history.length > 0 ? (
+        {/* Collapsible Activity Timeline (CLOSED by default; hidden for Technician role) */}
+        {!isTechnician && wo.status_history && wo.status_history.length > 0 ? (
           <View style={styles.historyCard}>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -960,7 +964,7 @@ export default function WorkOrderExecutionScreen() {
                 size="md"
                 isLoading={saveMutation.isPending}
                 onPress={() => void handleSaveDraft(false)}
-                style={styles.dockBtnHalf}
+                style={styles.dockBtnSecondary}
               />
               <Button
                 title="Submit & Complete"
@@ -968,7 +972,8 @@ export default function WorkOrderExecutionScreen() {
                 size="md"
                 isLoading={submitMutation.isPending}
                 onPress={handleRequestSubmit}
-                style={styles.dockBtnHalf}
+                leftIcon={<Icon name="check" size={16} color={theme.colors.primaryText} />}
+                style={styles.dockBtnPrimary}
               />
             </View>
           ) : (
@@ -1004,10 +1009,10 @@ export default function WorkOrderExecutionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: THEME.colors.background,
+    backgroundColor: theme.colors.background,
   },
   loadingScreen: {
     flex: 1,
@@ -1017,7 +1022,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: THEME.fontSize.sm,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   errorContainer: {
     flex: 1,
@@ -1025,29 +1030,29 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.lg,
   },
   errorCard: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.dangerBorder,
+    borderColor: theme.colors.dangerBorder,
     padding: THEME.spacing.xl,
     gap: THEME.spacing.md,
   },
   errorCardTitle: {
     fontSize: THEME.fontSize.base,
     fontWeight: '700',
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   errorCardText: {
     fontSize: THEME.fontSize.sm,
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.cardBorder,
+    borderBottomColor: theme.colors.cardBorder,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
     minHeight: 54,
@@ -1062,7 +1067,7 @@ const styles = StyleSheet.create({
   backBtnText: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   topCenter: {
     flexDirection: 'row',
@@ -1073,22 +1078,22 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   holdBtn: {
     minHeight: 36,
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.warningBorder,
-    backgroundColor: THEME.colors.warningBg,
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
     justifyContent: 'center',
     alignItems: 'center',
   },
   holdBtnText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.warningText,
+    color: theme.colors.warningText,
   },
   topSpacer: {
     width: 54,
@@ -1106,47 +1111,47 @@ const styles = StyleSheet.create({
   successBanner: {
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.successBorder,
-    backgroundColor: THEME.colors.successBg,
+    borderColor: theme.colors.successBorder,
+    backgroundColor: theme.colors.successBg,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
   },
   successBannerText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.successText,
+    color: theme.colors.successText,
   },
   warningBanner: {
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.warningBorder,
-    backgroundColor: THEME.colors.warningBg,
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
   },
   warningBannerText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.warningText,
+    color: theme.colors.warningText,
   },
   errorBanner: {
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.dangerBorder,
-    backgroundColor: THEME.colors.dangerBg,
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerBg,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
   },
   errorBannerText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   contextCard: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
     gap: THEME.spacing.xs,
@@ -1168,27 +1173,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: THEME.borderRadius.xs,
-    backgroundColor: THEME.colors.background,
+    backgroundColor: theme.colors.background,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
   },
   detailsToggleText: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   extraDetailsBox: {
     marginTop: 4,
     padding: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.sm,
-    backgroundColor: THEME.colors.background,
+    backgroundColor: theme.colors.background,
     gap: 3,
   },
   contextMetaRow: {
     marginTop: 6,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: THEME.colors.cardBorderSubtle,
+    borderTopColor: theme.colors.cardBorderSubtle,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -1196,7 +1201,7 @@ const styles = StyleSheet.create({
   },
   metaDot: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   smallBadgeText: {
     fontSize: 10,
@@ -1209,59 +1214,59 @@ const styles = StyleSheet.create({
   machineTitle: {
     fontSize: THEME.fontSize.md,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   woTitle: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '600',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   woDesc: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
     lineHeight: 18,
   },
   contextMeta: {
     marginTop: 6,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: THEME.colors.cardBorderSubtle,
+    borderTopColor: theme.colors.cardBorderSubtle,
     gap: 3,
   },
   metaText: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   metaStrong: {
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
     fontWeight: '700',
   },
   overdueDate: {
-    color: THEME.colors.danger,
+    color: theme.colors.danger,
     fontWeight: '800',
   },
   infoNote: {
     marginTop: THEME.spacing.xs,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.primaryBorder,
-    backgroundColor: THEME.colors.primaryLight,
+    borderColor: theme.colors.primaryBorder,
+    backgroundColor: theme.colors.primaryLight,
     padding: THEME.spacing.sm,
   },
   warningNote: {
-    borderColor: THEME.colors.warningBorder,
-    backgroundColor: THEME.colors.warningBg,
+    borderColor: theme.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
   },
   infoNoteText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '600',
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   progressCard: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
     gap: THEME.spacing.xs,
@@ -1275,18 +1280,18 @@ const styles = StyleSheet.create({
   progressTitle: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   progressCount: {
     fontFamily: 'monospace',
     fontSize: THEME.fontSize.xs,
     fontWeight: '800',
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   progressTrack: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: THEME.colors.neutralBadgeBg,
+    backgroundColor: theme.colors.neutralBadgeBg,
     overflow: 'hidden',
   },
   progressFill: {
@@ -1296,12 +1301,12 @@ const styles = StyleSheet.create({
   missingSummary: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.warningText,
+    color: theme.colors.warningText,
   },
   readySummary: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.successText,
+    color: theme.colors.successText,
   },
   filterRow: {
     flexDirection: 'row',
@@ -1313,27 +1318,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.full,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.card,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
   },
   filterPillActive: {
-    borderColor: THEME.colors.primary,
-    backgroundColor: THEME.colors.primary,
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primary,
   },
   filterPillText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   filterPillTextActive: {
-    color: THEME.colors.primaryText,
+    color: theme.colors.primaryText,
   },
   sectionBlock: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     marginBottom: THEME.spacing.md,
     overflow: 'hidden',
     ...THEME.shadows.card,
@@ -1343,13 +1348,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: THEME.spacing.sm,
-    backgroundColor: THEME.colors.background,
+    backgroundColor: theme.colors.background,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
   sectionHeaderCardOpen: {
     borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.cardBorder,
+    borderBottomColor: theme.colors.cardBorder,
   },
   sectionTitleWrap: {
     flex: 1,
@@ -1358,19 +1363,19 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   sectionCountMeta: {
     fontFamily: 'monospace',
     fontSize: 11,
     fontWeight: '600',
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   manualCard: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.xl,
     alignItems: 'center',
     gap: THEME.spacing.xs,
@@ -1380,19 +1385,19 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: THEME.fontSize.base,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   manualSubtitle: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
   historyCard: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.md,
     marginTop: THEME.spacing.xs,
   },
@@ -1408,7 +1413,7 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   historyRow: {
     flexDirection: 'row',
@@ -1418,7 +1423,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: THEME.colors.primary,
+    backgroundColor: theme.colors.primary,
     marginTop: 5,
   },
   historyBody: {
@@ -1427,16 +1432,16 @@ const styles = StyleSheet.create({
   historyAction: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   historyMeta: {
     fontSize: 11,
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
     fontFamily: 'monospace',
   },
   historyReason: {
     fontSize: 11,
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
   bottomDock: {
@@ -1444,17 +1449,26 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderTopWidth: 1,
-    borderTopColor: THEME.colors.cardBorder,
-    padding: THEME.spacing.md,
+    borderTopColor: theme.colors.cardBorder,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: THEME.spacing.md,
     ...THEME.shadows.card,
   },
   dockButtons: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: THEME.spacing.sm,
   },
-  dockBtnHalf: {
-    flex: 1,
+  dockBtnSecondary: {
+    flex: 0.9,
+    paddingHorizontal: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.lg,
+  },
+  dockBtnPrimary: {
+    flex: 1.4,
+    paddingHorizontal: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.lg,
   },
 });

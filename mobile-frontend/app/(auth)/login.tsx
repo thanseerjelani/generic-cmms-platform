@@ -19,7 +19,7 @@ import { CmtiLogo } from '../../src/components/branding/CmtiLogo';
 import { Button } from '../../src/components/ui/Button';
 import { Icon } from '../../src/components/ui/Icon';
 import { TextField, type TextInputInstance } from '../../src/components/ui/TextField';
-import { THEME } from '../../src/constants/theme';
+import { THEME, useAppTheme } from '../../src/constants/theme';
 import { getMeApi, loginApi } from '../../src/features/auth/api/auth.api';
 import { type LoginFormData, loginSchema } from '../../src/features/auth/schemas/auth.schema';
 import { hasTechnicianMobileAccess } from '../../src/features/auth/utils/roleGuard';
@@ -29,6 +29,7 @@ import { useAuthStore } from '../../src/store/auth.store';
 export default function LoginScreen() {
   const router = useRouter();
   const setSession = useAuthStore((state) => state.setSession);
+  const theme = useAppTheme();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const passwordInputRef = useRef<TextInputInstance>(null);
 
@@ -112,7 +113,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <StatusBar style="light" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -155,22 +156,38 @@ export default function LoginScreen() {
               style={[
                 styles.card,
                 {
+                  backgroundColor: theme.colors.card,
+                  borderColor: theme.colors.cardBorder,
                   opacity: fadeAnim,
                   transform: [{ translateY: slideAnim }],
                 },
               ]}
             >
-              <View style={styles.cardAccentBar} />
+              <View style={[styles.cardAccentBar, { backgroundColor: theme.colors.primary }]} />
 
               <View style={styles.cardHeader}>
-                <Text style={styles.welcomeTitle}>Welcome back</Text>
-                <Text style={styles.welcomeSubtitle}>Sign in to start your shift</Text>
+                <Text style={[styles.welcomeTitle, { color: theme.colors.textPrimary }]}>
+                  Welcome back
+                </Text>
+                <Text style={[styles.welcomeSubtitle, { color: theme.colors.textMuted }]}>
+                  Sign in to start your shift
+                </Text>
               </View>
 
               {errorMessage ? (
-                <View style={styles.alertBox}>
-                  <Icon name="alert" size={18} color={THEME.colors.danger} />
-                  <Text style={styles.alertMessage}>{errorMessage}</Text>
+                <View
+                  style={[
+                    styles.alertBox,
+                    {
+                      backgroundColor: theme.colors.dangerBg,
+                      borderColor: theme.colors.dangerBorder,
+                    },
+                  ]}
+                >
+                  <Icon name="alert" size={18} color={theme.colors.danger} />
+                  <Text style={[styles.alertMessage, { color: theme.colors.dangerText }]}>
+                    {errorMessage}
+                  </Text>
                 </View>
               ) : null}
 
@@ -182,7 +199,7 @@ export default function LoginScreen() {
                     <TextField
                       label="Work Email"
                       placeholder="technician@plant.com"
-                      leftIcon={<Icon name="mail" size={18} color={THEME.colors.textMuted} />}
+                      leftIcon={<Icon name="mail" size={18} color={theme.colors.textMuted} />}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoComplete="email"
@@ -206,7 +223,7 @@ export default function LoginScreen() {
                       ref={passwordInputRef}
                       label="Password"
                       placeholder="Enter your password"
-                      leftIcon={<Icon name="lock" size={18} color={THEME.colors.textMuted} />}
+                      leftIcon={<Icon name="lock" size={18} color={theme.colors.textMuted} />}
                       isPassword
                       autoCapitalize="none"
                       returnKeyType="done"
@@ -226,7 +243,7 @@ export default function LoginScreen() {
                   onPress={() => void handleSubmit(onSubmit)()}
                   isLoading={isSubmitting}
                   rightIcon={
-                    <Icon name="chevronRight" size={18} color={THEME.colors.primaryText} />
+                    <Icon name="chevronRight" size={18} color={theme.colors.primaryText} />
                   }
                   style={styles.submitButton}
                 />
@@ -235,8 +252,16 @@ export default function LoginScreen() {
 
             {/* Balanced Bottom Help + Branding Footer */}
             <SafeAreaView edges={['bottom']} style={styles.footerSafe}>
-              <View style={styles.helpPill}>
-                <Text style={styles.helpText}>
+              <View
+                style={[
+                  styles.helpPill,
+                  {
+                    backgroundColor: theme.colors.neutralBadgeBg,
+                    borderColor: theme.colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text style={[styles.helpText, { color: theme.colors.textSecondary }]}>
                   Need access or password help? Contact your supervisor.
                 </Text>
               </View>

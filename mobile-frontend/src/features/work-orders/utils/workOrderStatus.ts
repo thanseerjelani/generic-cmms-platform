@@ -1,4 +1,4 @@
-import { THEME } from '../../../constants/theme';
+import { THEME, type Theme } from '../../../constants/theme';
 import type {
   WorkOrderPriority,
   WorkOrderSourceType,
@@ -35,69 +35,69 @@ export function getStatusLabel(status: WorkOrderStatus): string {
   }
 }
 
-export function getStatusBadgeColors(status: WorkOrderStatus): BadgeColors {
+export function getStatusBadgeColors(status: WorkOrderStatus, theme: Theme = THEME): BadgeColors {
   switch (status) {
     case 'IN_PROGRESS':
     case 'ASSIGNED':
       return {
-        bg: THEME.colors.primaryLight,
-        border: THEME.colors.primaryBorder,
-        text: THEME.colors.primary,
+        bg: theme.colors.primaryLight,
+        border: theme.colors.primaryBorder,
+        text: theme.colors.primary,
       };
     case 'ON_HOLD':
       return {
-        bg: THEME.colors.warningBg,
-        border: THEME.colors.warningBorder,
-        text: THEME.colors.warningText,
+        bg: theme.colors.warningBg,
+        border: theme.colors.warningBorder,
+        text: theme.colors.warningText,
       };
     case 'COMPLETED':
     case 'VERIFIED':
     case 'CLOSED':
       return {
-        bg: THEME.colors.successBg,
-        border: THEME.colors.successBorder,
-        text: THEME.colors.successText,
+        bg: theme.colors.successBg,
+        border: theme.colors.successBorder,
+        text: theme.colors.successText,
       };
     case 'CANCELLED':
       return {
-        bg: THEME.colors.dangerBg,
-        border: THEME.colors.dangerBorder,
-        text: THEME.colors.dangerText,
+        bg: theme.colors.dangerBg,
+        border: theme.colors.dangerBorder,
+        text: theme.colors.dangerText,
       };
     default:
       return {
-        bg: THEME.colors.neutralBadgeBg,
-        border: THEME.colors.neutralBadgeBorder,
-        text: THEME.colors.neutralBadgeText,
+        bg: theme.colors.neutralBadgeBg,
+        border: theme.colors.neutralBadgeBorder,
+        text: theme.colors.neutralBadgeText,
       };
   }
 }
 
-export function getPriorityBadgeColors(priority: WorkOrderPriority): BadgeColors {
+export function getPriorityBadgeColors(priority: WorkOrderPriority, theme: Theme = THEME): BadgeColors {
   switch (priority) {
     case 'CRITICAL':
       return {
-        bg: THEME.colors.dangerBg,
-        border: THEME.colors.dangerBorder,
-        text: THEME.colors.dangerText,
+        bg: theme.colors.dangerBg,
+        border: theme.colors.dangerBorder,
+        text: theme.colors.dangerText,
       };
     case 'HIGH':
       return {
-        bg: THEME.colors.warningBg,
-        border: THEME.colors.warningBorder,
-        text: THEME.colors.warningText,
+        bg: theme.colors.warningBg,
+        border: theme.colors.warningBorder,
+        text: theme.colors.warningText,
       };
     case 'MEDIUM':
       return {
-        bg: THEME.colors.primaryLight,
-        border: THEME.colors.primaryBorder,
-        text: THEME.colors.primary,
+        bg: theme.colors.primaryLight,
+        border: theme.colors.primaryBorder,
+        text: theme.colors.primary,
       };
     default:
       return {
-        bg: THEME.colors.neutralBadgeBg,
-        border: THEME.colors.neutralBadgeBorder,
-        text: THEME.colors.neutralBadgeText,
+        bg: theme.colors.neutralBadgeBg,
+        border: theme.colors.neutralBadgeBorder,
+        text: theme.colors.neutralBadgeText,
       };
   }
 }

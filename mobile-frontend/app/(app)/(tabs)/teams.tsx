@@ -15,7 +15,7 @@ import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
 import { SearchInput } from '../../../src/components/ui/SearchInput';
 import { STRINGS } from '../../../src/constants/strings';
-import { THEME } from '../../../src/constants/theme';
+import { THEME, useAppTheme } from '../../../src/constants/theme';
 import { teamsApi } from '../../../src/features/teams/api/teams.api';
 import type {
   Team,
@@ -23,6 +23,7 @@ import type {
 } from '../../../src/features/teams/types/team.types';
 
 export default function TeamsTabScreen() {
+  const theme = useAppTheme();
   const [teams, setTeams] = useState<Team[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -96,7 +97,12 @@ export default function TeamsTabScreen() {
     const isLoadingDetail = loadingDetailId === item.id;
 
     return (
-      <View style={styles.card}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder },
+        ]}
+      >
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => handleToggleExpand(item.id)}
@@ -104,31 +110,41 @@ export default function TeamsTabScreen() {
         >
           <View style={styles.cardTopRow}>
             <View style={styles.nameWithCode}>
-              <Text style={styles.teamName}>{item.name}</Text>
+              <Text style={[styles.teamName, { color: theme.colors.textPrimary }]}>
+                {item.name}
+              </Text>
               <Badge label={item.team_code} tone="neutral" mono />
             </View>
             <View
               style={[
                 styles.statusBadge,
                 item.status === 'ACTIVE'
-                  ? styles.statusActive
-                  : styles.statusInactive,
+                  ? {
+                      backgroundColor: theme.colors.successBg,
+                      borderColor: theme.colors.successBorder,
+                    }
+                  : {
+                      backgroundColor: theme.colors.neutralBadgeBg,
+                      borderColor: theme.colors.neutralBadgeBorder,
+                    },
               ]}
             >
               <View
                 style={[
                   styles.statusDot,
-                  item.status === 'ACTIVE'
-                    ? styles.statusDotActive
-                    : styles.statusDotInactive,
+                  {
+                    backgroundColor:
+                      item.status === 'ACTIVE' ? theme.colors.success : theme.colors.textMuted,
+                  },
                 ]}
               />
               <Text
                 style={[
                   styles.statusText,
-                  item.status === 'ACTIVE'
-                    ? styles.statusTextActive
-                    : styles.statusTextInactive,
+                  {
+                    color:
+                      item.status === 'ACTIVE' ? theme.colors.successText : theme.colors.textMuted,
+                  },
                 ]}
               >
                 {item.status === 'ACTIVE' ? 'Active' : 'Inactive'}
@@ -136,16 +152,16 @@ export default function TeamsTabScreen() {
             </View>
           </View>
 
-          <View style={styles.metaRow}>
+          <View style={[styles.metaRow, { backgroundColor: theme.colors.cardBorderSubtle }]}>
             <View style={styles.metaColumn}>
-              <Text style={styles.metaLabel}>TEAM LEAD</Text>
-              <Text style={styles.metaValue}>
+              <Text style={[styles.metaLabel, { color: theme.colors.textMuted }]}>TEAM LEAD</Text>
+              <Text style={[styles.metaValue, { color: theme.colors.textPrimary }]}>
                 {item.team_lead_name || 'Unassigned'}
               </Text>
             </View>
             <View style={styles.metaColumn}>
-              <Text style={styles.metaLabel}>MEMBERS</Text>
-              <Text style={styles.metaValue}>
+              <Text style={[styles.metaLabel, { color: theme.colors.textMuted }]}>MEMBERS</Text>
+              <Text style={[styles.metaValue, { color: theme.colors.textPrimary }]}>
                 {STRINGS.team.membersCount(item.member_count)}
               </Text>
             </View>
@@ -153,7 +169,7 @@ export default function TeamsTabScreen() {
               <Icon
                 name={isExpanded ? 'chevronLeft' : 'chevronRight'}
                 size={18}
-                color={THEME.colors.textMuted}
+                color={theme.colors.textMuted}
               />
             </View>
           </View>
@@ -161,27 +177,55 @@ export default function TeamsTabScreen() {
 
         {/* Expanded Member List */}
         {isExpanded && (
-          <View style={styles.membersContainer}>
-            <Text style={styles.membersSectionTitle}>ASSIGNED ROSTER</Text>
+          <View
+            style={[
+              styles.membersContainer,
+              {
+                borderTopColor: theme.colors.cardBorder,
+                backgroundColor: theme.colors.background,
+              },
+            ]}
+          >
+            <Text style={[styles.membersSectionTitle, { color: theme.colors.textMuted }]}>
+              ASSIGNED ROSTER
+            </Text>
 
             {isLoadingDetail ? (
               <View style={styles.detailLoadingRow}>
-                <ActivityIndicator size="small" color={THEME.colors.primary} />
-                <Text style={styles.detailLoadingText}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <Text style={[styles.detailLoadingText, { color: theme.colors.textMuted }]}>
                   {STRINGS.feedback.loadingGeneral}
                 </Text>
               </View>
             ) : detail?.members && detail.members.length > 0 ? (
               detail.members.map((member) => (
-                <View key={member.user_id} style={styles.memberRow}>
-                  <View style={styles.memberAvatar}>
-                    <Text style={styles.avatarInitial}>
+                <View
+                  key={member.user_id}
+                  style={[
+                    styles.memberRow,
+                    { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.memberAvatar,
+                      {
+                        backgroundColor: theme.colors.primaryLight,
+                        borderColor: theme.colors.primaryBorder,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.avatarInitial, { color: theme.colors.primary }]}>
                       {member.full_name?.charAt(0) || 'M'}
                     </Text>
                   </View>
                   <View style={styles.memberInfo}>
-                    <Text style={styles.memberName}>{member.full_name}</Text>
-                    <Text style={styles.memberCode}>{member.user_code}</Text>
+                    <Text style={[styles.memberName, { color: theme.colors.textPrimary }]}>
+                      {member.full_name}
+                    </Text>
+                    <Text style={[styles.memberCode, { color: theme.colors.textMuted }]}>
+                      {member.user_code}
+                    </Text>
                   </View>
                   <Badge
                     label={getRoleLabel(member.membership_role)}
@@ -190,7 +234,7 @@ export default function TeamsTabScreen() {
                 </View>
               ))
             ) : (
-              <Text style={styles.noMembersText}>
+              <Text style={[styles.noMembersText, { color: theme.colors.textMuted }]}>
                 No members found in this team.
               </Text>
             )}
@@ -201,10 +245,12 @@ export default function TeamsTabScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.screenTitle}>{STRINGS.team.title}</Text>
-        <Text style={styles.screenSubtitle}>
+        <Text style={[styles.screenTitle, { color: theme.colors.textPrimary }]}>
+          {STRINGS.team.title}
+        </Text>
+        <Text style={[styles.screenSubtitle, { color: theme.colors.textMuted }]}>
           Operational maintenance teams & personnel
         </Text>
       </View>
@@ -215,22 +261,27 @@ export default function TeamsTabScreen() {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholder={STRINGS.team.searchPlaceholder}
-          containerStyle={styles.searchCardInput}
+          containerStyle={[
+            styles.searchCardInput,
+            { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder },
+          ]}
         />
       </View>
 
       {/* Content */}
       {isLoading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={THEME.colors.primary} />
-          <Text style={styles.centerLoadingText}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={[styles.centerLoadingText, { color: theme.colors.textMuted }]}>
             {STRINGS.feedback.loadingTeams}
           </Text>
         </View>
       ) : errorMessage ? (
         <View style={styles.centerContainer}>
-          <Icon name="alert" size={32} color={THEME.colors.danger} />
-          <Text style={styles.errorText}>{errorMessage}</Text>
+          <Icon name="alert" size={32} color={theme.colors.danger} />
+          <Text style={[styles.errorText, { color: theme.colors.dangerText }]}>
+            {errorMessage}
+          </Text>
           <Button
             title={STRINGS.feedback.tryAgain}
             variant="primary"
@@ -249,12 +300,12 @@ export default function TeamsTabScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={onRefresh}
-              tintColor={THEME.colors.primary}
+              tintColor={theme.colors.primary}
             />
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>
+              <Text style={[styles.emptyText, { color: theme.colors.textMuted }]}>
                 {STRINGS.team.emptyDirectory}
               </Text>
             </View>

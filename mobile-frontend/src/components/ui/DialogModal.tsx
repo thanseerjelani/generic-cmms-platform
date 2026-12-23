@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { THEME } from '../../constants/theme';
+import { THEME, useAppTheme } from '../../constants/theme';
 
 interface DialogModalProps {
   visible: boolean;
@@ -24,6 +24,7 @@ export function DialogModal({
   cardStyle,
   children,
 }: DialogModalProps) {
+  const theme = useAppTheme();
   return (
     <Modal
       visible={visible}
@@ -43,7 +44,14 @@ export function DialogModal({
         <TouchableOpacity
           activeOpacity={1}
           onPress={(e) => e.stopPropagation()}
-          style={[styles.card, cardStyle]}
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.cardBorder,
+            },
+            cardStyle,
+          ]}
         >
           {children}
         </TouchableOpacity>
