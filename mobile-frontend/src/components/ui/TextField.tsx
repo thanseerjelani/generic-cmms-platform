@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { type ComponentRef, type ReactNode, forwardRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,117 +8,123 @@ import {
   View,
 } from 'react-native';
 
+import { THEME } from '../../constants/theme';
+
+export type TextInputInstance = ComponentRef<typeof TextInput>;
+
 export interface TextFieldProps extends TextInputProps {
   label?: string;
   error?: string;
   isPassword?: boolean;
+  leftIcon?: ReactNode;
 }
 
-export const TextField: React.FC<TextFieldProps> = ({
-  label,
-  error,
-  isPassword = false,
-  style,
-  onFocus,
-  onBlur,
-  ...props
-}) => {
-  const [isSecure, setIsSecure] = useState(isPassword);
-  const [isFocused, setIsFocused] = useState(false);
+export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
+  ({ label, error, isPassword = false, leftIcon, style, onFocus, onBlur, ...props }, ref) => {
+    const [isSecure, setIsSecure] = useState(isPassword);
+    const [isFocused, setIsFocused] = useState(false);
 
-  return (
-    <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
-      <View
-        style={[
-          styles.inputWrapper,
-          isFocused && styles.inputFocused,
-          !!error && styles.inputError,
-        ]}
-      >
-        <TextInput
-          style={[styles.input, style]}
-          placeholderTextColor="#94a3b8"
-          secureTextEntry={isSecure}
-          autoCapitalize="none"
-          onFocus={(e) => {
-            setIsFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setIsFocused(false);
-            onBlur?.(e);
-          }}
-          {...props}
-        />
-        {isPassword && (
-          <TouchableOpacity
-            onPress={() => setIsSecure(!isSecure)}
-            style={styles.visibilityToggle}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.visibilityToggleText}>
-              {isSecure ? 'SHOW' : 'HIDE'}
-            </Text>
-          </TouchableOpacity>
-        )}
+    return (
+      <View style={styles.container}>
+        {label ? <Text style={styles.label}>{label}</Text> : null}
+        <View
+          style={[
+            styles.inputWrapper,
+            isFocused && styles.inputFocused,
+            Boolean(error) && styles.inputError,
+          ]}
+        >
+          {leftIcon ? <View style={styles.leftIconWrap}>{leftIcon}</View> : null}
+          <TextInput
+            ref={ref}
+            style={[styles.input, style]}
+            placeholderTextColor={THEME.colors.textMuted}
+            secureTextEntry={isSecure}
+            autoCapitalize="none"
+            onFocus={(e) => {
+              setIsFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setIsFocused(false);
+              onBlur?.(e);
+            }}
+            {...props}
+          />
+          {isPassword ? (
+            <TouchableOpacity
+              onPress={() => setIsSecure((prev) => !prev)}
+              style={styles.visibilityToggle}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.visibilityToggleText}>
+                {isSecure ? 'Show' : 'Hide'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
-    </View>
-  );
-};
+    );
+  }
+);
+
+TextField.displayName = 'TextField';
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
+    marginBottom: THEME.spacing.md,
     width: '100%',
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1e293b',
+    fontSize: THEME.fontSize.sm,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
     marginBottom: 6,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 8,
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 14,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.cardBorder,
+    borderRadius: THEME.borderRadius.md,
+    backgroundColor: THEME.colors.background,
+    paddingHorizontal: THEME.spacing.md,
+    minHeight: 52,
   },
   inputFocused: {
-    borderColor: '#2563eb', // Matches web frontend focus ring
-    backgroundColor: '#ffffff',
+    borderColor: THEME.colors.primary,
+    backgroundColor: THEME.colors.card,
   },
   inputError: {
-    borderColor: '#ef4444',
-    backgroundColor: '#fef2f2',
+    borderColor: THEME.colors.danger,
+    backgroundColor: THEME.colors.dangerBg,
   },
   input: {
     flex: 1,
-    height: 48,
-    fontSize: 15,
-    color: '#0f172a',
+    minHeight: 50,
+    fontSize: THEME.fontSize.base,
+    color: THEME.colors.textPrimary,
+  },
+  leftIconWrap: {
+    marginRight: THEME.spacing.sm,
   },
   visibilityToggle: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: THEME.borderRadius.sm,
+    backgroundColor: THEME.colors.neutralBadgeBg,
   },
   visibilityToggleText: {
-    fontSize: 11,
+    fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: '#475569',
-    letterSpacing: 0.6,
+    color: THEME.colors.textSecondary,
   },
   errorText: {
-    fontSize: 12,
-    color: '#dc2626',
+    fontSize: THEME.fontSize.xs,
+    color: THEME.colors.dangerText,
     marginTop: 4,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 });

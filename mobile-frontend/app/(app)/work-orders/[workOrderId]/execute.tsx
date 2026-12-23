@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Badge } from '../../../../src/components/ui/Badge';
 import { Button } from '../../../../src/components/ui/Button';
+import { AnimatedChevron, Collapsible } from '../../../../src/components/ui/Collapsible';
 import { Icon } from '../../../../src/components/ui/Icon';
 import { THEME } from '../../../../src/constants/theme';
 import {
@@ -40,8 +41,10 @@ import type {
 } from '../../../../src/features/work-orders/types/execution.types';
 import type { WorkOrderCheckpointSnapshot } from '../../../../src/features/work-orders/types/workOrder.types';
 import {
+  formatCleanTaskTitle,
   formatDateTime,
   formatSourceLabel,
+  formatWorkOrderDueLabel,
   getPriorityBadgeColors,
   getStatusBadgeColors,
   getStatusLabel,
@@ -91,6 +94,9 @@ export default function WorkOrderExecutionScreen() {
   const [submitMissing, setSubmitMissing] = useState<MissingCheckpointItem[]>([]);
   const [holdModalOpen, setHoldModalOpen] = useState(false);
   const [completeModalOpen, setCompleteModalOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [deletingEvidenceId, setDeletingEvidenceId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -112,6 +118,9 @@ export default function WorkOrderExecutionScreen() {
     setErrorMsg(null);
     setConflictBanner(null);
     setSubmitMissing([]);
+    setDetailsOpen(false);
+    setTimelineOpen(false);
+    setCollapsedSections({});
   }, [woId]);
 
   const responsesByKey = useMemo(() => {
@@ -256,6 +265,84 @@ export default function WorkOrderExecutionScreen() {
       }
       return false;
     }
+  };
+
+  const handleRequestSubmit = () => {
+    if (!checklist) {
+      setCompleteModalOpen(true);
+      return;
+    }
+
+    const liveMissing: MissingCheckpointItem[] = [];
+    for (const rule of checklist.checkpoint_rules_snapshot) {
+      const versionId =
+        rule.checklist_template_version_id ?? checklist.checklist_template_version_id;
+      const key = checkpointKey(versionId, rule.template_checkpoint_id);
+      const draft = getEffectiveDraft(key);
+      const answered =
+        rule.response_type === 'NUMERIC'
+          ? draft.numericValue.trim() !== '' && !Number.isNaN(Number(draft.numericValue))
+          : isRuleAnswered(rule, draft);
+
+      if (rule.is_required && !answered) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_RESPONSE',
+        });
+      }
+
+      const evList = evidenceByKey.get(key) ?? [];
+      if (
+        rule.photo_evidence_policy === 'REQUIRED' &&
+        !evList.some((ev) => ev.evidence_type === 'PHOTO')
+      ) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_PHOTO',
+        });
+      }
+      if (
+        rule.video_evidence_policy === 'REQUIRED' &&
+        !evList.some((ev) => ev.evidence_type === 'VIDEO')
+      ) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_VIDEO',
+        });
+      }
+      if (
+        rule.document_evidence_policy === 'REQUIRED' &&
+        !evList.some((ev) => ev.evidence_type === 'DOCUMENT')
+      ) {
+        liveMissing.push({
+          checklist_template_version_id: versionId,
+          template_checkpoint_id: rule.template_checkpoint_id,
+          checkpoint_code: rule.checkpoint_code,
+          reason: 'MISSING_REQUIRED_DOCUMENT',
+        });
+      }
+    }
+
+    if (liveMissing.length > 0) {
+      setSubmitMissing(liveMissing);
+      if (filter === 'ANSWERED') {
+        setFilter('ALL');
+      }
+      const firstCode = liveMissing[0].checkpoint_code;
+      setErrorMsg(
+        `Cannot submit yet: ${liveMissing.length} required item(s) missing (starting at ${firstCode}).`
+      );
+      return;
+    }
+
+    setErrorMsg(null);
+    setCompleteModalOpen(true);
   };
 
   const handleConfirmComplete = async (notes: string) => {
@@ -438,13 +525,14 @@ export default function WorkOrderExecutionScreen() {
     );
   }
 
-  const effectiveMissing =
-    submitMissing.length > 0 ? submitMissing : data.completeness.missing_items;
   const missingKeySet = new Set(
-    effectiveMissing.map((m) =>
+    submitMissing.map((m) =>
       checkpointKey(m.checklist_template_version_id, m.template_checkpoint_id)
     )
   );
+  const totalCheckpoints = checklist?.checkpoint_rules_snapshot.length ?? 0;
+  const cleanTitle = formatCleanTaskTitle(wo.title, wo.asset_name);
+  const hasExtraDetails = Boolean(wo.asset_code || wo.description);
   const overdue = isWorkOrderOverdue(wo, todayStartMs);
   const statusColors = getStatusBadgeColors(wo.status);
   const priorityColors = getPriorityBadgeColors(wo.priority);
@@ -565,43 +653,68 @@ export default function WorkOrderExecutionScreen() {
           </View>
         ) : null}
 
-        {/* Machine & Work Order Context */}
+        {/* Simplified Machine & Work Order Context */}
         <View style={styles.contextCard}>
-          <View style={styles.contextBadges}>
-            <Badge
-              label={wo.priority}
-              colors={priorityColors}
-              textStyle={styles.smallBadgeText}
-            />
-            <Badge
-              label={`${formatSourceLabel(wo.source_type)} · ${wo.work_type}`}
-              tone="neutral"
-              textStyle={styles.smallBadgeText}
-            />
-            {overdue ? (
+          <View style={styles.contextTopRow}>
+            <View style={styles.contextBadges}>
               <Badge
-                label="OVERDUE"
-                tone="danger"
-                textStyle={styles.overdueBadgeText}
+                label={wo.priority}
+                colors={priorityColors}
+                textStyle={styles.smallBadgeText}
               />
+              <Badge
+                label={formatSourceLabel(wo.source_type)}
+                tone="neutral"
+                textStyle={styles.smallBadgeText}
+              />
+              {overdue ? (
+                <Badge
+                  label="OVERDUE"
+                  tone="danger"
+                  textStyle={styles.overdueBadgeText}
+                />
+              ) : null}
+            </View>
+
+            {hasExtraDetails ? (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => setDetailsOpen((prev) => !prev)}
+                style={styles.detailsToggleBtn}
+              >
+                <Text style={styles.detailsToggleText}>
+                  {detailsOpen ? 'Less' : 'Details'}
+                </Text>
+              </TouchableOpacity>
             ) : null}
           </View>
 
           <Text style={styles.machineTitle}>
             {wo.asset_name || wo.asset_id}
-            {wo.asset_code ? ` (${wo.asset_code})` : ''}
           </Text>
-          <Text style={styles.woTitle}>{wo.title}</Text>
-          {wo.description ? <Text style={styles.woDesc}>{wo.description}</Text> : null}
+          <Text style={styles.woTitle}>{cleanTitle}</Text>
 
-          <View style={styles.contextMeta}>
+          <View style={styles.contextMetaRow}>
             <Text style={styles.metaText}>
-              Due: <Text style={overdue ? styles.overdueDate : styles.metaStrong}>{formatDateTime(wo.due_at)}</Text>
+              Due:{' '}
+              <Text style={overdue ? styles.overdueDate : styles.metaStrong}>
+                {formatWorkOrderDueLabel(wo.due_at, wo.source_type)}
+              </Text>
             </Text>
+            <Text style={styles.metaDot}>·</Text>
             <Text style={styles.metaText}>
-              Assignee: <Text style={styles.metaStrong}>{wo.assignee_name || user?.full_name || 'Assigned'}</Text>
+              {wo.assignee_name || user?.full_name || 'Assigned'}
             </Text>
           </View>
+
+          <Collapsible isOpen={detailsOpen}>
+            <View style={styles.extraDetailsBox}>
+              {wo.asset_code ? (
+                <Text style={styles.woDesc}>Machine ID: {wo.asset_code}</Text>
+              ) : null}
+              {wo.description ? <Text style={styles.woDesc}>{wo.description}</Text> : null}
+            </View>
+          </Collapsible>
 
           {!isInProgress ? (
             <View style={[styles.infoNote, needsApproval && styles.warningNote]}>
@@ -649,46 +762,48 @@ export default function WorkOrderExecutionScreen() {
                   ]}
                 />
               </View>
-              {effectiveMissing.length > 0 ? (
+              {submitMissing.length > 0 ? (
                 <Text style={styles.missingSummary}>
-                  Missing {effectiveMissing.length} required item(s) before submission.
+                  Missing {submitMissing.length} required item(s) before submission.
                 </Text>
-              ) : (
+              ) : data.completeness.ready_for_submission ? (
                 <Text style={styles.readySummary}>All required checkpoints &amp; photos ready.</Text>
-              )}
+              ) : null}
             </View>
 
-            {/* Filter Chips */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}
-            >
-              {(
-                [
-                  { id: 'ALL', label: 'All Steps' },
-                  { id: 'PENDING', label: 'Pending' },
-                  { id: 'REQUIRED', label: 'Required Only' },
-                  { id: 'ANSWERED', label: 'Answered' },
-                ] as const
-              ).map((opt) => {
-                const active = filter === opt.id;
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    activeOpacity={0.8}
-                    onPress={() => setFilter(opt.id)}
-                    style={[styles.filterPill, active && styles.filterPillActive]}
-                  >
-                    <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            {/* Filter Chips (shown only when > 2 checkpoints to avoid clutter) */}
+            {totalCheckpoints > 2 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
+              >
+                {(
+                  [
+                    { id: 'ALL', label: 'All Steps' },
+                    { id: 'PENDING', label: 'Pending' },
+                    { id: 'REQUIRED', label: 'Required Only' },
+                    { id: 'ANSWERED', label: 'Answered' },
+                  ] as const
+                ).map((opt) => {
+                  const active = filter === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      activeOpacity={0.8}
+                      onPress={() => setFilter(opt.id)}
+                      style={[styles.filterPill, active && styles.filterPillActive]}
+                    >
+                      <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
 
-            {/* Grouped Checklists */}
+            {/* Grouped Checklists (Collapsible — OPEN by default) */}
             {groupedSections.map((section) => {
               const filteredRules = section.rules.filter((rule) => {
                 const k = checkpointKey(
@@ -705,51 +820,83 @@ export default function WorkOrderExecutionScreen() {
 
               if (filteredRules.length === 0) return null;
 
+              const isSectionOpen = !collapsedSections[section.versionId];
+              const sectionAnsweredCount = section.rules.filter((rule) => {
+                const k = checkpointKey(
+                  rule.checklist_template_version_id ?? section.versionId,
+                  rule.template_checkpoint_id
+                );
+                return isRuleAnswered(rule, getEffectiveDraft(k));
+              }).length;
+
               return (
                 <View key={section.versionId} style={styles.sectionBlock}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>{section.title}</Text>
-                    <Text style={styles.sectionCode}>{section.code}</Text>
-                  </View>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isSectionOpen }}
+                    onPress={() =>
+                      setCollapsedSections((prev) => ({
+                        ...prev,
+                        [section.versionId]: !prev[section.versionId],
+                      }))
+                    }
+                    style={[
+                      styles.sectionHeaderCard,
+                      isSectionOpen && styles.sectionHeaderCardOpen,
+                    ]}
+                  >
+                    <View style={styles.sectionTitleWrap}>
+                      <Text style={styles.sectionTitle}>{section.title}</Text>
+                      <Text style={styles.sectionCountMeta}>
+                        {sectionAnsweredCount}/{section.rules.length} completed · {section.code}
+                      </Text>
+                    </View>
+                    <AnimatedChevron isOpen={isSectionOpen} />
+                  </TouchableOpacity>
 
-                  {filteredRules.map((rule, idx) => {
-                    const verId = rule.checklist_template_version_id ?? section.versionId;
-                    const key = checkpointKey(verId, rule.template_checkpoint_id);
-                    return (
-                      <CheckpointExecutionCard
-                        key={key}
-                        rule={rule}
-                        checklistTemplateVersionId={verId}
-                        stepNumber={rule.display_order || idx + 1}
-                        persisted={responsesByKey.get(key)}
-                        draft={getEffectiveDraft(key)}
-                        evidence={evidenceByKey.get(key) ?? []}
-                        isEditable={isEditable}
-                        hasMissingError={missingKeySet.has(key)}
-                        isUploadingEvidence={uploadMutation.isPending}
-                        deletingEvidenceId={deletingEvidenceId}
-                        onChange={(patch) => handleDraftChange(key, patch)}
-                        onUploadPhoto={async (photo) => {
-                          await uploadMutation.mutateAsync({
-                            checklistTemplateVersionId: photo.checklistTemplateVersionId,
-                            templateCheckpointId: photo.templateCheckpointId,
-                            evidenceType: 'PHOTO',
-                            fileUri: photo.uri,
-                            fileName: photo.fileName,
-                            mimeType: photo.mimeType,
-                          });
-                        }}
-                        onDeleteEvidence={async (evId) => {
-                          setDeletingEvidenceId(evId);
-                          try {
-                            await deleteEvidenceMutation.mutateAsync(evId);
-                          } finally {
-                            setDeletingEvidenceId(null);
-                          }
-                        }}
-                      />
-                    );
-                  })}
+                  <Collapsible isOpen={isSectionOpen}>
+                    {filteredRules.map((rule, idx) => {
+                      const verId = rule.checklist_template_version_id ?? section.versionId;
+                      const key = checkpointKey(verId, rule.template_checkpoint_id);
+                      return (
+                        <CheckpointExecutionCard
+                          key={key}
+                          rule={rule}
+                          checklistTemplateVersionId={verId}
+                          stepNumber={rule.display_order || idx + 1}
+                          persisted={responsesByKey.get(key)}
+                          draft={getEffectiveDraft(key)}
+                          evidence={evidenceByKey.get(key) ?? []}
+                          isEditable={isEditable}
+                          hasMissingError={missingKeySet.has(key)}
+                          embedded
+                          showTopDivider={idx > 0}
+                          isUploadingEvidence={uploadMutation.isPending}
+                          deletingEvidenceId={deletingEvidenceId}
+                          onChange={(patch) => handleDraftChange(key, patch)}
+                          onUploadPhoto={async (photo) => {
+                            await uploadMutation.mutateAsync({
+                              checklistTemplateVersionId: photo.checklistTemplateVersionId,
+                              templateCheckpointId: photo.templateCheckpointId,
+                              evidenceType: 'PHOTO',
+                              fileUri: photo.uri,
+                              fileName: photo.fileName,
+                              mimeType: photo.mimeType,
+                            });
+                          }}
+                          onDeleteEvidence={async (evId) => {
+                            setDeletingEvidenceId(evId);
+                            try {
+                              await deleteEvidenceMutation.mutateAsync(evId);
+                            } finally {
+                              setDeletingEvidenceId(null);
+                            }
+                          }}
+                        />
+                      );
+                    })}
+                  </Collapsible>
                 </View>
               );
             })}
@@ -764,24 +911,40 @@ export default function WorkOrderExecutionScreen() {
           </View>
         )}
 
-        {/* Lifecycle History */}
+        {/* Collapsible Activity Timeline (CLOSED by default) */}
         {wo.status_history && wo.status_history.length > 0 ? (
           <View style={styles.historyCard}>
-            <Text style={styles.historyTitle}>Activity Timeline</Text>
-            {wo.status_history.slice(0, 6).map((h) => (
-              <View key={h.id} style={styles.historyRow}>
-                <View style={styles.historyDot} />
-                <View style={styles.historyBody}>
-                  <Text style={styles.historyAction}>
-                    {h.action} → {h.to_status}
-                  </Text>
-                  <Text style={styles.historyMeta}>
-                    {h.actor_name || h.actor_system || 'System'} · {formatDateTime(h.created_at)}
-                  </Text>
-                  {h.reason ? <Text style={styles.historyReason}>Note: {h.reason}</Text> : null}
-                </View>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: timelineOpen }}
+              onPress={() => setTimelineOpen((prev) => !prev)}
+              style={styles.historyToggleHeader}
+            >
+              <Text style={styles.historyTitle}>
+                Activity Timeline ({wo.status_history.length})
+              </Text>
+              <AnimatedChevron isOpen={timelineOpen} />
+            </TouchableOpacity>
+
+            <Collapsible isOpen={timelineOpen}>
+              <View style={styles.historyListWrap}>
+                {wo.status_history.slice(0, 6).map((h) => (
+                  <View key={h.id} style={styles.historyRow}>
+                    <View style={styles.historyDot} />
+                    <View style={styles.historyBody}>
+                      <Text style={styles.historyAction}>
+                        {h.action} → {h.to_status}
+                      </Text>
+                      <Text style={styles.historyMeta}>
+                        {h.actor_name || h.actor_system || 'System'} · {formatDateTime(h.created_at)}
+                      </Text>
+                      {h.reason ? <Text style={styles.historyReason}>Note: {h.reason}</Text> : null}
+                    </View>
+                  </View>
+                ))}
               </View>
-            ))}
+            </Collapsible>
           </View>
         ) : null}
       </ScrollView>
@@ -804,7 +967,7 @@ export default function WorkOrderExecutionScreen() {
                 variant="primary"
                 size="md"
                 isLoading={submitMutation.isPending}
-                onPress={() => setCompleteModalOpen(true)}
+                onPress={handleRequestSubmit}
                 style={styles.dockBtnHalf}
               />
             </View>
@@ -989,11 +1152,51 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.xs,
     ...THEME.shadows.card,
   },
+  contextTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: THEME.spacing.sm,
+    marginBottom: 4,
+  },
   contextBadges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginBottom: 4,
+  },
+  detailsToggleBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: THEME.borderRadius.xs,
+    backgroundColor: THEME.colors.background,
+    borderWidth: 1,
+    borderColor: THEME.colors.cardBorder,
+  },
+  detailsToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.colors.primary,
+  },
+  extraDetailsBox: {
+    marginTop: 4,
+    padding: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.sm,
+    backgroundColor: THEME.colors.background,
+    gap: 3,
+  },
+  contextMetaRow: {
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.cardBorderSubtle,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  metaDot: {
+    fontSize: THEME.fontSize.xs,
+    color: THEME.colors.textMuted,
   },
   smallBadgeText: {
     fontSize: 10,
@@ -1127,25 +1330,40 @@ const styles = StyleSheet.create({
     color: THEME.colors.primaryText,
   },
   sectionBlock: {
-    marginTop: THEME.spacing.xs,
+    backgroundColor: THEME.colors.card,
+    borderRadius: THEME.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.cardBorder,
+    marginBottom: THEME.spacing.md,
+    overflow: 'hidden',
+    ...THEME.shadows.card,
   },
-  sectionHeader: {
+  sectionHeaderCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: THEME.spacing.sm,
-    paddingHorizontal: 2,
+    gap: THEME.spacing.sm,
+    backgroundColor: THEME.colors.background,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  sectionHeaderCardOpen: {
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.cardBorder,
+  },
+  sectionTitleWrap: {
+    flex: 1,
+    gap: 1,
   },
   sectionTitle: {
-    flex: 1,
     fontSize: THEME.fontSize.sm,
     fontWeight: '800',
     color: THEME.colors.textPrimary,
   },
-  sectionCode: {
+  sectionCountMeta: {
     fontFamily: 'monospace',
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     color: THEME.colors.textMuted,
   },
   manualCard: {
@@ -1176,8 +1394,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.cardBorder,
     padding: THEME.spacing.md,
-    gap: THEME.spacing.sm,
     marginTop: THEME.spacing.xs,
+  },
+  historyToggleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  historyListWrap: {
+    paddingTop: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
   },
   historyTitle: {
     fontSize: THEME.fontSize.sm,

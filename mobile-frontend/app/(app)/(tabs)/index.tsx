@@ -18,10 +18,7 @@ import { Icon } from '../../../src/components/ui/Icon';
 import { SearchInput } from '../../../src/components/ui/SearchInput';
 import { STRINGS } from '../../../src/constants/strings';
 import { THEME } from '../../../src/constants/theme';
-import {
-  SelectDropdown,
-  type DropdownOption,
-} from '../../../src/features/work-orders/components/SelectDropdownModal';
+import { OverdueWorkOrdersModal } from '../../../src/features/dashboard/components/OverdueWorkOrdersModal';
 import {
   TechnicianKpiGrid,
   type TechnicianQueueTab,
@@ -43,26 +40,26 @@ import { useAuthStore } from '../../../src/store/auth.store';
 type AssignmentKindFilter = 'ALL' | 'USER' | 'TEAM';
 
 const QUEUE_TABS: Array<{ id: TechnicianQueueTab; label: string; statuses?: WorkOrderStatus[] }> = [
-  { id: 'READY', label: 'Ready to Start', statuses: ['OPEN', 'ASSIGNED'] },
+  { id: 'READY', label: 'Ready to Do', statuses: ['OPEN', 'ASSIGNED'] },
   { id: 'IN_PROGRESS', label: 'In Progress', statuses: ['IN_PROGRESS'] },
   { id: 'OVERDUE', label: 'Overdue', statuses: ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] },
   { id: 'ON_HOLD', label: 'On Hold', statuses: ['ON_HOLD'] },
-  { id: 'COMPLETED', label: 'Completed', statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'] },
-  { id: 'ALL', label: 'All Assigned' },
+  { id: 'COMPLETED', label: 'Done', statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'] },
+  { id: 'ALL', label: 'All Tasks' },
 ];
 
-const ASSIGNMENT_OPTIONS: Array<DropdownOption<AssignmentKindFilter>> = [
-  { value: 'ALL', label: 'My Direct & Team Tasks' },
-  { value: 'USER', label: 'Direct Tasks Only' },
-  { value: 'TEAM', label: 'Team Tasks Only' },
+const ASSIGNMENT_OPTIONS: Array<{ value: AssignmentKindFilter; label: string }> = [
+  { value: 'ALL', label: 'All Tasks' },
+  { value: 'USER', label: 'Mine' },
+  { value: 'TEAM', label: 'Team' },
 ];
 
-const PRIORITY_OPTIONS: Array<DropdownOption<WorkOrderPriority | ''>> = [
-  { value: '', label: 'All Priorities' },
-  { value: 'CRITICAL', label: 'Critical Priority' },
-  { value: 'HIGH', label: 'High Priority' },
-  { value: 'MEDIUM', label: 'Medium Priority' },
-  { value: 'LOW', label: 'Low Priority' },
+const PRIORITY_OPTIONS: Array<{ value: WorkOrderPriority | ''; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'CRITICAL', label: 'Critical' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'LOW', label: 'Low' },
 ];
 
 export default function TechnicianDashboardScreen() {
@@ -73,6 +70,7 @@ export default function TechnicianDashboardScreen() {
   const canStartWork = permissions.includes('work_orders.start');
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [queueTab, setQueueTab] = useState<TechnicianQueueTab>('READY');
   const [searchInput, setSearchInput] = useState('');
@@ -143,6 +141,14 @@ export default function TechnicianDashboardScreen() {
     { statuses: ['COMPLETED', 'VERIFIED', 'CLOSED'], page: 1, page_size: 1 },
     canReadWorkOrders
   );
+  const onHoldCountQuery = useWorkOrdersListQuery(
+    { statuses: ['ON_HOLD'], page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
+  const allAssignedCountQuery = useWorkOrdersListQuery(
+    { page: 1, page_size: 1 },
+    canReadWorkOrders
+  );
 
   const actionMutation = useWorkOrderActionMutation();
 
@@ -159,6 +165,27 @@ export default function TechnicianDashboardScreen() {
   const readyCount = readyCountQuery.data?.total ?? 0;
   const overdueCount = overdueCountQuery.data?.total ?? 0;
   const completedCount = completedCountQuery.data?.total ?? 0;
+  const onHoldCount = onHoldCountQuery.data?.total ?? 0;
+  const allAssignedCount = allAssignedCountQuery.data?.total ?? 0;
+
+  const activeFiltersCount =
+    (assignmentKind !== 'ALL' ? 1 : 0) +
+    (priorityFilter !== '' ? 1 : 0) +
+    (queueTab === 'ON_HOLD' || queueTab === 'ALL' ? 1 : 0);
+
+  const hasAnyResettableFilter =
+    Boolean(searchInput.trim()) ||
+    assignmentKind !== 'ALL' ||
+    priorityFilter !== '';
+
+  const activeAccentColor =
+    queueTab === 'OVERDUE'
+      ? THEME.colors.danger
+      : queueTab === 'ON_HOLD'
+        ? THEME.colors.warning
+        : queueTab === 'COMPLETED'
+          ? THEME.colors.success
+          : THEME.colors.primary;
 
   const total = queueQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -174,6 +201,8 @@ export default function TechnicianDashboardScreen() {
         readyCountQuery.refetch(),
         overdueCountQuery.refetch(),
         completedCountQuery.refetch(),
+        onHoldCountQuery.refetch(),
+        allAssignedCountQuery.refetch(),
       ]);
     } finally {
       setIsRefreshing(false);
@@ -184,6 +213,8 @@ export default function TechnicianDashboardScreen() {
     readyCountQuery,
     overdueCountQuery,
     completedCountQuery,
+    onHoldCountQuery,
+    allAssignedCountQuery,
   ]);
 
   const handlePrimaryAction = async (wo: WorkOrderSummary) => {
@@ -297,7 +328,7 @@ export default function TechnicianDashboardScreen() {
           </View>
         ) : (
           <>
-            {/* 4 Clear Tappable Status Tiles (Ready to Do first) */}
+            {/* Pure 2x2 KPI Grid */}
             <TechnicianKpiGrid
               activeTab={queueTab}
               inProgressCount={inProgressCount}
@@ -310,74 +341,185 @@ export default function TechnicianDashboardScreen() {
               }}
             />
 
-            {/* Web-Style Queue Tabs + Search + Dropdown Filter Card */}
-            <View style={styles.toolbarCard}>
-              <View style={styles.tabsHeaderRow}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.tabsRow}
-                >
-                  {QUEUE_TABS.map((tab) => {
-                    const active = queueTab === tab.id;
-                    return (
-                      <TouchableOpacity
-                        key={tab.id}
-                        activeOpacity={0.8}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => {
-                          setQueueTab(tab.id);
-                          setPage(1);
-                        }}
-                        style={[styles.tabChip, active && styles.tabChipActive]}
-                      >
-                        <Text style={[styles.tabChipText, active && styles.tabChipTextActive]}>
-                          {tab.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-
-                <View style={styles.countPill}>
-                  <Text style={styles.countPillText}>
-                    Showing {items.length === total ? total : `${items.length}/${total}`} tasks
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.toolbarDivider} />
-
+            {/* Slim Search + Filters Toggle Row */}
+            <View style={styles.searchFilterRow}>
               <SearchInput
                 value={searchInput}
                 onChangeText={(text) => {
                   setSearchInput(text);
                   setPage(1);
                 }}
-                placeholder="Search by machine name, task, or WO number..."
+                placeholder="Search machine, job, or WO #..."
+                containerStyle={styles.searchFlex}
               />
 
-              <View style={styles.dropdownRow}>
-                <SelectDropdown
-                  label="Assignment Filter"
-                  value={assignmentKind}
-                  options={ASSIGNMENT_OPTIONS}
-                  onChange={(next) => {
-                    setAssignmentKind(next);
-                    setPage(1);
-                  }}
-                />
-                <SelectDropdown
-                  label="Priority Filter"
-                  value={priorityFilter}
-                  options={PRIORITY_OPTIONS}
-                  onChange={(next) => {
-                    setPriorityFilter(next);
-                    setPage(1);
-                  }}
-                />
+              <TouchableOpacity
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: filtersOpen }}
+                onPress={() => setFiltersOpen((prev) => !prev)}
+                style={[
+                  styles.filterToggleBtn,
+                  (filtersOpen || activeFiltersCount > 0) && styles.filterToggleBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterToggleText,
+                    (filtersOpen || activeFiltersCount > 0) && styles.filterToggleTextActive,
+                  ]}
+                >
+                  {filtersOpen ? 'Hide' : 'Filters'}
+                </Text>
+                {activeFiltersCount > 0 ? (
+                  <View style={styles.filterCountDot}>
+                    <Text style={styles.filterCountDotText}>{activeFiltersCount}</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            </View>
+
+            {/* Collapsible Inline Quick-Select Chips (No Dropdown Modal) */}
+            {filtersOpen ? (
+              <View style={styles.toolbarCard}>
+                <View style={styles.filterGroup}>
+                  <Text style={styles.filterLabel}>Status</Text>
+                  <View style={styles.chipsWrap}>
+                    {QUEUE_TABS.map((tab) => {
+                      const selected = queueTab === tab.id;
+                      const count =
+                        tab.id === 'READY'
+                          ? readyCount
+                          : tab.id === 'IN_PROGRESS'
+                            ? inProgressCount
+                            : tab.id === 'OVERDUE'
+                              ? overdueCount
+                              : tab.id === 'ON_HOLD'
+                                ? onHoldCount
+                                : tab.id === 'COMPLETED'
+                                  ? completedCount
+                                  : allAssignedCount;
+                      return (
+                        <TouchableOpacity
+                          key={tab.id}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setQueueTab(tab.id);
+                            setPage(1);
+                          }}
+                          style={[
+                            styles.quickChip,
+                            selected &&
+                              (tab.id === 'OVERDUE'
+                                ? styles.quickChipDanger
+                                : tab.id === 'ON_HOLD'
+                                  ? styles.quickChipWarning
+                                  : styles.quickChipActive),
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.quickChipText,
+                              selected && styles.quickChipTextActive,
+                            ]}
+                          >
+                            {tab.label} ({count})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.filterGroup}>
+                  <Text style={styles.filterLabel}>Assigned</Text>
+                  <View style={styles.chipsWrap}>
+                    {ASSIGNMENT_OPTIONS.map((opt) => {
+                      const selected = assignmentKind === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={opt.value}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setAssignmentKind(opt.value);
+                            setPage(1);
+                          }}
+                          style={[styles.quickChip, selected && styles.quickChipActive]}
+                        >
+                          <Text
+                            style={[
+                              styles.quickChipText,
+                              selected && styles.quickChipTextActive,
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.filterGroup}>
+                  <Text style={styles.filterLabel}>Priority</Text>
+                  <View style={styles.chipsWrap}>
+                    {PRIORITY_OPTIONS.map((opt) => {
+                      const selected = priorityFilter === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={opt.value || '__ALL__'}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setPriorityFilter(opt.value);
+                            setPage(1);
+                          }}
+                          style={[
+                            styles.quickChip,
+                            selected &&
+                              (opt.value === 'CRITICAL'
+                                ? styles.quickChipDanger
+                                : opt.value === 'HIGH'
+                                  ? styles.quickChipWarning
+                                  : styles.quickChipActive),
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.quickChipText,
+                              selected && styles.quickChipTextActive,
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
               </View>
+            ) : null}
+
+            {/* Clear Active Section Header */}
+            <View style={styles.currentSectionRow}>
+              <View style={styles.currentSectionLeft}>
+                <View style={[styles.currentDot, { backgroundColor: activeAccentColor }]} />
+                <Text style={styles.sectionTitle}>
+                  {activeTabDef?.label ?? 'Tasks'}
+                </Text>
+              </View>
+              {hasAnyResettableFilter ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSearchInput('');
+                    setAssignmentKind('ALL');
+                    setPriorityFilter('');
+                    setPage(1);
+                  }}
+                  style={styles.resetFiltersBtn}
+                >
+                  <Text style={styles.resetFiltersText}>Reset Filters</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
 
             {actionError ? (
@@ -474,6 +616,15 @@ export default function TechnicianDashboardScreen() {
         onClose={() => setProfileOpen(false)}
         onSignOut={handleSignOut}
       />
+
+      <OverdueWorkOrdersModal
+        todayStartMs={todayStartMs}
+        overdueCutoffIso={overdueCutoffIso}
+        canReadWorkOrders={canReadWorkOrders}
+        onOpenWorkOrder={(wo) =>
+          router.push(`/(app)/work-orders/${wo.id}/execute` as never)
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -516,6 +667,54 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: THEME.colors.primary,
   },
+  searchFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  searchFlex: {
+    flex: 1,
+    backgroundColor: THEME.colors.card,
+  },
+  filterToggleBtn: {
+    minHeight: 44,
+    paddingHorizontal: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.cardBorder,
+    backgroundColor: THEME.colors.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    ...THEME.shadows.card,
+  },
+  filterToggleBtnActive: {
+    borderColor: THEME.colors.primary,
+    backgroundColor: THEME.colors.primaryLight,
+  },
+  filterToggleText: {
+    fontSize: THEME.fontSize.xs,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
+  },
+  filterToggleTextActive: {
+    color: THEME.colors.primary,
+  },
+  filterCountDot: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: THEME.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterCountDotText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: THEME.colors.primaryText,
+  },
   toolbarCard: {
     backgroundColor: THEME.colors.card,
     borderRadius: THEME.borderRadius.lg,
@@ -526,56 +725,83 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.sm,
     ...THEME.shadows.card,
   },
-  tabsHeaderRow: {
-    gap: THEME.spacing.xs,
+  filterGroup: {
+    gap: 6,
   },
-  tabsRow: {
+  filterLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  chipsWrap: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  tabChip: {
-    minHeight: 36,
+  quickChip: {
+    minHeight: 34,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: 6,
-    borderRadius: THEME.borderRadius.md,
+    borderRadius: THEME.borderRadius.full,
+    borderWidth: 1,
+    borderColor: THEME.colors.cardBorder,
+    backgroundColor: THEME.colors.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  tabChipActive: {
+  quickChipActive: {
     backgroundColor: THEME.colors.primary,
+    borderColor: THEME.colors.primary,
   },
-  tabChipText: {
+  quickChipDanger: {
+    backgroundColor: THEME.colors.danger,
+    borderColor: THEME.colors.danger,
+  },
+  quickChipWarning: {
+    backgroundColor: THEME.colors.warning,
+    borderColor: THEME.colors.warning,
+  },
+  quickChipText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
     color: THEME.colors.textSecondary,
   },
-  tabChipTextActive: {
+  quickChipTextActive: {
     color: THEME.colors.primaryText,
   },
-  countPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: THEME.colors.neutralBadgeBg,
-    borderColor: THEME.colors.neutralBadgeBorder,
-    borderWidth: 1,
-    borderRadius: THEME.borderRadius.sm,
-    paddingHorizontal: THEME.spacing.sm,
-    paddingVertical: 3,
+  currentSectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
   },
-  countPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: THEME.colors.textSecondary,
-    fontFamily: 'monospace',
-  },
-  toolbarDivider: {
-    height: 1,
-    backgroundColor: THEME.colors.cardBorderSubtle,
-  },
-  dropdownRow: {
+  currentSectionLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: THEME.spacing.sm,
+    flex: 1,
+  },
+  currentDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  sectionTitle: {
+    fontSize: THEME.fontSize.sm,
+    fontWeight: '800',
+    color: THEME.colors.textPrimary,
+  },
+  resetFiltersBtn: {
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: 4,
+  },
+  resetFiltersText: {
+    fontSize: THEME.fontSize.xs,
+    fontWeight: '700',
+    color: THEME.colors.primary,
   },
   warningBanner: {
     borderRadius: THEME.borderRadius.md,

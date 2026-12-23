@@ -32,16 +32,19 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
   const cards: Array<{
     id: TechnicianQueueTab;
     label: string;
+    subLabel: string;
     count: number;
     icon: IconName;
     accentColor: string;
     activeBg: string;
     activeBorder: string;
+    idleHighlight?: { bg: string; border: string };
     valueColor?: string;
   }> = [
     {
       id: 'READY',
       label: 'Ready to Do',
+      subLabel: 'Waiting',
       count: readyCount,
       icon: 'clipboard',
       accentColor: THEME.colors.primary,
@@ -51,6 +54,7 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
     {
       id: 'IN_PROGRESS',
       label: 'In Progress',
+      subLabel: 'Active now',
       count: inProgressCount,
       icon: 'play',
       accentColor: THEME.colors.primary,
@@ -60,16 +64,22 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
     {
       id: 'OVERDUE',
       label: 'Overdue',
+      subLabel: overdueCount > 0 ? 'Needs attention' : 'All caught up',
       count: overdueCount,
       icon: 'alert',
       accentColor: THEME.colors.danger,
       activeBg: THEME.colors.dangerBg,
       activeBorder: THEME.colors.danger,
+      idleHighlight:
+        overdueCount > 0
+          ? { bg: THEME.colors.dangerBg, border: THEME.colors.dangerBorder }
+          : undefined,
       valueColor: overdueCount > 0 ? THEME.colors.danger : THEME.colors.textPrimary,
     },
     {
       id: 'COMPLETED',
       label: 'Done',
+      subLabel: 'Finished',
       count: completedCount,
       icon: 'check',
       accentColor: THEME.colors.success,
@@ -91,9 +101,16 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
             onPress={() => onSelectTab(card.id)}
             style={[
               styles.card,
+              card.idleHighlight && !isActive
+                ? {
+                    borderColor: card.idleHighlight.border,
+                    backgroundColor: card.idleHighlight.bg,
+                  }
+                : null,
               isActive && {
                 borderColor: card.activeBorder,
                 backgroundColor: card.activeBg,
+                borderWidth: 2,
               },
             ]}
           >
@@ -101,11 +118,26 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
               <Text style={styles.label} numberOfLines={1}>
                 {card.label}
               </Text>
-              <Icon name={card.icon} size={15} color={card.accentColor} />
+              {isActive ? (
+                <View style={[styles.activeDot, { backgroundColor: card.accentColor }]} />
+              ) : (
+                <Icon name={card.icon} size={15} color={card.accentColor} />
+              )}
             </View>
-            <Text style={[styles.value, card.valueColor ? { color: card.valueColor } : null]}>
-              {card.count}
-            </Text>
+            <View style={styles.bottomRow}>
+              <Text style={[styles.value, card.valueColor ? { color: card.valueColor } : null]}>
+                {card.count}
+              </Text>
+              <Text
+                style={[
+                  styles.subLabel,
+                  isActive && { color: card.accentColor, fontWeight: '700' },
+                ]}
+                numberOfLines={1}
+              >
+                {isActive ? 'Viewing' : card.subLabel}
+              </Text>
+            </View>
           </TouchableOpacity>
         );
       })}
@@ -118,12 +150,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: THEME.spacing.sm,
-    marginBottom: THEME.spacing.sm,
+    marginBottom: THEME.spacing.md,
   },
   card: {
     width: '48.5%',
     flexGrow: 1,
-    minHeight: 68,
+    minHeight: 70,
     backgroundColor: THEME.colors.card,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1.5,
@@ -145,11 +177,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.textSecondary,
   },
+  activeDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
   value: {
-    marginTop: 2,
     fontSize: THEME.fontSize.lg,
     fontWeight: '800',
     color: THEME.colors.textPrimary,
     fontFamily: 'monospace',
+  },
+  bottomRow: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: THEME.spacing.xs,
+  },
+  subLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: THEME.colors.textMuted,
   },
 });

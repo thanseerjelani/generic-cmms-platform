@@ -107,17 +107,17 @@ export function formatSourceLabel(sourceType: WorkOrderSourceType): string {
     case 'PM_OCCURRENCE':
       return 'PM';
     case 'WORK_REQUEST':
-      return 'Request';
+      return 'WR';
     case 'CBM_ALARM':
       return 'CBM';
     case 'PDM_PREDICTION':
       return 'PdM';
     case 'INSPECTION':
-      return 'Inspection';
+      return 'INSP';
     case 'EMERGENCY':
-      return 'Emergency';
+      return 'EMRG';
     default:
-      return 'Manual';
+      return 'CM';
   }
 }
 
@@ -137,4 +137,60 @@ export function formatDateTime(iso: string | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+export function formatWorkOrderDueLabel(
+  iso: string | null | undefined,
+  sourceType?: WorkOrderSourceType | string
+): string {
+  if (!iso) return 'No due date';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const dueStart = new Date(d);
+  dueStart.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((dueStart.getTime() - todayStart.getTime()) / 86400000);
+  const shortDate = d.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+
+  if (sourceType === 'PM_OCCURRENCE') {
+    if (diffDays === 0) return `Today · ${shortDate}`;
+    if (diffDays === -1) return `Yesterday · ${shortDate}`;
+    if (diffDays === 1) return `Tomorrow · ${shortDate}`;
+    return d.toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+    });
+  }
+
+  const timeStr = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (diffDays === 0) return `Today · ${timeStr}`;
+  if (diffDays === -1) return `Yesterday · ${timeStr}`;
+  if (diffDays === 1) return `Tomorrow · ${timeStr}`;
+  return formatDateTime(iso);
+}
+
+/**
+ * Normalize mojibake punctuation from seeded titles and strip the redundant
+ * "PM: <Asset Name> — " prefix when the machine name is already shown above.
+ */
+export function formatCleanTaskTitle(
+  title: string,
+  assetName?: string | null
+): string {
+  let clean = title
+    .replace(/â€”/g, '—')
+    .replace(/â€“/g, '–')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (assetName) {
+    const escapedAsset = assetName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const prefixRegex = new RegExp(`^(?:PM|CBM|PdM)\\s*:\\s*${escapedAsset}\\s*[—–-]\\s*`, 'i');
+    clean = clean.replace(prefixRegex, '').trim();
+  }
+
+  return clean;
 }
