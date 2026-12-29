@@ -6,6 +6,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { AssignCheckpointsModal } from '@/features/preventive-maintenance/components/dialogs/AssignCheckpointsModal';
 import { PmAssignmentsPage } from '@/features/preventive-maintenance/pages/PmAssignmentsPage';
 
+const { mockCalendarQuery, mockTodayQuery } = vi.hoisted(() => ({
+  mockCalendarQuery: vi.fn(),
+  mockTodayQuery: vi.fn(),
+}));
+
 vi.mock('@/store/auth.store', () => ({
   useAuthStore: () => ({
     user: {
@@ -21,7 +26,9 @@ vi.mock('@/store/auth.store', () => ({
 }));
 
 vi.mock('@/features/preventive-maintenance/hooks/usePmQueries', () => ({
-  usePmCalendarQuery: () => ({
+  usePmCalendarQuery: (params: unknown) => {
+    mockCalendarQuery(params);
+    return {
     data: {
       from_at: '2026-12-01T00:00:00Z',
       to_at: '2026-12-31T23:59:59Z',
@@ -82,8 +89,11 @@ vi.mock('@/features/preventive-maintenance/hooks/usePmQueries', () => ({
     isError: false,
     isFetching: false,
     refetch: vi.fn(),
-  }),
-  usePmTodaySummaryQuery: () => ({
+    };
+  },
+  usePmTodaySummaryQuery: (params: unknown) => {
+    mockTodayQuery(params);
+    return {
     data: {
       as_of: '2026-12-10T08:00:00Z',
       window_start: '2026-12-10T00:00:00Z',
@@ -123,7 +133,8 @@ vi.mock('@/features/preventive-maintenance/hooks/usePmQueries', () => ({
     },
     isLoading: false,
     refetch: vi.fn(),
-  }),
+    };
+  },
   useAssignmentBatchesQuery: () => ({ data: { items: [], total: 0 }, refetch: vi.fn() }),
   useAssignmentBatchDetailQuery: () => ({ data: undefined }),
   usePmAssignableAssetsQuery: () => ({
@@ -216,6 +227,48 @@ describe('PM Assignments Page & Modal', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Daily' }));
     expect(screen.getByRole('tab', { name: 'Daily' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('makes machine and checklist filters searchable and filters by technician', () => {
+    renderWithQuery(<PmAssignmentsPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by machine' }));
+    fireEvent.change(screen.getByLabelText('Filter by machine search'), {
+      target: { value: 'no-such-machine' },
+    });
+    expect(screen.getByText('No matches')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filter by machine search'), {
+      target: { value: 'CNC' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'CNC Mill 01 (AST-001)' }));
+    expect(mockCalendarQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset_id: 'asset-1' })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by checklist' }));
+    fireEvent.change(screen.getByLabelText('Filter by checklist search'), {
+      target: { value: 'Cleaning' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'Cleaning & Housekeeping' }));
+    expect(mockCalendarQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ checklist_template_id: 'tpl-1' })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by technician' }));
+    fireEvent.change(screen.getByLabelText('Filter by technician search'), {
+      target: { value: 'Alex' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'Alex Tech' }));
+    expect(mockCalendarQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ assignee_user_id: 'user-2' })
+    );
+    expect(mockTodayQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        asset_id: 'asset-1',
+        checklist_template_id: 'tpl-1',
+        assignee_user_id: 'user-2',
+      })
+    );
   });
 
   it('supports multi-checklist checkpoint selection, compulsory toggle, technician list, and compatibility warning', () => {

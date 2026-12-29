@@ -160,8 +160,10 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         search: search.trim() || undefined,
         status: statusFilter || undefined,
         role_code: roleFilter || undefined,
+        limit: 100,
       });
       setUsers(res.items);
+      setError(null);
     } catch {
       setError('Unable to load user directory.');
     } finally {
@@ -173,6 +175,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
     try {
       const invsData = await usersApi.listInvitations();
       setInvitations(invsData);
+      setError((current) => (current === 'Unable to load invitations.' ? null : current));
     } catch {
       setError('Unable to load invitations.');
     }
@@ -421,17 +424,41 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
   // KPI stats
   const totalUsersCount = users.length;
   const activeUsersCount = users.filter((u) => u.status === 'ACTIVE').length;
-  const inactiveUsersCount = users.filter((u) => u.status !== 'ACTIVE').length;
-  const pendingInvitationsCount = invitations.filter((i) => i.status === 'PENDING').length;
+  const inactiveUsersCount = users.filter(
+    (u) => u.status === 'SUSPENDED' || u.status === 'DISABLED'
+  ).length;
+  const pendingInvitationsCount = users.filter((u) => u.status === 'INVITED').length;
 
   // Apply KPI status filter per tab
-  const filteredUsers = activeStatusFilter
-    ? users.filter((u) => u.status === activeStatusFilter)
-    : users;
+  const filteredUsers = (() => {
+    if (!activeStatusFilter) return users;
+    if (activeStatusFilter === 'INACTIVE') {
+      return users.filter((u) => u.status === 'SUSPENDED' || u.status === 'DISABLED');
+    }
+    if (activeStatusFilter === 'PENDING' || activeStatusFilter === 'INVITED') {
+      return users.filter((u) => u.status === 'INVITED');
+    }
+    if (
+      activeStatusFilter === 'ACCEPTED' ||
+      activeStatusFilter === 'RESENT' ||
+      activeStatusFilter === 'REVOKED' ||
+      activeStatusFilter === 'EXPIRED'
+    ) {
+      return users;
+    }
+    return users.filter((u) => u.status === activeStatusFilter);
+  })();
 
   const searchLower = search.trim().toLowerCase();
+  const invitationStatuses = new Set(['PENDING', 'ACCEPTED', 'RESENT', 'REVOKED', 'EXPIRED']);
   const filteredInvitations = invitations.filter((inv) => {
-    if (activeStatusFilter && inv.status !== activeStatusFilter) return false;
+    if (
+      activeStatusFilter &&
+      invitationStatuses.has(activeStatusFilter) &&
+      inv.status !== activeStatusFilter
+    ) {
+      return false;
+    }
     if (
       searchLower &&
       !inv.email.toLowerCase().includes(searchLower) &&
@@ -527,8 +554,8 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                 {[
                   { id: 'totalUsers', label: 'Total Users', description: 'Total number of users' },
                   { id: 'activeUsers', label: 'Active Users', description: 'Users with ACTIVE status' },
-                  { id: 'inactiveUsers', label: 'Inactive Users', description: 'Users with INACTIVE status' },
-                  { id: 'pendingInvitations', label: 'Pending Invitations', description: 'Pending user invitations' },
+                  { id: 'inactiveUsers', label: 'Inactive Users', description: 'Suspended or disabled users' },
+                  { id: 'pendingInvitations', label: 'Pending Invitations', description: 'Users with INVITED status' },
                 ].map((def) => {
                   const checked = visibleKpis[def.id as keyof typeof visibleKpis];
                   return (
@@ -608,7 +635,10 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         {visibleKpis.totalUsers && (
           <button
             type="button"
-            onClick={() => setActiveStatusFilter('')}
+            onClick={() => {
+              setTableView('users');
+              setActiveStatusFilter('');
+            }}
             aria-pressed={activeStatusFilter === ''}
             className={`group flex items-center gap-3.5 rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeStatusFilter === ''
@@ -630,7 +660,10 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         {visibleKpis.activeUsers && (
           <button
             type="button"
-            onClick={() => setActiveStatusFilter('ACTIVE')}
+            onClick={() => {
+              setTableView('users');
+              setActiveStatusFilter('ACTIVE');
+            }}
             aria-pressed={activeStatusFilter === 'ACTIVE'}
             className={`group flex items-center gap-3.5 rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeStatusFilter === 'ACTIVE'
@@ -652,7 +685,10 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         {visibleKpis.inactiveUsers && (
           <button
             type="button"
-            onClick={() => setActiveStatusFilter('INACTIVE')}
+            onClick={() => {
+              setTableView('users');
+              setActiveStatusFilter('INACTIVE');
+            }}
             aria-pressed={activeStatusFilter === 'INACTIVE'}
             className={`group flex items-center gap-3.5 rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeStatusFilter === 'INACTIVE'
@@ -674,10 +710,13 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         {visibleKpis.pendingInvitations && (
           <button
             type="button"
-            onClick={() => setActiveStatusFilter('PENDING')}
-            aria-pressed={activeStatusFilter === 'PENDING'}
+            onClick={() => {
+              setTableView('users');
+              setActiveStatusFilter('INVITED');
+            }}
+            aria-pressed={activeStatusFilter === 'INVITED' || activeStatusFilter === 'PENDING'}
             className={`group flex items-center gap-3.5 rounded-lg border bg-card p-3.5 text-left shadow-card transition-all hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              activeStatusFilter === 'PENDING'
+              activeStatusFilter === 'INVITED' || activeStatusFilter === 'PENDING'
                 ? 'border-primary/60 bg-primary/5 ring-1 ring-primary/40'
                 : 'border-border hover:border-border/80'
             }`}
@@ -722,6 +761,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
         >
           <option value="">All Statuses</option>
           <option value="ACTIVE">Active</option>
+          <option value="INVITED">Invited</option>
           <option value="SUSPENDED">Suspended</option>
           <option value="DISABLED">Disabled</option>
         </select>
@@ -889,7 +929,7 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                             className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
                               u.status === 'ACTIVE'
                                 ? 'bg-success/10 text-success'
-                                : u.status === 'SUSPENDED'
+                                : u.status === 'INVITED' || u.status === 'SUSPENDED'
                                 ? 'bg-warning/10 text-warning'
                                 : 'bg-destructive/10 text-destructive'
                             }`}
@@ -1008,6 +1048,8 @@ function UsersPageInternal({ onInspect, onBulkUpload }: UsersPageInternalProps) 
                                 ? 'bg-success/10 text-success'
                                 : inv.status === 'PENDING'
                                 ? 'bg-warning/10 text-warning'
+                                : inv.status === 'RESENT'
+                                ? 'bg-primary/10 text-primary'
                                 : 'bg-muted text-muted-foreground'
                             }`}
                           >

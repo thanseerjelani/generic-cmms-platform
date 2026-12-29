@@ -27,6 +27,7 @@ def get_async_engine(settings: NotificationSettings | None = None) -> AsyncEngin
             pool_size=cfg.db_pool_size,
             max_overflow=cfg.db_max_overflow,
             pool_timeout=cfg.db_pool_timeout,
+            pool_pre_ping=True,
             echo=cfg.db_echo,
         )
     return _engine

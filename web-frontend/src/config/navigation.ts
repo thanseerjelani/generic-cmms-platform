@@ -259,7 +259,7 @@ export const NAVIGATION_REGISTRY: NavigationItem[] = [
         requiredPermissions: ['inventory.materials.view', 'inventory.stock.view'],
         permissionMatch: 'any',
         status: 'active',
-        roles: ['ADMIN', 'MANAGER'],
+        roles: ['ADMIN', 'MANAGER', 'SUPERVISOR'],
       },
       {
         id: 'configuration-vendors',

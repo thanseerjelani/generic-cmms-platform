@@ -198,7 +198,7 @@ export interface UserListItem {
   email: string;
   mobile_number: string | null;
   employee_id: string | null;
-  status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+  status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED' | 'INVITED';
   roles: string[];
   created_at: string;
   last_login_at: string | null;
@@ -220,7 +220,7 @@ export interface UserDetail {
   email: string;
   mobile_number: string | null;
   employee_id: string | null;
-  status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+  status: 'ACTIVE' | 'SUSPENDED' | 'DISABLED' | 'INVITED';
   force_password_change: boolean;
   email_verified_at: string | null;
   activated_at: string | null;
@@ -324,7 +324,7 @@ export interface InvitationOut {
   email: string;
   full_name?: string | null;
   roles?: string[];
-  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED' | 'RESENT';
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;

@@ -125,6 +125,7 @@ export const pmApi = {
       asset_id?: string;
       checklist_template_id?: string;
       interval_unit?: PmIntervalUnit;
+      assignee_user_id?: string;
       from_at?: string;
       to_at?: string;
     } = {},
