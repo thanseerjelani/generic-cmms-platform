@@ -65,7 +65,7 @@ export function NotificationsPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -396,12 +396,16 @@ export function NotificationsPage() {
         </div>
       )}
 
-      {total > pageSize && (
+      {total > 0 && (
         <TablePagination
           page={page}
           pageSize={pageSize}
           total={total}
           onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
         />
       )}
     </div>

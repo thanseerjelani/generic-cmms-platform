@@ -80,7 +80,7 @@ async def test_internal_status_eligible_pending(real_db_client: AsyncClient) -> 
 
 @pytest.mark.anyio
 async def test_internal_status_superseded_and_revoked(real_db_client: AsyncClient) -> None:
-    """When an invitation is resent, the old invitation is both revoked and superseded."""
+    """When an invitation is resent, the old invitation is marked resent and superseded."""
     admin = await _setup_active_admin(real_db_client)
 
     invite_res = await real_db_client.post(
@@ -110,7 +110,7 @@ async def test_internal_status_superseded_and_revoked(real_db_client: AsyncClien
     assert old_status.status_code == 200
     old_data = old_status.json()
     assert old_data["is_eligible_for_delivery"] is False
-    assert old_data["rejection_reason"] == "STATUS_REVOKED"
+    assert old_data["rejection_reason"] == "STATUS_RESENT"
 
     # New invitation check
     new_status = await real_db_client.get(

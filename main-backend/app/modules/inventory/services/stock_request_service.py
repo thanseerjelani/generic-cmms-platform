@@ -11,13 +11,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.events.outbox import enqueue_outbox_event
 from app.modules.access_control.repository import AccessControlRepository
 from app.modules.attachments.services.file_service import FileManagementService
 from app.modules.identity.models import User
+from app.modules.inventory.events import (
+    INVENTORY_STOCK_REQUEST_APPROVED_EVENT,
+    INVENTORY_STOCK_REQUEST_COLLECTED_EVENT,
+    INVENTORY_STOCK_REQUEST_REJECTED_EVENT,
+    INVENTORY_STOCK_REQUEST_RETURNED_EVENT,
+    INVENTORY_TOOL_ISSUE_ACCEPTED_EVENT,
+    INVENTORY_TOOL_ISSUE_REJECTED_EVENT,
+    INVENTORY_TOOL_ISSUE_REPORTED_EVENT,
+    build_inventory_lifecycle_envelope,
+    build_stock_request_created_envelope,
+)
 from app.modules.inventory.models.material import Material
 from app.modules.inventory.models.stock_request import StockRequest
 from app.modules.inventory.models.tool_issue import ToolIssue, ToolIssueAttachment
 from app.modules.inventory.permissions import INVENTORY_REQUESTS_REVIEW
+from app.modules.users.recipient_resolver import resolve_permission_user_ids
 from app.modules.inventory.repositories.stock_repository import StockRepository
 from app.modules.inventory.schemas.stock_operations import StockIssueRequest, StockReturnRequest
 from app.modules.inventory.schemas.stock_request import (
@@ -89,6 +102,66 @@ class StockRequestService:
     async def _can_review(self, actor: User) -> bool:
         perms = await self.ac_repo.get_effective_permissions(actor.id)
         return INVENTORY_REQUESTS_REVIEW in perms
+
+    async def _reviewer_recipient_ids(
+        self, organization_id: UUID, *, exclude_user_id: UUID
+    ) -> list[UUID]:
+        return [
+            user_id
+            for user_id in await resolve_permission_user_ids(
+                self.session, organization_id, INVENTORY_REQUESTS_REVIEW
+            )
+            if user_id != exclude_user_id
+        ]
+
+    def _enqueue_lifecycle_notification(
+        self,
+        *,
+        event_type: str,
+        organization_id: UUID,
+        stock_request_id: UUID,
+        material_id: UUID,
+        material_code: str,
+        material_name: str,
+        quantity: Decimal,
+        actor: User,
+        technician_user_id: UUID,
+        technician_name: str,
+        recipient_user_ids: list[UUID],
+        tool_issue_id: UUID | None = None,
+        note: str | None = None,
+        category_label: str | None = None,
+    ) -> None:
+        recipients = [user_id for user_id in recipient_user_ids if user_id != actor.id]
+        if not recipients:
+            return
+        enqueue_outbox_event(
+            self.session,
+            build_inventory_lifecycle_envelope(
+                event_type=event_type,
+                organization_id=organization_id,
+                stock_request_id=stock_request_id,
+                material_id=material_id,
+                material_code=material_code,
+                material_name=material_name,
+                quantity=quantity,
+                actor_user_id=actor.id,
+                actor_name=_display_name(actor),
+                technician_user_id=technician_user_id,
+                technician_name=technician_name,
+                recipient_user_ids=recipients,
+                occurred_at=datetime.now(timezone.utc),
+                tool_issue_id=tool_issue_id,
+                note=note,
+                category_label=category_label,
+            ),
+        )
+
+    def _material_labels(self, req: StockRequest) -> tuple[str, str]:
+        material = req.material
+        if material is None:
+            return "", ""
+        return material.material_code, material.material_name
 
     def _to_out(self, req: StockRequest) -> StockRequestOut:
         material = req.material
@@ -278,6 +351,33 @@ class StockRequestService:
             status="PENDING",
         )
         self.session.add(req)
+        await self.session.flush()
+
+        recipients = [
+            user_id
+            for user_id in await resolve_permission_user_ids(
+                self.session, org_id, INVENTORY_REQUESTS_REVIEW
+            )
+            if user_id != actor.id
+        ]
+        if recipients:
+            enqueue_outbox_event(
+                self.session,
+                build_stock_request_created_envelope(
+                    organization_id=org_id,
+                    stock_request_id=req.id,
+                    material_id=material.id,
+                    material_code=material.material_code,
+                    material_name=material.material_name,
+                    quantity=payload.quantity,
+                    purpose_of_use=payload.purpose_of_use,
+                    requested_by_user_id=actor.id,
+                    requested_by_name=_display_name(actor),
+                    recipient_user_ids=recipients,
+                    occurred_at=datetime.now(timezone.utc),
+                ),
+            )
+
         await self.session.commit()
         loaded = await self._load(req.id, org_id)
         return self._to_out(loaded)
@@ -358,6 +458,21 @@ class StockRequestService:
         req.reviewed_by_user_id = actor.id
         req.review_note = payload.review_note
         req.reviewed_at = datetime.now(timezone.utc)
+        material_code, material_name = self._material_labels(req)
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_STOCK_REQUEST_APPROVED_EVENT,
+            organization_id=org_id,
+            stock_request_id=req.id,
+            material_id=req.material_id,
+            material_code=material_code,
+            material_name=material_name,
+            quantity=req.quantity,
+            actor=actor,
+            technician_user_id=req.requested_by_user_id,
+            technician_name=_display_name(req.requested_by),
+            recipient_user_ids=[req.requested_by_user_id],
+            note=payload.review_note,
+        )
         await self.session.commit()
         loaded = await self._load(req.id, org_id)
         return self._to_out(loaded)
@@ -377,6 +492,21 @@ class StockRequestService:
         req.reviewed_by_user_id = actor.id
         req.review_note = payload.review_note
         req.reviewed_at = datetime.now(timezone.utc)
+        material_code, material_name = self._material_labels(req)
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_STOCK_REQUEST_REJECTED_EVENT,
+            organization_id=org_id,
+            stock_request_id=req.id,
+            material_id=req.material_id,
+            material_code=material_code,
+            material_name=material_name,
+            quantity=req.quantity,
+            actor=actor,
+            technician_user_id=req.requested_by_user_id,
+            technician_name=_display_name(req.requested_by),
+            recipient_user_ids=[req.requested_by_user_id],
+            note=payload.review_note,
+        )
         await self.session.commit()
         loaded = await self._load(req.id, org_id)
         return self._to_out(loaded)
@@ -402,6 +532,23 @@ class StockRequestService:
         req.return_note = payload.remarks
         req.returned_by_user_id = actor.id
         req.returned_at = datetime.now(timezone.utc)
+        material_code, material_name = self._material_labels(req)
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_STOCK_REQUEST_RETURNED_EVENT,
+            organization_id=org_id,
+            stock_request_id=req.id,
+            material_id=req.material_id,
+            material_code=material_code,
+            material_name=material_name,
+            quantity=quantity,
+            actor=actor,
+            technician_user_id=req.requested_by_user_id,
+            technician_name=_display_name(actor),
+            recipient_user_ids=await self._reviewer_recipient_ids(
+                org_id, exclude_user_id=actor.id
+            ),
+            note=payload.remarks,
+        )
         await self.session.commit()
         loaded = await self._load(req.id, org_id)
         return self._to_out(loaded)
@@ -436,6 +583,20 @@ class StockRequestService:
         req.collected_by_user_id = actor.id
         req.collected_at = datetime.now(timezone.utc)
         self._maybe_mark_returned(req)
+        material_code, material_name = self._material_labels(req)
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_STOCK_REQUEST_COLLECTED_EVENT,
+            organization_id=org_id,
+            stock_request_id=req.id,
+            material_id=req.material_id,
+            material_code=material_code,
+            material_name=material_name,
+            quantity=pending,
+            actor=actor,
+            technician_user_id=req.requested_by_user_id,
+            technician_name=_display_name(req.requested_by),
+            recipient_user_ids=[req.requested_by_user_id],
+        )
         await self.session.commit()
         loaded = await self._load(req.id, org_id)
         return self._to_out(loaded)
@@ -509,6 +670,26 @@ class StockRequestService:
                 )
             )
 
+        material_code, material_name = self._material_labels(req)
+        category_label = cleaned_custom if cleaned_category == "Other" else cleaned_category
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_TOOL_ISSUE_REPORTED_EVENT,
+            organization_id=org_id,
+            stock_request_id=req.id,
+            material_id=req.material_id,
+            material_code=material_code,
+            material_name=material_name,
+            quantity=quantity,
+            actor=actor,
+            technician_user_id=actor.id,
+            technician_name=_display_name(actor),
+            recipient_user_ids=await self._reviewer_recipient_ids(
+                org_id, exclude_user_id=actor.id
+            ),
+            tool_issue_id=issue.id,
+            note=cleaned_description,
+            category_label=category_label,
+        )
         await self.session.commit()
         loaded = await self._load_issue(issue.id, org_id)
         return self._issue_to_out(loaded)
@@ -580,6 +761,23 @@ class StockRequestService:
         issue.review_note = payload.review_note
         issue.reviewed_at = datetime.now(timezone.utc)
         self._maybe_mark_returned(req)
+        material = issue.material
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_TOOL_ISSUE_ACCEPTED_EVENT,
+            organization_id=org_id,
+            stock_request_id=issue.stock_request_id,
+            material_id=issue.material_id,
+            material_code=material.material_code if material is not None else "",
+            material_name=material.material_name if material is not None else "",
+            quantity=issue.quantity,
+            actor=actor,
+            technician_user_id=issue.reported_by_user_id,
+            technician_name=_display_name(issue.reported_by),
+            recipient_user_ids=[issue.reported_by_user_id],
+            tool_issue_id=issue.id,
+            note=payload.review_note,
+            category_label=issue.custom_category or issue.category,
+        )
         await self.session.commit()
         loaded = await self._load_issue(issue.id, org_id)
         return self._issue_to_out(loaded)
@@ -599,6 +797,23 @@ class StockRequestService:
         issue.reviewed_by_user_id = actor.id
         issue.review_note = payload.review_note
         issue.reviewed_at = datetime.now(timezone.utc)
+        material = issue.material
+        self._enqueue_lifecycle_notification(
+            event_type=INVENTORY_TOOL_ISSUE_REJECTED_EVENT,
+            organization_id=org_id,
+            stock_request_id=issue.stock_request_id,
+            material_id=issue.material_id,
+            material_code=material.material_code if material is not None else "",
+            material_name=material.material_name if material is not None else "",
+            quantity=issue.quantity,
+            actor=actor,
+            technician_user_id=issue.reported_by_user_id,
+            technician_name=_display_name(issue.reported_by),
+            recipient_user_ids=[issue.reported_by_user_id],
+            tool_issue_id=issue.id,
+            note=payload.review_note,
+            category_label=issue.custom_category or issue.category,
+        )
         await self.session.commit()
         loaded = await self._load_issue(issue.id, org_id)
         return self._issue_to_out(loaded)

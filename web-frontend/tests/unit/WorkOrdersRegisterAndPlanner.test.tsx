@@ -311,7 +311,7 @@ describe('Stage S6 — Work Orders Register & PM Planner Corrections', () => {
       'pm.occurrences.view',
     ];
     mockUseWorkOrdersListQuery.mockReturnValue({
-      data: { items: [sampleWoSummary], total: 1, page: 1, page_size: 20 },
+      data: { items: [sampleWoSummary], total: 1, page: 1, page_size: 10 },
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -328,14 +328,17 @@ describe('Stage S6 — Work Orders Register & PM Planner Corrections', () => {
     renderWithProviders(<WorkOrdersPage />);
     expect(screen.getByRole('tab', { name: 'All Work Orders' })).toBeInTheDocument();
     expect(screen.getByTestId('work-orders-list-view')).toBeInTheDocument();
-    expect(screen.getByTestId('work-orders-table-scroll')).toBeInTheDocument();
-    expect(screen.getByTestId('work-orders-pagination')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Work Order' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Rows per page')).toHaveValue('10');
+    expect(mockUseWorkOrdersListQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, page_size: 10 }),
+    );
     expect(screen.getByText('WO-000001')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+    fireEvent.change(screen.getByLabelText('Sort work orders'), {
+      target: { value: 'due_at:asc' },
+    });
     expect(mockUseWorkOrdersListQuery).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sort_by: 'title', sort_dir: 'asc', page: 1 }),
+      expect.objectContaining({ sort_by: 'due_at', sort_dir: 'asc', page: 1, page_size: 10 }),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Grid' }));
@@ -362,7 +365,7 @@ describe('Stage S6 — Work Orders Register & PM Planner Corrections', () => {
 
   it('renders empty, loading, error, and permission-denied states on WorkOrdersPage', () => {
     mockUseWorkOrdersListQuery.mockReturnValueOnce({
-      data: { items: [], total: 0, page: 1, page_size: 20 },
+      data: { items: [], total: 0, page: 1, page_size: 10 },
       isLoading: false,
       isError: false,
       refetch: vi.fn(),

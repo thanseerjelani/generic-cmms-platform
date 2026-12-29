@@ -12,11 +12,13 @@ import { pmApi } from '../api/pm.api';
 import { AssignmentBatchesDrawer } from '../components/AssignmentBatchesDrawer';
 import { AssignmentCalendarPanel } from '../components/AssignmentCalendarPanel';
 import { AssignCheckpointsModal } from '../components/dialogs/AssignCheckpointsModal';
+import { SearchableFilterSelect } from '../components/SearchableFilterSelect';
 import { TodayAssignedCheckpointsPanel } from '../components/TodayAssignedCheckpointsPanel';
 import { toDateKey } from '../utils/pm.utils';
 import {
   useAssignmentBatchesQuery,
   usePmAssignableAssetsQuery,
+  usePmAssignableUsersQuery,
   usePmCalendarQuery,
   usePmTodaySummaryQuery,
   usePublishedChecklistsCatalogQuery,
@@ -81,6 +83,7 @@ export function PmAssignmentsPage() {
   const canReadWorkOrders = perms.includes('work_orders.read');
   const canReadAssets = perms.includes('assets.read');
   const canReadChecklists = perms.includes('checklists.templates.view');
+  const canReadUsers = perms.includes('users.read');
 
   const [viewMode, setViewMode] = useState<PmCalendarViewMode>('MONTH');
   const [cadenceFilter, setCadenceFilter] = useState<PmIntervalUnit | 'ALL'>('ALL');
@@ -89,6 +92,7 @@ export function PmAssignmentsPage() {
 
   const [assetFilter, setAssetFilter] = useState('');
   const [checklistFilter, setChecklistFilter] = useState('');
+  const [technicianFilter, setTechnicianFilter] = useState('');
   const [assignedFrom, setAssignedFrom] = useState('');
   const [assignedTo, setAssignedTo] = useState('');
 
@@ -110,11 +114,12 @@ export function PmAssignmentsPage() {
       to_at: windowRange.to_at,
       asset_id: assetFilter || undefined,
       checklist_template_id: checklistFilter || undefined,
+      assignee_user_id: technicianFilter || undefined,
       interval_unit: cadenceFilter === 'ALL' ? undefined : cadenceFilter,
       page: 1,
       page_size: 500,
     }),
-    [windowRange, assetFilter, checklistFilter, cadenceFilter]
+    [windowRange, assetFilter, checklistFilter, technicianFilter, cadenceFilter]
   );
 
   const todayParams = useMemo(() => {
@@ -123,17 +128,19 @@ export function PmAssignmentsPage() {
     return {
       asset_id: assetFilter || undefined,
       checklist_template_id: checklistFilter || undefined,
+      assignee_user_id: technicianFilter || undefined,
       interval_unit: cadenceFilter === 'ALL' ? undefined : cadenceFilter,
       from_at: Number.isNaN(dayStart.getTime()) ? undefined : dayStart.toISOString(),
       to_at: Number.isNaN(dayEnd.getTime()) ? undefined : dayEnd.toISOString(),
     };
-  }, [selectedDateKey, assetFilter, checklistFilter, cadenceFilter]);
+  }, [selectedDateKey, assetFilter, checklistFilter, technicianFilter, cadenceFilter]);
 
   const calendarQuery = usePmCalendarQuery(calendarParams);
   const todayQuery = usePmTodaySummaryQuery(todayParams);
   const batchesQuery = useAssignmentBatchesQuery({ page: 1, page_size: 20 });
   const assetsQuery = usePmAssignableAssetsQuery(canReadAssets);
   const catalogQuery = usePublishedChecklistsCatalogQuery(canReadChecklists);
+  const usersQuery = usePmAssignableUsersQuery(canReadUsers, { role_code: 'TECHNICIAN' });
 
   const machineFilterOptions = useMemo(() => {
     if (canReadAssets && assetsQuery.data?.items) {
@@ -184,6 +191,27 @@ export function PmAssignmentsPage() {
       .map(([id, label]) => ({ id, label }))
       .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
   }, [canReadChecklists, catalogQuery.data, calendarQuery.data?.items]);
+
+  const technicianFilterOptions = useMemo(() => {
+    if (canReadUsers && usersQuery.data?.items) {
+      return usersQuery.data.items.map((tech) => ({
+        id: tech.id,
+        label: tech.full_name,
+        searchText: `${tech.full_name} ${tech.email} ${tech.user_code ?? ''}`,
+      }));
+    }
+    const map = new Map<string, { label: string; searchText: string }>();
+    for (const item of calendarQuery.data?.items ?? []) {
+      if (item.assignee_type !== 'TECHNICIAN' || !item.assignee_user_id) continue;
+      if (map.has(item.assignee_user_id)) continue;
+      const label = item.assignee_name_snapshot || item.assignee_user_id;
+      map.set(item.assignee_user_id, { label, searchText: label });
+    }
+    return Array.from(map.entries())
+      .map(([id, opt]) => ({ id, ...opt }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [canReadUsers, usersQuery.data?.items, calendarQuery.data?.items]);
+
   const selectedWoQuery = useWorkOrderDetailQuery(
     selectedItem?.work_order_id,
     Boolean(selectedItem?.work_order_id) && canReadWorkOrders
@@ -228,6 +256,7 @@ export function PmAssignmentsPage() {
         to_at: windowRange.to_at,
         asset_id: assetFilter || undefined,
         checklist_template_id: checklistFilter || undefined,
+        assignee_user_id: technicianFilter || undefined,
         interval_unit: cadenceFilter === 'ALL' ? undefined : cadenceFilter,
       });
       const url = URL.createObjectURL(blob);
@@ -251,34 +280,44 @@ export function PmAssignmentsPage() {
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">Machine:</span>
-              <select
-                aria-label="Filter by machine"
+              <SearchableFilterSelect
+                ariaLabel="Filter by machine"
                 value={assetFilter}
-                onChange={(e) => setAssetFilter(e.target.value)}
-                className="h-9 min-w-[155px] max-w-[200px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-              >
-                <option value="">All machines</option>
-                {machineFilterOptions.map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    {asset.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setAssetFilter}
+                allLabel="All machines"
+                searchPlaceholder="Search machines..."
+                options={machineFilterOptions.map((asset) => ({
+                  value: asset.id,
+                  label: asset.label,
+                }))}
+                className="min-w-[155px] max-w-[200px]"
+              />
             </div>
 
-            <select
-              aria-label="Filter by checklist"
+            <SearchableFilterSelect
+              ariaLabel="Filter by checklist"
               value={checklistFilter}
-              onChange={(e) => setChecklistFilter(e.target.value)}
-              className="h-9 min-w-[150px] max-w-[190px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-            >
-              <option value="">All checklists</option>
-              {checklistFilterOptions.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+              onChange={setChecklistFilter}
+              allLabel="All checklists"
+              searchPlaceholder="Search checklists..."
+              options={checklistFilterOptions.map((cat) => ({
+                value: cat.id,
+                label: cat.label ?? 'Checklist',
+              }))}
+            />
+
+            <SearchableFilterSelect
+              ariaLabel="Filter by technician"
+              value={technicianFilter}
+              onChange={setTechnicianFilter}
+              allLabel="All technicians"
+              searchPlaceholder="Search technicians..."
+              options={technicianFilterOptions.map((tech) => ({
+                value: tech.id,
+                label: tech.label,
+                searchText: tech.searchText,
+              }))}
+            />
 
             <div className="flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1">
               <input

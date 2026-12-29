@@ -277,7 +277,7 @@ export function buildAssetInventoryCoreCards(
       value: ops.pendingStockRequestsCount,
       categoryLabel: 'INVENTORY',
       icon: PackageCheck,
-      to: '/inventory?tab=requests',
+      to: '/inventory?tab=requested',
       tone: ops.pendingStockRequestsCount > 0 ? 'warning' : 'neutral',
       isLoading: ops.isLoading,
       visible: ops.canReviewStockRequests,

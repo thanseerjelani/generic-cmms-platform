@@ -368,6 +368,22 @@ async def test_calendar_filters_today_summary_and_csv_export(clean_pm_db) -> Non
             assert today_body["machine_count"] == 1
             assert today_body["total_checkpoint_count"] == 2
 
+            today_tech = await client.get(
+                "/api/v1/pm/assignments/today-summary",
+                headers=headers,
+                params={"assignee_user_id": str(tech_id)},
+            )
+            assert today_tech.status_code == 200, today_tech.text
+            assert today_tech.json()["machine_count"] == 1
+
+            today_other = await client.get(
+                "/api/v1/pm/assignments/today-summary",
+                headers=headers,
+                params={"assignee_user_id": str(uuid4())},
+            )
+            assert today_other.status_code == 200, today_other.text
+            assert today_other.json()["machine_count"] == 0
+
             csv_res = await client.get(
                 "/api/v1/pm/calendar/export",
                 headers=headers,

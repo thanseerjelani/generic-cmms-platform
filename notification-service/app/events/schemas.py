@@ -162,6 +162,46 @@ class PmAssignmentActivatedNotificationV1Payload(BaseModel):
     activated_at: AwareDatetime
 
 
+class InventoryStockRequestCreatedV1Payload(BaseModel):
+    """Payload contract for ``inventory.stock_request.created.v1``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    organization_id: UUID
+    stock_request_id: UUID
+    material_id: UUID
+    material_code: str
+    material_name: str
+    quantity: str
+    purpose_of_use: str | None = None
+    requested_by_user_id: UUID
+    requested_by_name: str
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+    occurred_at: AwareDatetime
+
+
+class InventoryLifecycleNotificationV1Payload(BaseModel):
+    """Shared payload for inventory request, return, collection, and tool-issue notices."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    organization_id: UUID
+    stock_request_id: UUID
+    tool_issue_id: UUID | None = None
+    material_id: UUID
+    material_code: str
+    material_name: str
+    quantity: str
+    actor_user_id: UUID
+    actor_name: str
+    technician_user_id: UUID
+    technician_name: str
+    note: str | None = None
+    category_label: str | None = None
+    recipient_user_ids: list[UUID] = Field(default_factory=list)
+    occurred_at: AwareDatetime
+
+
 class WorkOrderOverdueNotificationV1Payload(BaseModel):
     """Payload contract for ``work_order.overdue.v1``."""
 
@@ -200,6 +240,14 @@ SUPPORTED_EVENT_PAYLOAD_MAP: dict[str, type[BaseModel]] = {
     "work_order.cancelled.v1": WorkOrderLifecycleNotificationV1Payload,
     "work_order.overdue.v1": WorkOrderOverdueNotificationV1Payload,
     "pm.assignment.activated.v1": PmAssignmentActivatedNotificationV1Payload,
+    "inventory.stock_request.created.v1": InventoryStockRequestCreatedV1Payload,
+    "inventory.stock_request.approved.v1": InventoryLifecycleNotificationV1Payload,
+    "inventory.stock_request.rejected.v1": InventoryLifecycleNotificationV1Payload,
+    "inventory.stock_request.returned.v1": InventoryLifecycleNotificationV1Payload,
+    "inventory.stock_request.collected.v1": InventoryLifecycleNotificationV1Payload,
+    "inventory.tool_issue.reported.v1": InventoryLifecycleNotificationV1Payload,
+    "inventory.tool_issue.accepted.v1": InventoryLifecycleNotificationV1Payload,
+    "inventory.tool_issue.rejected.v1": InventoryLifecycleNotificationV1Payload,
 }
 
 

@@ -58,6 +58,7 @@ def _build_engine(settings: Settings) -> AsyncEngine:
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout,
+        pool_pre_ping=True,
         echo=settings.db_echo,
         connect_args={"prepare_threshold": None},
     )

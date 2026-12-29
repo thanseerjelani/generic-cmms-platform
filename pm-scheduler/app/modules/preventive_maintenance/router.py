@@ -109,6 +109,7 @@ async def get_pm_today_summary(
     asset_id: UUID | None = Query(default=None),
     checklist_template_id: UUID | None = Query(default=None),
     interval_unit: IntervalUnit | None = Query(default=None),
+    assignee_user_id: UUID | None = Query(default=None),
     from_at: datetime | None = Query(default=None),
     to_at: datetime | None = Query(default=None),
 ) -> PmTodaySummaryResponse:
@@ -118,6 +119,7 @@ async def get_pm_today_summary(
         asset_id=asset_id,
         checklist_template_id=checklist_template_id,
         interval_unit=interval_unit,
+        assignee_user_id=assignee_user_id,
         from_at=from_at,
         to_at=to_at,
     )

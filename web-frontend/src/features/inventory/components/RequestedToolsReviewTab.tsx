@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -75,7 +76,39 @@ export function RequestedToolsReviewTab({
   onRejectIssue,
   onRefreshIssues,
 }: RequestedToolsReviewTabProps) {
-  const [tab, setTab] = useState('requests');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sectionParam = searchParams.get('section');
+  const [tab, setTab] = useState(
+    sectionParam === 'returns' || sectionParam === 'issues' || sectionParam === 'analytics'
+      ? sectionParam
+      : 'requests'
+  );
+
+  useEffect(() => {
+    if (sectionParam === 'returns' || sectionParam === 'issues' || sectionParam === 'analytics') {
+      setTab(sectionParam);
+    } else if (!sectionParam) {
+      setTab('requests');
+    }
+  }, [sectionParam]);
+
+  const handleSectionChange = (id: string) => {
+    setTab(id);
+    setPage(1);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', 'requested');
+        if (id === 'requests') {
+          next.delete('section');
+        } else {
+          next.set('section', id);
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -175,10 +208,7 @@ export function RequestedToolsReviewTab({
         <PagePillTabs
           ariaLabel="Inventory request sections"
           activeId={tab}
-          onChange={(id) => {
-            setTab(id);
-            setPage(1);
-          }}
+          onChange={handleSectionChange}
           items={[
             {
               id: 'requests',
@@ -215,8 +245,7 @@ export function RequestedToolsReviewTab({
               tabIndex={-1}
               data-testid={`inventory-tab-${item.id}`}
               onClick={() => {
-                setTab(item.id);
-                setPage(1);
+                handleSectionChange(item.id);
               }}
             >
               {item.label}

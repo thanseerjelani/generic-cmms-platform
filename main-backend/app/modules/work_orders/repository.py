@@ -140,7 +140,7 @@ class WorkOrderRepository:
         ] = "due_at",
         sort_dir: Literal["asc", "desc"] = "asc",
         page: int = 1,
-        page_size: int = 25,
+        page_size: int = 10,
     ) -> tuple[list[WorkOrder], int]:
         """List organization-scoped Work Orders with RBAC location/assignee scoping."""
         conditions = [WorkOrder.organization_id == organization_id]

@@ -11,6 +11,9 @@ export const pmKeys = {
     asset_id?: string;
     checklist_template_id?: string;
     interval_unit?: PmIntervalUnit;
+    assignee_user_id?: string;
+    from_at?: string;
+    to_at?: string;
   }) => [...pmKeys.all, 'today-summary', params] as const,
   publishedCatalog: () => [...pmKeys.all, 'published-checklist-catalog'] as const,
 };

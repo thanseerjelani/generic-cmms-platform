@@ -233,6 +233,7 @@ export function InvitationsPage() {
           <option value="">All Statuses</option>
           <option value="PENDING">Pending</option>
           <option value="ACCEPTED">Accepted</option>
+          <option value="RESENT">Resent</option>
           <option value="REVOKED">Revoked</option>
           <option value="EXPIRED">Expired</option>
         </select>
@@ -277,6 +278,8 @@ export function InvitationsPage() {
                           ? 'bg-success/10 text-success'
                           : inv.status === 'PENDING'
                           ? 'bg-warning/10 text-warning'
+                          : inv.status === 'RESENT'
+                          ? 'bg-primary/10 text-primary'
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >

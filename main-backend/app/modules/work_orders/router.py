@@ -90,7 +90,7 @@ async def list_work_orders(
     ] = Query(default="due_at"),
     sort_dir: Literal["asc", "desc"] = Query(default="asc"),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=25, ge=1, le=200),
+    page_size: int = Query(default=10, ge=1, le=200),
 ) -> PaginatedWorkOrderListResponse:
     """List Work Orders scoped to the authenticated user's organization and RBAC visibility."""
     return await service.list_work_orders(

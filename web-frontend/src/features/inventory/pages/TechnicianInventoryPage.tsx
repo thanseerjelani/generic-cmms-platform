@@ -3,6 +3,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/feedback/Alert';
 import { InventoryCategoryTree } from '@/features/inventory/components/InventoryCategoryTree';
 import { InventoryToolTabs } from '@/features/inventory/components/InventoryToolTabs';
@@ -41,7 +42,26 @@ export function TechnicianInventoryPage() {
   const canViewMaterials = hasPermission('inventory.materials.view');
   const canRequest = hasPermission('inventory.requests.create');
 
-  const [tab, setTab] = useState<'request' | 'return' | 'return-status' | 'issues'>('request');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab: 'request' | 'return' | 'return-status' | 'issues' =
+    tabParam === 'return' || tabParam === 'return-status' || tabParam === 'issues'
+      ? tabParam
+      : 'request';
+  const setTab = (nextTab: 'request' | 'return' | 'return-status' | 'issues') => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'request') {
+          next.delete('tab');
+        } else {
+          next.set('tab', nextTab);
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
   const [search, setSearch] = useState('');
   const [returnSearch, setReturnSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');

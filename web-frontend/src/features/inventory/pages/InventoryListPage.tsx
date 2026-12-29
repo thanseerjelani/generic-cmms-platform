@@ -5,8 +5,8 @@
  * and server-side paginated material catalogue.
  */
 
-import { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Download,
   FolderCog,
@@ -69,6 +69,7 @@ export function InventoryListPage() {
 
 function AdminInventoryListPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { hasPermission } = useAuthStore();
 
   const canCreateMaterial = hasPermission('inventory.materials.create');
@@ -81,8 +82,36 @@ function AdminInventoryListPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [categoryModalMode, setCategoryModalMode] = useState<'create' | 'manage' | null>(null);
-  const [adminTab, setAdminTab] = useState<'catalogue' | 'requested'>('catalogue');
+  const requestedTabParam = searchParams.get('tab');
+  const [adminTab, setAdminTab] = useState<'catalogue' | 'requested'>(
+    requestedTabParam === 'requested' || requestedTabParam === 'requests' ? 'requested' : 'catalogue'
+  );
   const [deleteMaterialTarget, setDeleteMaterialTarget] = useState<MaterialListItem | null>(null);
+
+  useEffect(() => {
+    if (!canReviewRequests) return;
+    if (requestedTabParam === 'requested' || requestedTabParam === 'requests') {
+      setAdminTab('requested');
+    }
+  }, [canReviewRequests, requestedTabParam]);
+
+  const handleAdminTabChange = (id: string) => {
+    const nextTab = id as 'catalogue' | 'requested';
+    setAdminTab(nextTab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'requested') {
+          next.set('tab', 'requested');
+        } else {
+          next.delete('tab');
+          next.delete('section');
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   const listParams: MaterialListParams = useMemo(() => {
     const params: MaterialListParams = { page, page_size: pageSize };
@@ -200,7 +229,7 @@ function AdminInventoryListPage() {
             { id: 'requested', label: 'Inventory Requests' },
           ]}
           activeId={adminTab}
-          onChange={(id) => setAdminTab(id as 'catalogue' | 'requested')}
+          onChange={handleAdminTabChange}
         />
       )}
 

@@ -16,14 +16,23 @@ const MAX_EVIDENCE_BYTES = 20 * 1024 * 1024; // 20 MB backend FileManagementServ
 const POLICY_ACCEPT: Record<WorkOrderEvidenceType, string> = {
   PHOTO: '.png,.jpg,.jpeg,image/png,image/jpeg',
   VIDEO: '.mp4,.mov,.webm,video/mp4,video/quicktime,video/webm',
-  DOCUMENT: '.pdf,.docx,.xlsx,application/pdf',
+  DOCUMENT:
+    '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain',
 };
 
 const ALLOWED_EXTS: Record<WorkOrderEvidenceType, string[]> = {
   PHOTO: ['.png', '.jpg', '.jpeg'],
   VIDEO: ['.mp4', '.mov', '.webm'],
-  DOCUMENT: ['.pdf', '.docx', '.xlsx'],
+  DOCUMENT: ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt'],
 };
+
+function detectEvidenceType(fileName: string): WorkOrderEvidenceType | null {
+  const lower = fileName.toLowerCase();
+  if (ALLOWED_EXTS.PHOTO.some((ext) => lower.endsWith(ext))) return 'PHOTO';
+  if (ALLOWED_EXTS.VIDEO.some((ext) => lower.endsWith(ext))) return 'VIDEO';
+  if (ALLOWED_EXTS.DOCUMENT.some((ext) => lower.endsWith(ext))) return 'DOCUMENT';
+  return null;
+}
 
 interface CheckpointEvidenceUploaderProps {
   workOrderId: string;
@@ -71,45 +80,60 @@ export function CheckpointEvidenceUploader({
     return null;
   }
 
-  const handleFileChange = async (
-    evidenceType: WorkOrderEvidenceType,
-    e: ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
+  const enabledPolicies = new Set<WorkOrderEvidenceType>(policyEntries.map((entry) => entry.type));
+  const combinedAccept = policyEntries.map((entry) => POLICY_ACCEPT[entry.type]).join(',');
+  const uploadInputId = `ev-${checklistTemplateVersionId}-${templateCheckpointId}-multi`;
+
+  const handleFilesChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
     setErrorMsg(null);
 
-    const lower = file.name.toLowerCase();
-    const validExt = ALLOWED_EXTS[evidenceType].some((ext) => lower.endsWith(ext));
-    if (!validExt) {
-      setErrorMsg(
-        `Unsupported ${evidenceType.toLowerCase()} format. Allowed: ${ALLOWED_EXTS[evidenceType].join(', ')}.`
-      );
-      return;
+    const errors: string[] = [];
+    const validQueue: Array<{ file: File; evidenceType: WorkOrderEvidenceType }> = [];
+
+    for (const file of files) {
+      const detected = detectEvidenceType(file.name);
+      if (!detected) {
+        errors.push(
+          `${file.name}: unsupported format. Allowed: png, jpg, jpeg, mp4, mov, webm, doc, docx, xls, xlsx, pdf, csv, txt.`
+        );
+        continue;
+      }
+      if (!enabledPolicies.has(detected)) {
+        errors.push(`${file.name}: ${detected.toLowerCase()} evidence is not enabled for this step.`);
+        continue;
+      }
+      if (file.size > MAX_EVIDENCE_BYTES) {
+        errors.push(`${file.name}: exceeds the 20 MB maximum size limit.`);
+        continue;
+      }
+      validQueue.push({ file, evidenceType: detected });
     }
 
-    if (file.size > MAX_EVIDENCE_BYTES) {
-      setErrorMsg('File exceeds the 20 MB maximum size limit.');
-      return;
+    for (let i = 0; i < validQueue.length; i++) {
+      const { file, evidenceType } = validQueue[i]!;
+      try {
+        setUploadProgress(0);
+        await uploadMutation.mutateAsync({
+          checklistTemplateVersionId,
+          templateCheckpointId,
+          evidenceType,
+          file,
+          onProgress: (pct) => setUploadProgress(pct),
+        });
+      } catch (err: unknown) {
+        const msg =
+          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Evidence upload failed. Check file format and permissions.';
+        errors.push(`${file.name}: ${msg}`);
+      }
     }
 
-    try {
-      setUploadProgress(0);
-      await uploadMutation.mutateAsync({
-        checklistTemplateVersionId,
-        templateCheckpointId,
-        evidenceType,
-        file,
-        onProgress: (pct) => setUploadProgress(pct),
-      });
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Evidence upload failed. Check file format and permissions.';
-      setErrorMsg(msg);
-    } finally {
-      setUploadProgress(null);
+    setUploadProgress(null);
+    if (errors.length > 0) {
+      setErrorMsg(errors.join(' '));
     }
   };
 
@@ -128,17 +152,17 @@ export function CheckpointEvidenceUploader({
 
   return (
     <div className="rounded-lg border border-border/80 bg-muted/25 p-3 space-y-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        {policyEntries.map((entry) => {
-          const Icon = entry.icon;
-          const count = evidence.filter((ev) => ev.evidence_type === entry.type).length;
-          const missingReq = entry.policy === 'REQUIRED' && count === 0;
-          const satisfiedReq = entry.policy === 'REQUIRED' && count > 0;
-          const inputId = `ev-${checklistTemplateVersionId}-${templateCheckpointId}-${entry.type}`;
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {policyEntries.map((entry) => {
+            const Icon = entry.icon;
+            const count = evidence.filter((ev) => ev.evidence_type === entry.type).length;
+            const missingReq = entry.policy === 'REQUIRED' && count === 0;
+            const satisfiedReq = entry.policy === 'REQUIRED' && count > 0;
 
-          return (
-            <div key={entry.type} className="flex flex-wrap items-center gap-2">
+            return (
               <span
+                key={entry.type}
                 className={
                   missingReq
                     ? 'inline-flex items-center gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-warning'
@@ -150,27 +174,28 @@ export function CheckpointEvidenceUploader({
                 <Icon className="h-3.5 w-3.5" />
                 {entry.label}: {entry.policy} ({count})
               </span>
+            );
+          })}
+        </div>
 
-              {isEditable && (
-                <label
-                  htmlFor={inputId}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-primary/35 bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm hover:bg-primary hover:text-primary-foreground transition-colors"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload {entry.label}
-                  <input
-                    id={inputId}
-                    type="file"
-                    accept={POLICY_ACCEPT[entry.type]}
-                    className="sr-only"
-                    disabled={uploadMutation.isPending}
-                    onChange={(e) => void handleFileChange(entry.type, e)}
-                  />
-                </label>
-              )}
-            </div>
-          );
-        })}
+        {isEditable && policyEntries.length > 0 && (
+          <label
+            htmlFor={uploadInputId}
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-primary/35 bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm hover:bg-primary hover:text-primary-foreground transition-colors"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Upload Evidence
+            <input
+              id={uploadInputId}
+              type="file"
+              multiple
+              accept={combinedAccept}
+              className="sr-only"
+              disabled={uploadMutation.isPending}
+              onChange={(e) => void handleFilesChange(e)}
+            />
+          </label>
+        )}
       </div>
 
       {uploadProgress !== null && (
