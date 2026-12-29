@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '../../../components/ui/Button';
 import { DialogModal } from '../../../components/ui/DialogModal';
-import { THEME } from '../../../constants/theme';
+import { THEME, useAppTheme } from '../../../constants/theme';
 
 interface HoldWorkModalProps {
   visible: boolean;
@@ -20,6 +20,7 @@ export const HoldWorkModal: React.FC<HoldWorkModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const theme = useAppTheme();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -41,8 +42,10 @@ export const HoldWorkModal: React.FC<HoldWorkModalProps> = ({
       onClose={onClose}
       cardStyle={styles.card}
     >
-      <Text style={styles.title}>Put {workOrderNumber} On Hold</Text>
-      <Text style={styles.subtitle}>
+      <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+        Put {workOrderNumber} On Hold
+      </Text>
+      <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
         Enter a short reason (for example: waiting for spare part or machine cooling).
       </Text>
 
@@ -53,11 +56,18 @@ export const HoldWorkModal: React.FC<HoldWorkModalProps> = ({
           if (error) setError(null);
         }}
         placeholder="Reason for hold..."
-        placeholderTextColor={THEME.colors.textMuted}
+        placeholderTextColor={theme.colors.textMuted}
         multiline
-        style={styles.input}
+        style={[
+          styles.input,
+          {
+            borderColor: theme.colors.cardBorder,
+            backgroundColor: theme.colors.background,
+            color: theme.colors.textPrimary,
+          },
+        ]}
       />
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? <Text style={[styles.errorText, { color: theme.colors.danger }]}>{error}</Text> : null}
 
       <View style={styles.actions}>
         <Button
@@ -98,6 +108,7 @@ export const CompleteWorkModal: React.FC<CompleteWorkModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const theme = useAppTheme();
   const [notes, setNotes] = useState('');
 
   const handleConfirm = async () => {
@@ -112,16 +123,24 @@ export const CompleteWorkModal: React.FC<CompleteWorkModalProps> = ({
       onClose={onClose}
       cardStyle={styles.card}
     >
-      <Text style={styles.title}>
+      <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
         {hasChecklist ? 'Submit Checklist & Complete' : 'Complete Work Order'}
       </Text>
-      <Text style={styles.subtitle}>
+      <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
         Are you sure you want to complete {workOrderNumber}? Once submitted, responses and evidence are locked.
       </Text>
 
       {hasChecklist && !readyForSubmission ? (
-        <View style={styles.warningNote}>
-          <Text style={styles.warningText}>
+        <View
+          style={[
+            styles.warningNote,
+            {
+              backgroundColor: theme.colors.warningBg,
+              borderColor: theme.colors.warningBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.warningText, { color: theme.colors.warningText }]}>
             Some required checkpoints or photos are still missing. Unsaved answers will be saved first, and missing items will be highlighted if blocked.
           </Text>
         </View>
@@ -131,9 +150,16 @@ export const CompleteWorkModal: React.FC<CompleteWorkModalProps> = ({
         value={notes}
         onChangeText={setNotes}
         placeholder="Completion notes (optional)..."
-        placeholderTextColor={THEME.colors.textMuted}
+        placeholderTextColor={theme.colors.textMuted}
         multiline
-        style={styles.input}
+        style={[
+          styles.input,
+          {
+            borderColor: theme.colors.cardBorder,
+            backgroundColor: theme.colors.background,
+            color: theme.colors.textPrimary,
+          },
+        ]}
       />
 
       <View style={styles.actions}>

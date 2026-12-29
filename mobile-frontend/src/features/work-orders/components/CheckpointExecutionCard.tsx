@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import { Button } from '../../../components/ui/Button';
-import { THEME } from '../../../constants/theme';
+import { THEME, useAppTheme, type Theme } from '../../../constants/theme';
 import type {
   WorkOrderCheckpointEvidence,
   WorkOrderCheckpointResponse,
@@ -92,6 +92,8 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
   onUploadPhoto,
   onDeleteEvidence,
 }) => {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -115,18 +117,18 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
 
   const borderStyle = embedded
     ? hasMissingError && !isAnswered
-      ? { borderLeftWidth: 3, borderLeftColor: THEME.colors.warning }
+      ? { borderLeftWidth: 3, borderLeftColor: theme.colors.warning }
       : conformity === 'non_conforming'
-        ? { borderLeftWidth: 3, borderLeftColor: THEME.colors.danger }
+        ? { borderLeftWidth: 3, borderLeftColor: theme.colors.danger }
         : conformity === 'conforming'
-          ? { borderLeftWidth: 3, borderLeftColor: THEME.colors.success }
+          ? { borderLeftWidth: 3, borderLeftColor: theme.colors.success }
           : null
     : hasMissingError && !isAnswered
-      ? { borderColor: THEME.colors.warning, borderWidth: 1.5 }
+      ? { borderColor: theme.colors.warning, borderWidth: 1.5 }
       : conformity === 'non_conforming'
-        ? { borderColor: THEME.colors.dangerBorder, borderWidth: 1.5 }
+        ? { borderColor: theme.colors.dangerBorder, borderWidth: 1.5 }
         : conformity === 'conforming'
-          ? { borderColor: THEME.colors.successBorder, borderWidth: 1.5 }
+          ? { borderColor: theme.colors.successBorder, borderWidth: 1.5 }
           : null;
 
   const handleConfirmPhoto = async (photo: { uri: string; fileName: string; mimeType: string }) => {
@@ -265,7 +267,7 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
             value={draft.numericValue}
             onChangeText={(text) => onChange({ numericValue: text })}
             placeholder="Enter reading..."
-            placeholderTextColor={THEME.colors.textMuted}
+            placeholderTextColor={theme.colors.textMuted}
             keyboardType="decimal-pad"
             style={[styles.numericInput, !isEditable && styles.readOnlyControl]}
           />
@@ -281,7 +283,7 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
           value={draft.textValue}
           onChangeText={(text) => onChange({ textValue: text })}
           placeholder="Enter observation..."
-          placeholderTextColor={THEME.colors.textMuted}
+          placeholderTextColor={theme.colors.textMuted}
           multiline
           style={[styles.textInput, !isEditable && styles.readOnlyControl]}
         />
@@ -293,7 +295,7 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
         value={draft.remarks}
         onChangeText={(text) => onChange({ remarks: text })}
         placeholder="Remarks (optional)..."
-        placeholderTextColor={THEME.colors.textMuted}
+        placeholderTextColor={theme.colors.textMuted}
         style={[styles.remarksInput, !isEditable && styles.readOnlyControl]}
       />
 
@@ -351,7 +353,7 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
                       style={styles.removeEvBtn}
                     >
                       {deletingEvidenceId === ev.id ? (
-                        <ActivityIndicator size="small" color={THEME.colors.danger} />
+                        <ActivityIndicator size="small" color={theme.colors.danger} />
                       ) : (
                         <Text style={styles.removeEvText}>Remove</Text>
                       )}
@@ -375,12 +377,12 @@ export const CheckpointExecutionCard: React.FC<CheckpointExecutionCardProps> = (
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: Theme) => StyleSheet.create({
   card: {
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
     gap: THEME.spacing.sm,
@@ -392,7 +394,7 @@ const styles = StyleSheet.create({
   },
   embeddedDivider: {
     borderTopWidth: 1,
-    borderTopColor: THEME.colors.cardBorderSubtle,
+    borderTopColor: theme.colors.cardBorderSubtle,
   },
   headerRow: {
     flexDirection: 'row',
@@ -401,8 +403,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   stepPill: {
-    backgroundColor: THEME.colors.neutralBadgeBg,
-    borderColor: THEME.colors.neutralBadgeBorder,
+    backgroundColor: theme.colors.neutralBadgeBg,
+    borderColor: theme.colors.neutralBadgeBorder,
     borderWidth: 1,
     borderRadius: THEME.borderRadius.sm,
     paddingHorizontal: 8,
@@ -412,7 +414,7 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: 11,
     fontWeight: '800',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   reqBadge: {
     borderWidth: 1,
@@ -421,26 +423,26 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   reqBadgeMandatory: {
-    backgroundColor: THEME.colors.primaryLight,
-    borderColor: THEME.colors.primaryBorder,
+    backgroundColor: theme.colors.primaryLight,
+    borderColor: theme.colors.primaryBorder,
   },
   reqBadgeOptional: {
-    backgroundColor: THEME.colors.neutralBadgeBg,
-    borderColor: THEME.colors.neutralBadgeBorder,
+    backgroundColor: theme.colors.neutralBadgeBg,
+    borderColor: theme.colors.neutralBadgeBorder,
   },
   reqBadgeText: {
     fontSize: 11,
     fontWeight: '700',
   },
   reqBadgeTextMandatory: {
-    color: THEME.colors.primary,
+    color: theme.colors.primary,
   },
   reqBadgeTextOptional: {
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   unsavedBadge: {
-    backgroundColor: THEME.colors.warningBg,
-    borderColor: THEME.colors.warningBorder,
+    backgroundColor: theme.colors.warningBg,
+    borderColor: theme.colors.warningBorder,
     borderWidth: 1,
     borderRadius: THEME.borderRadius.sm,
     paddingHorizontal: 7,
@@ -449,11 +451,11 @@ const styles = StyleSheet.create({
   unsavedBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.warningText,
+    color: theme.colors.warningText,
   },
   savedBadge: {
-    backgroundColor: THEME.colors.successBg,
-    borderColor: THEME.colors.successBorder,
+    backgroundColor: theme.colors.successBg,
+    borderColor: theme.colors.successBorder,
     borderWidth: 1,
     borderRadius: THEME.borderRadius.sm,
     paddingHorizontal: 7,
@@ -462,11 +464,11 @@ const styles = StyleSheet.create({
   savedBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.successText,
+    color: theme.colors.successText,
   },
   missingBadge: {
-    backgroundColor: THEME.colors.dangerBg,
-    borderColor: THEME.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerBg,
+    borderColor: theme.colors.dangerBorder,
     borderWidth: 1,
     borderRadius: THEME.borderRadius.sm,
     paddingHorizontal: 7,
@@ -475,17 +477,17 @@ const styles = StyleSheet.create({
   missingBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   prompt: {
     fontSize: THEME.fontSize.base,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
     lineHeight: 22,
   },
   instructions: {
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
     lineHeight: 18,
   },
   targetRow: {
@@ -494,7 +496,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: THEME.spacing.xs,
-    backgroundColor: THEME.colors.background,
+    backgroundColor: theme.colors.background,
     borderRadius: THEME.borderRadius.sm,
     paddingHorizontal: THEME.spacing.sm,
     paddingVertical: 6,
@@ -503,17 +505,17 @@ const styles = StyleSheet.create({
     fontSize: THEME.fontSize.xs,
     fontFamily: 'monospace',
     fontWeight: '600',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   conformityText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
   },
   conformityOk: {
-    color: THEME.colors.successText,
+    color: theme.colors.successText,
   },
   conformityBad: {
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   booleanRow: {
     flexDirection: 'row',
@@ -524,30 +526,30 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1.5,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.background,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: THEME.spacing.sm,
   },
   booleanBtnPass: {
-    borderColor: THEME.colors.success,
-    backgroundColor: THEME.colors.successBg,
+    borderColor: theme.colors.success,
+    backgroundColor: theme.colors.successBg,
   },
   booleanBtnFail: {
-    borderColor: THEME.colors.danger,
-    backgroundColor: THEME.colors.dangerBg,
+    borderColor: theme.colors.danger,
+    backgroundColor: theme.colors.dangerBg,
   },
   booleanText: {
     fontSize: THEME.fontSize.sm,
     fontWeight: '700',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   booleanTextPass: {
-    color: THEME.colors.successText,
+    color: theme.colors.successText,
   },
   booleanTextFail: {
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   numericRow: {
     flexDirection: 'row',
@@ -559,21 +561,21 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1.5,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.background,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
     paddingHorizontal: THEME.spacing.md,
     fontSize: THEME.fontSize.base,
     fontFamily: 'monospace',
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   unitBox: {
     minHeight: 48,
     minWidth: 58,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.neutralBadgeBg,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.neutralBadgeBg,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: THEME.spacing.sm,
@@ -582,29 +584,29 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   textInput: {
     minHeight: 74,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1.5,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.background,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
     fontSize: THEME.fontSize.sm,
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
     textAlignVertical: 'top',
   },
   remarksInput: {
     minHeight: 42,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.background,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
     paddingHorizontal: THEME.spacing.md,
     fontSize: THEME.fontSize.xs,
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   readOnlyControl: {
     opacity: 0.7,
@@ -612,8 +614,8 @@ const styles = StyleSheet.create({
   evidenceBox: {
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
-    backgroundColor: THEME.colors.background,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
     padding: THEME.spacing.sm,
     gap: THEME.spacing.sm,
   },
@@ -625,23 +627,23 @@ const styles = StyleSheet.create({
   evidenceTitle: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '800',
-    color: THEME.colors.textSecondary,
+    color: theme.colors.textSecondary,
     textTransform: 'uppercase',
   },
   evidenceRequiredTag: {
     fontSize: 11,
     fontWeight: '700',
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   policyNote: {
     fontSize: 11,
-    color: THEME.colors.warningText,
+    color: theme.colors.warningText,
     lineHeight: 16,
   },
   uploadErrorText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.dangerText,
+    color: theme.colors.dangerText,
   },
   evidenceList: {
     gap: 6,
@@ -651,10 +653,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: THEME.spacing.sm,
-    backgroundColor: THEME.colors.card,
+    backgroundColor: theme.colors.card,
     borderRadius: THEME.borderRadius.sm,
     borderWidth: 1,
-    borderColor: THEME.colors.cardBorder,
+    borderColor: theme.colors.cardBorder,
     paddingHorizontal: THEME.spacing.sm,
     paddingVertical: THEME.spacing.xs,
   },
@@ -664,12 +666,12 @@ const styles = StyleSheet.create({
   evidenceFileName: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.textPrimary,
+    color: theme.colors.textPrimary,
   },
   evidenceMeta: {
     fontSize: 10,
     fontFamily: 'monospace',
-    color: THEME.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   removeEvBtn: {
     minHeight: 34,
@@ -679,6 +681,6 @@ const styles = StyleSheet.create({
   removeEvText: {
     fontSize: THEME.fontSize.xs,
     fontWeight: '700',
-    color: THEME.colors.danger,
+    color: theme.colors.danger,
   },
 });

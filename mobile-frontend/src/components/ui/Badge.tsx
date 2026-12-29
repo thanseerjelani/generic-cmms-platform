@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { THEME } from '../../constants/theme';
+import { THEME, useAppTheme, type Theme } from '../../constants/theme';
 
 export type BadgeTone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -18,33 +18,35 @@ export interface BadgeColorTokens {
   text: string;
 }
 
-const TONE_MAP: Record<BadgeTone, BadgeColorTokens> = {
-  primary: {
-    bg: THEME.colors.primaryLight,
-    border: THEME.colors.primaryBorder,
-    text: THEME.colors.primary,
-  },
-  success: {
-    bg: THEME.colors.successBg,
-    border: THEME.colors.successBorder,
-    text: THEME.colors.successText,
-  },
-  warning: {
-    bg: THEME.colors.warningBg,
-    border: THEME.colors.warningBorder,
-    text: THEME.colors.warningText,
-  },
-  danger: {
-    bg: THEME.colors.dangerBg,
-    border: THEME.colors.dangerBorder,
-    text: THEME.colors.dangerText,
-  },
-  neutral: {
-    bg: THEME.colors.neutralBadgeBg,
-    border: THEME.colors.neutralBadgeBorder,
-    text: THEME.colors.neutralBadgeText,
-  },
-};
+function getToneMap(theme: Theme): Record<BadgeTone, BadgeColorTokens> {
+  return {
+    primary: {
+      bg: theme.colors.primaryLight,
+      border: theme.colors.primaryBorder,
+      text: theme.colors.primary,
+    },
+    success: {
+      bg: theme.colors.successBg,
+      border: theme.colors.successBorder,
+      text: theme.colors.successText,
+    },
+    warning: {
+      bg: theme.colors.warningBg,
+      border: theme.colors.warningBorder,
+      text: theme.colors.warningText,
+    },
+    danger: {
+      bg: theme.colors.dangerBg,
+      border: theme.colors.dangerBorder,
+      text: theme.colors.dangerText,
+    },
+    neutral: {
+      bg: theme.colors.neutralBadgeBg,
+      border: theme.colors.neutralBadgeBorder,
+      text: theme.colors.neutralBadgeText,
+    },
+  };
+}
 
 interface BadgeProps {
   label: string;
@@ -65,7 +67,8 @@ export function Badge({
   style,
   textStyle,
 }: BadgeProps) {
-  const palette = colors ?? TONE_MAP[tone];
+  const theme = useAppTheme();
+  const palette = colors ?? getToneMap(theme)[tone];
 
   return (
     <View
