@@ -26,6 +26,9 @@ export function usePmTodaySummaryQuery(
     asset_id?: string;
     checklist_template_id?: string;
     interval_unit?: PmIntervalUnit;
+    assignee_user_id?: string;
+    from_at?: string;
+    to_at?: string;
   } = {},
   enabled = true
 ) {
@@ -112,12 +115,20 @@ export function usePmAssignableAssetsQuery(enabled = true) {
   });
 }
 
-export function usePmAssignableUsersQuery(enabled = true) {
+export function usePmAssignableUsersQuery(
+  enabled = true,
+  options?: { role_code?: string }
+) {
   return useQuery({
-    queryKey: [...pmKeys.all, 'assignable-users'] as const,
+    queryKey: [...pmKeys.all, 'assignable-users', options?.role_code ?? ''] as const,
     staleTime: 5 * 60 * 1000,
     enabled,
-    queryFn: () => usersApi.listUsers({ status: 'ACTIVE', limit: 100 }),
+    queryFn: () =>
+      usersApi.listUsers({
+        status: 'ACTIVE',
+        limit: 100,
+        role_code: options?.role_code,
+      }),
   });
 }
 

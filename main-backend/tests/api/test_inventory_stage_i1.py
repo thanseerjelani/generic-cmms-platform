@@ -444,7 +444,13 @@ async def test_rbac_admin_manager_grants_boundaries_and_legacy_compatibility(
         assert "inventory.read" in technician_perms
         assert "inventory.issue" not in technician_perms
 
-        assert expected_granular.isdisjoint(supervisor_perms)
+        supervisor_review_grants = {
+            "inventory.materials.view",
+            "inventory.stock.view",
+            "inventory.requests.review",
+        }
+        assert supervisor_review_grants.issubset(supervisor_perms)
+        assert (expected_granular - supervisor_review_grants).isdisjoint(supervisor_perms)
         assert (expected_granular - technician_view_grants).isdisjoint(technician_perms)
         assert "inventory.requests.review" not in technician_perms
 

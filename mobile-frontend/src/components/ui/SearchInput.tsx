@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { THEME } from '../../constants/theme';
+import { THEME, useAppTheme } from '../../constants/theme';
 import { Icon } from './Icon';
 
 interface SearchInputProps {
@@ -26,15 +26,25 @@ export function SearchInput({
   onClear,
   containerStyle,
 }: SearchInputProps) {
+  const theme = useAppTheme();
   return (
-    <View style={[styles.wrap, containerStyle]}>
-      <Icon name="search" size={16} color={THEME.colors.textMuted} />
+    <View
+      style={[
+        styles.wrap,
+        {
+          borderColor: theme.colors.cardBorder,
+          backgroundColor: theme.colors.background,
+        },
+        containerStyle,
+      ]}
+    >
+      <Icon name="search" size={16} color={theme.colors.textMuted} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={THEME.colors.textMuted}
-        style={styles.input}
+        placeholderTextColor={theme.colors.textMuted}
+        style={[styles.input, { color: theme.colors.textPrimary }]}
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}
@@ -50,7 +60,7 @@ export function SearchInput({
           }}
           style={styles.clearBtn}
         >
-          <Text style={styles.clearBtnText}>Clear</Text>
+          <Text style={[styles.clearBtnText, { color: theme.colors.primary }]}>Clear</Text>
         </TouchableOpacity>
       ) : null}
     </View>

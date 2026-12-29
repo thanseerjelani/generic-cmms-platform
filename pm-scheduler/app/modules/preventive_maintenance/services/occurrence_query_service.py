@@ -805,6 +805,7 @@ class PmOccurrenceQueryService:
         asset_id: UUID | None = None,
         checklist_template_id: UUID | None = None,
         interval_unit: IntervalUnit | None = None,
+        assignee_user_id: UUID | None = None,
         from_at: datetime | None = None,
         to_at: datetime | None = None,
     ) -> PmTodaySummaryResponse:
@@ -823,6 +824,7 @@ class PmOccurrenceQueryService:
             asset_id=asset_id,
             checklist_template_id=checklist_template_id,
             interval_unit=interval_unit,
+            assignee_user_id=assignee_user_id,
             page=1,
             page_size=200,
         )

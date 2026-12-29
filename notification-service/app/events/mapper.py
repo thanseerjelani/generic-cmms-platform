@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from app.events.schemas import (
     EventEnvelope,
+    InventoryLifecycleNotificationV1Payload,
+    InventoryStockRequestCreatedV1Payload,
     OrganizationSetupCompletedV1Payload,
     OrganizationSetupCompletedV2Payload,
     PmAssignmentActivatedNotificationV1Payload,
@@ -179,6 +182,93 @@ def map_event_to_notification_jobs(envelope: EventEnvelope[Any]) -> list[dict[st
     return []
 
 
+_INVENTORY_LIFECYCLE_EVENTS: frozenset[str] = frozenset(
+    {
+        "inventory.stock_request.approved.v1",
+        "inventory.stock_request.rejected.v1",
+        "inventory.stock_request.returned.v1",
+        "inventory.stock_request.collected.v1",
+        "inventory.tool_issue.reported.v1",
+        "inventory.tool_issue.accepted.v1",
+        "inventory.tool_issue.rejected.v1",
+    }
+)
+
+
+def _inventory_lifecycle_copy(
+    event_type: str, payload: InventoryLifecycleNotificationV1Payload
+) -> tuple[str, str, str, str, UUID]:
+    """Return title, message, action_url, entity_type, and entity_id for a lifecycle event."""
+    actor = payload.actor_name or "A reviewer"
+    technician = payload.technician_name or "A technician"
+    item = f"{payload.material_name} ({payload.material_code})"
+    note_suffix = f" Remarks: {payload.note}." if payload.note else ""
+    category_suffix = f" Category: {payload.category_label}." if payload.category_label else ""
+
+    if event_type == "inventory.stock_request.approved.v1":
+        return (
+            f"Inventory Request Accepted: {payload.material_code}",
+            f"{actor} accepted your request for {payload.quantity} of {item}.{note_suffix}",
+            "/inventory?tab=request",
+            "STOCK_REQUEST",
+            payload.stock_request_id,
+        )
+    if event_type == "inventory.stock_request.rejected.v1":
+        return (
+            f"Inventory Request Rejected: {payload.material_code}",
+            f"{actor} rejected your request for {payload.quantity} of {item}.{note_suffix}",
+            "/inventory?tab=request",
+            "STOCK_REQUEST",
+            payload.stock_request_id,
+        )
+    if event_type == "inventory.stock_request.returned.v1":
+        return (
+            f"Tool Return: {payload.material_code}",
+            (
+                f"{technician} returned {payload.quantity} of {item}."
+                f"{note_suffix} Collect the tool to restore stock."
+            ),
+            "/inventory?tab=requested&section=returns",
+            "STOCK_REQUEST",
+            payload.stock_request_id,
+        )
+    if event_type == "inventory.stock_request.collected.v1":
+        return (
+            f"Tool Collected: {payload.material_code}",
+            f"{actor} collected {payload.quantity} of {item} that you returned.",
+            "/inventory?tab=return-status",
+            "STOCK_REQUEST",
+            payload.stock_request_id,
+        )
+    if event_type == "inventory.tool_issue.reported.v1":
+        description_suffix = f" {payload.note}" if payload.note else ""
+        return (
+            f"Tool Issue Reported: {payload.material_code}",
+            (
+                f"{technician} reported an issue for {payload.quantity} of {item}."
+                f"{category_suffix}{description_suffix}"
+            ),
+            "/inventory?tab=requested&section=issues",
+            "TOOL_ISSUE",
+            payload.tool_issue_id or payload.stock_request_id,
+        )
+    if event_type == "inventory.tool_issue.accepted.v1":
+        return (
+            f"Tool Issue Accepted: {payload.material_code}",
+            f"{actor} accepted your tool issue for {payload.quantity} of {item}.{note_suffix}",
+            "/inventory?tab=issues",
+            "TOOL_ISSUE",
+            payload.tool_issue_id or payload.stock_request_id,
+        )
+    return (
+        f"Tool Issue Rejected: {payload.material_code}",
+        f"{actor} rejected your tool issue for {payload.quantity} of {item}.{note_suffix}",
+        "/inventory?tab=issues",
+        "TOOL_ISSUE",
+        payload.tool_issue_id or payload.stock_request_id,
+    )
+
+
 _WORK_ORDER_EVENT_LABELS: dict[str, tuple[str, str]] = {
     "work_order.assigned.v1": ("Work Order Assigned", "assigned"),
     "work_order.approved.v1": ("Work Order Approved", "approved"),
@@ -294,6 +384,88 @@ def map_event_to_in_app_notifications(envelope: EventEnvelope[Any]) -> list[dict
                 },
             }
             for recipient_id in dict.fromkeys(pm_payload.recipient_user_ids)
+        ]
+
+    if event_type == "inventory.stock_request.created.v1":
+        request_payload = (
+            envelope.payload
+            if isinstance(envelope.payload, InventoryStockRequestCreatedV1Payload)
+            else InventoryStockRequestCreatedV1Payload.model_validate(envelope.payload)
+        )
+        requester = request_payload.requested_by_name or "A technician"
+        purpose_suffix = (
+            f" Purpose: {request_payload.purpose_of_use}."
+            if request_payload.purpose_of_use
+            else ""
+        )
+        message = (
+            f"{requester} requested {request_payload.quantity} of "
+            f"{request_payload.material_name} ({request_payload.material_code})."
+            f"{purpose_suffix}"
+        )
+        return [
+            {
+                "organization_id": request_payload.organization_id,
+                "recipient_user_id": recipient_id,
+                "event_type": event_type,
+                "category": "INVENTORY",
+                "title": f"Inventory Request: {request_payload.material_code}",
+                "message": message,
+                "entity_type": "STOCK_REQUEST",
+                "entity_id": request_payload.stock_request_id,
+                "action_url": "/inventory?tab=requested",
+                "actor_user_id": request_payload.requested_by_user_id,
+                "actor_name": requester,
+                "metadata_json": {
+                    "material_code": request_payload.material_code,
+                    "material_name": request_payload.material_name,
+                    "quantity": request_payload.quantity,
+                    "purpose_of_use": request_payload.purpose_of_use,
+                    "requested_by_name": requester,
+                },
+            }
+            for recipient_id in dict.fromkeys(request_payload.recipient_user_ids)
+        ]
+
+    if event_type in _INVENTORY_LIFECYCLE_EVENTS:
+        lifecycle_payload = (
+            envelope.payload
+            if isinstance(envelope.payload, InventoryLifecycleNotificationV1Payload)
+            else InventoryLifecycleNotificationV1Payload.model_validate(envelope.payload)
+        )
+        title, message, action_url, entity_type, entity_id = _inventory_lifecycle_copy(
+            event_type, lifecycle_payload
+        )
+        return [
+            {
+                "organization_id": lifecycle_payload.organization_id,
+                "recipient_user_id": recipient_id,
+                "event_type": event_type,
+                "category": "INVENTORY",
+                "title": title,
+                "message": message,
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "action_url": action_url,
+                "actor_user_id": lifecycle_payload.actor_user_id,
+                "actor_name": lifecycle_payload.actor_name,
+                "metadata_json": {
+                    "material_code": lifecycle_payload.material_code,
+                    "material_name": lifecycle_payload.material_name,
+                    "quantity": lifecycle_payload.quantity,
+                    "actor_name": lifecycle_payload.actor_name,
+                    "technician_name": lifecycle_payload.technician_name,
+                    "note": lifecycle_payload.note,
+                    "category_label": lifecycle_payload.category_label,
+                    "stock_request_id": str(lifecycle_payload.stock_request_id),
+                    "tool_issue_id": (
+                        str(lifecycle_payload.tool_issue_id)
+                        if lifecycle_payload.tool_issue_id is not None
+                        else None
+                    ),
+                },
+            }
+            for recipient_id in dict.fromkeys(lifecycle_payload.recipient_user_ids)
         ]
 
     if event_type == "work_order.overdue.v1":

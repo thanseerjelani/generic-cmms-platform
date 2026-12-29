@@ -24,7 +24,6 @@ import { toast } from '@/store/toast.store';
 import { ChecklistExecutionSection } from '../components/ChecklistExecutionSection';
 import type { LocalCheckpointDraft } from '../components/CheckpointResponseControl';
 import { ExecutionProgressSummary } from '../components/ExecutionProgressSummary';
-import { WorkOrderLifecycleTimeline } from '../components/WorkOrderLifecycleTimeline';
 import { WorkOrderStatusBadge } from '../components/WorkOrderStatusBadge';
 import {
   useSaveExecutionResponsesMutation,
@@ -663,9 +662,6 @@ export function WorkOrderExecutionPage() {
           </p>
         </section>
       )}
-
-      {/* Lifecycle History */}
-      <WorkOrderLifecycleTimeline history={wo.status_history} />
 
       {/* Sticky Shop-Floor Execution Dock (Save Draft & Submit & Complete) */}
       {isEditable && (

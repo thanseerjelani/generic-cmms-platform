@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.access_control.models import Role, UserRole
+from app.modules.access_control.models import Permission, Role, RolePermission, UserRole
 from app.modules.identity.models import Team, TeamMembership, User
 
 GOVERNANCE_ROLE_CODES: tuple[str, ...] = ("ADMIN", "MANAGER", "SUPERVISOR")
@@ -29,6 +29,30 @@ async def resolve_role_user_ids(
             User.organization_id == organization_id,
             User.status == "ACTIVE",
             Role.code.in_(tuple(role_codes)),
+        )
+        .distinct()
+    )
+    rows = (await session.execute(stmt)).scalars().all()
+    return list(rows)
+
+
+async def resolve_permission_user_ids(
+    session: AsyncSession,
+    organization_id: UUID,
+    permission_code: str,
+) -> list[UUID]:
+    """Return active organization users who hold ``permission_code`` through any active role."""
+    stmt = (
+        select(User.id)
+        .join(UserRole, UserRole.user_id == User.id)
+        .join(Role, Role.id == UserRole.role_id)
+        .join(RolePermission, RolePermission.role_id == Role.id)
+        .join(Permission, Permission.id == RolePermission.permission_id)
+        .where(
+            User.organization_id == organization_id,
+            User.status == "ACTIVE",
+            Role.is_active.is_(True),
+            Permission.code == permission_code,
         )
         .distinct()
     )

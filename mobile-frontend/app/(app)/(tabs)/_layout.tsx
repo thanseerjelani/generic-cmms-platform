@@ -18,11 +18,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: THEME.colors.primary,
-        tabBarInactiveTintColor: THEME.colors.textMuted,
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarStyle: {
-          backgroundColor: THEME.colors.card,
-          borderTopColor: THEME.colors.cardBorder,
+          backgroundColor: theme.colors.card,
+          borderTopColor: theme.colors.cardBorder,
           borderTopWidth: 1,
           height: Platform.OS === 'ios' ? 84 : 62,
           paddingBottom: Platform.OS === 'ios' ? 22 : 6,

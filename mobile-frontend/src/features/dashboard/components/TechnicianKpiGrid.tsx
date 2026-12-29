@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { Icon, type IconName } from '../../../components/ui/Icon';
-import { THEME } from '../../../constants/theme';
+import { THEME, useAppTheme } from '../../../constants/theme';
 
 export type TechnicianQueueTab =
   | 'READY'
@@ -29,6 +29,7 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
   completedCount,
   onSelectTab,
 }) => {
+  const theme = useAppTheme();
   const cards: Array<{
     id: TechnicianQueueTab;
     label: string;
@@ -47,9 +48,9 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
       subLabel: 'Waiting',
       count: readyCount,
       icon: 'clipboard',
-      accentColor: THEME.colors.primary,
-      activeBg: THEME.colors.primaryLight,
-      activeBorder: THEME.colors.primary,
+      accentColor: theme.colors.primary,
+      activeBg: theme.colors.primaryLight,
+      activeBorder: theme.colors.primary,
     },
     {
       id: 'IN_PROGRESS',
@@ -57,9 +58,9 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
       subLabel: 'Active now',
       count: inProgressCount,
       icon: 'play',
-      accentColor: THEME.colors.primary,
-      activeBg: THEME.colors.primaryLight,
-      activeBorder: THEME.colors.primary,
+      accentColor: theme.colors.primary,
+      activeBg: theme.colors.primaryLight,
+      activeBorder: theme.colors.primary,
     },
     {
       id: 'OVERDUE',
@@ -67,14 +68,14 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
       subLabel: overdueCount > 0 ? 'Needs attention' : 'All caught up',
       count: overdueCount,
       icon: 'alert',
-      accentColor: THEME.colors.danger,
-      activeBg: THEME.colors.dangerBg,
-      activeBorder: THEME.colors.danger,
+      accentColor: theme.colors.danger,
+      activeBg: theme.colors.dangerBg,
+      activeBorder: theme.colors.danger,
       idleHighlight:
         overdueCount > 0
-          ? { bg: THEME.colors.dangerBg, border: THEME.colors.dangerBorder }
+          ? { bg: theme.colors.dangerBg, border: theme.colors.dangerBorder }
           : undefined,
-      valueColor: overdueCount > 0 ? THEME.colors.danger : THEME.colors.textPrimary,
+      valueColor: overdueCount > 0 ? theme.colors.danger : theme.colors.textPrimary,
     },
     {
       id: 'COMPLETED',
@@ -82,9 +83,9 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
       subLabel: 'Finished',
       count: completedCount,
       icon: 'check',
-      accentColor: THEME.colors.success,
-      activeBg: THEME.colors.successBg,
-      activeBorder: THEME.colors.success,
+      accentColor: theme.colors.success,
+      activeBg: theme.colors.successBg,
+      activeBorder: theme.colors.success,
     },
   ];
 
@@ -101,6 +102,10 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
             onPress={() => onSelectTab(card.id)}
             style={[
               styles.card,
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.cardBorder,
+              },
               card.idleHighlight && !isActive
                 ? {
                     borderColor: card.idleHighlight.border,
@@ -115,7 +120,7 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
             ]}
           >
             <View style={styles.topRow}>
-              <Text style={styles.label} numberOfLines={1}>
+              <Text style={[styles.label, { color: theme.colors.textSecondary }]} numberOfLines={1}>
                 {card.label}
               </Text>
               {isActive ? (
@@ -125,12 +130,18 @@ export const TechnicianKpiGrid: React.FC<TechnicianKpiGridProps> = ({
               )}
             </View>
             <View style={styles.bottomRow}>
-              <Text style={[styles.value, card.valueColor ? { color: card.valueColor } : null]}>
+              <Text
+                style={[
+                  styles.value,
+                  { color: card.valueColor ?? theme.colors.textPrimary },
+                ]}
+              >
                 {card.count}
               </Text>
               <Text
                 style={[
                   styles.subLabel,
+                  { color: theme.colors.textMuted },
                   isActive && { color: card.accentColor, fontWeight: '700' },
                 ]}
                 numberOfLines={1}

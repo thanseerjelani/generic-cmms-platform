@@ -302,7 +302,7 @@ class UserService:
         }
 
     async def resend_invitation(self, actor: User, invitation_id: UUID) -> InvitationOut:
-        """Revoke the current invitation token and issue a fresh one."""
+        """Mark the current invitation as resent and issue a fresh one."""
         invitation = await self.user_repo.get_invitation_by_id(
             invitation_id, organization_id=actor.organization_id
         )
@@ -316,9 +316,9 @@ class UserService:
         if user is None:
             raise NotFoundError("User not found.")
 
-        # Revoke existing invitation
+        # Supersede the previous token without treating the invite as revoked
         now = datetime.now(timezone.utc)
-        await self.user_repo.update_invitation(invitation, status="REVOKED", revoked_at=now)
+        await self.user_repo.update_invitation(invitation, status="RESENT", revoked_at=now)
 
         # Create new invitation
         raw_token = generate_opaque_token()

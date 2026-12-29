@@ -5,7 +5,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { DialogModal } from '../../../components/ui/DialogModal';
 import { Icon } from '../../../components/ui/Icon';
-import { THEME } from '../../../constants/theme';
+import { THEME, useAppTheme } from '../../../constants/theme';
 import { useAuthStore } from '../../../store/auth.store';
 import { useWorkOrdersListQuery } from '../../work-orders/hooks/useWorkOrderQueries';
 import type { WorkOrderSummary } from '../../work-orders/types/workOrder.types';
@@ -33,6 +33,7 @@ export function OverdueWorkOrdersModal({
   canReadWorkOrders,
   onOpenWorkOrder,
 }: OverdueWorkOrdersModalProps) {
+  const theme = useAppTheme();
   const { user, overdueDismissedForUserId, dismissOverdueModal } = useAuthStore();
 
   const isDismissed = Boolean(user?.id && overdueDismissedForUserId === user.id);
@@ -68,12 +69,24 @@ export function OverdueWorkOrdersModal({
     <DialogModal visible={isOpen} onClose={handleDismiss} cardStyle={styles.card}>
       {/* Clean Header */}
       <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Icon name="alert" size={18} color={THEME.colors.danger} />
+        <View
+          style={[
+            styles.iconBox,
+            {
+              backgroundColor: theme.colors.dangerBg,
+              borderColor: theme.colors.dangerBorder,
+            },
+          ]}
+        >
+          <Icon name="alert" size={18} color={theme.colors.danger} />
         </View>
         <View style={styles.headerTextCol}>
-          <Text style={styles.title}>Overdue Tasks ({overdueItems.length})</Text>
-          <Text style={styles.subtitle}>Tap a task below to start or continue.</Text>
+          <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+            Overdue Tasks ({overdueItems.length})
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
+            Tap a task below to start or continue.
+          </Text>
         </View>
       </View>
 
@@ -85,10 +98,18 @@ export function OverdueWorkOrdersModal({
           const taskTitle = formatCleanTaskTitle(wo.title, wo.asset_name);
 
           return (
-            <View key={wo.id} style={[styles.row, idx > 0 && styles.rowDivider]}>
+            <View
+              key={wo.id}
+              style={[
+                styles.row,
+                idx > 0 && [styles.rowDivider, { borderTopColor: theme.colors.cardBorderSubtle }],
+              ]}
+            >
               <View style={styles.rowInfo}>
                 <View style={styles.rowMeta}>
-                  <Text style={styles.woNumber}>{wo.work_order_number}</Text>
+                  <Text style={[styles.woNumber, { color: theme.colors.textMuted }]}>
+                    {wo.work_order_number}
+                  </Text>
                   {wo.due_at ? (
                     <Badge
                       label={formatOverdueAge(wo.due_at)}
@@ -99,10 +120,10 @@ export function OverdueWorkOrdersModal({
                   ) : null}
                 </View>
 
-                <Text style={styles.machineTitle} numberOfLines={1}>
+                <Text style={[styles.machineTitle, { color: theme.colors.textPrimary }]} numberOfLines={1}>
                   {machineName}
                 </Text>
-                <Text style={styles.woTitle} numberOfLines={1}>
+                <Text style={[styles.woTitle, { color: theme.colors.textSecondary }]} numberOfLines={1}>
                   {taskTitle}
                 </Text>
               </View>

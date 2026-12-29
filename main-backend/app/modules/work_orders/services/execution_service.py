@@ -48,7 +48,9 @@ from app.modules.work_orders.schemas.work_order import WorkOrderDetailOut
 EVIDENCE_ALLOWED_EXTENSIONS: dict[WorkOrderEvidenceType, frozenset[str]] = {
     WorkOrderEvidenceType.PHOTO: frozenset({".png", ".jpg", ".jpeg"}),
     WorkOrderEvidenceType.VIDEO: frozenset({".mp4", ".mov", ".webm"}),
-    WorkOrderEvidenceType.DOCUMENT: frozenset({".pdf", ".docx", ".xlsx"}),
+    WorkOrderEvidenceType.DOCUMENT: frozenset(
+        {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt"}
+    ),
 }
 
 

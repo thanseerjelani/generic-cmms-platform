@@ -121,6 +121,78 @@ async def test_work_order_and_pm_events_map_and_persist_in_app_notifications(
     wo_in_app = map_event_to_in_app_notifications(wo_env)
     assert len(wo_in_app) == 2
 
+    request_id = uuid4()
+    material_id = uuid4()
+    inventory_raw = {
+        "organization_id": str(org_id),
+        "stock_request_id": str(request_id),
+        "material_id": str(material_id),
+        "material_code": "MAT-000010",
+        "material_name": "Bearing 6205",
+        "quantity": "2.000",
+        "purpose_of_use": "Pump repair",
+        "requested_by_user_id": str(tech_id),
+        "requested_by_name": "Abhishek Tech",
+        "recipient_user_ids": [str(admin_id), str(manager_id)],
+        "occurred_at": now.isoformat(),
+    }
+    inventory_payload = parse_raw_event_payload(
+        "inventory.stock_request.created.v1", inventory_raw
+    )
+    inventory_env = EventEnvelope(
+        event_id=uuid4(),
+        event_type="inventory.stock_request.created.v1",
+        event_version=1,
+        occurred_at=now,
+        producer="main-backend",
+        aggregate_type="stock_request",
+        aggregate_id=str(request_id),
+        organization_id=org_id,
+        payload=inventory_payload,
+    )
+    inventory_in_app = map_event_to_in_app_notifications(inventory_env)
+    assert len(inventory_in_app) == 2
+    assert inventory_in_app[0]["category"] == "INVENTORY"
+    assert inventory_in_app[0]["action_url"] == "/inventory?tab=requested"
+    assert "Bearing 6205" in inventory_in_app[0]["message"]
+
+    collected_raw = {
+        "organization_id": str(org_id),
+        "stock_request_id": str(request_id),
+        "tool_issue_id": None,
+        "material_id": str(material_id),
+        "material_code": "MAT-000010",
+        "material_name": "Bearing 6205",
+        "quantity": "2.000",
+        "actor_user_id": str(admin_id),
+        "actor_name": "Harshith Admin",
+        "technician_user_id": str(tech_id),
+        "technician_name": "Abhishek Tech",
+        "note": None,
+        "category_label": None,
+        "recipient_user_ids": [str(tech_id)],
+        "occurred_at": now.isoformat(),
+    }
+    collected_payload = parse_raw_event_payload(
+        "inventory.stock_request.collected.v1", collected_raw
+    )
+    collected_env = EventEnvelope(
+        event_id=uuid4(),
+        event_type="inventory.stock_request.collected.v1",
+        event_version=1,
+        occurred_at=now,
+        producer="main-backend",
+        aggregate_type="stock_request",
+        aggregate_id=str(request_id),
+        organization_id=org_id,
+        payload=collected_payload,
+    )
+    collected_in_app = map_event_to_in_app_notifications(collected_env)
+    assert len(collected_in_app) == 1
+    assert collected_in_app[0]["recipient_user_id"] == tech_id
+    assert "Harshith Admin collected" in collected_in_app[0]["message"]
+    assert collected_in_app[0]["action_url"] == "/inventory?tab=return-status"
+
     await repo.record_inbox_and_jobs_atomic(
         event_id=wo_event_id,
         event_type="work_order.completed.v1",

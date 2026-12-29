@@ -579,7 +579,7 @@ class UserInvitation(Base):
     __tablename__ = "user_invitations"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED')",
+            "status IN ('PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED', 'RESENT')",
             name="user_invitations_status_ck",
         ),
         Index("user_invitations_status_expiry_idx", "status", "expires_at"),

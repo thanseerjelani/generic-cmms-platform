@@ -43,6 +43,7 @@ postgres-data/
 timescale-data/
 object-storage-data/
 minio-data/
+deployments/docker-compose/local/pg-forward.py
 
 # Generated artifacts
 *.log
