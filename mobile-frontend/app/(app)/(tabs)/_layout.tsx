@@ -3,10 +3,11 @@ import { Platform } from 'react-native';
 
 import { Icon } from '../../../src/components/ui/Icon';
 import { STRINGS } from '../../../src/constants/strings';
-import { THEME } from '../../../src/constants/theme';
+import { useAppTheme } from '../../../src/constants/theme';
 import { useAuthStore } from '../../../src/store/auth.store';
 
 export default function TabsLayout() {
+  const theme = useAppTheme();
   const permissions = useAuthStore((s) => s.permissions);
   const canViewTools = permissions.includes('inventory.materials.view');
 
@@ -27,10 +28,10 @@ export default function TabsLayout() {
           height: Platform.OS === 'ios' ? 84 : 62,
           paddingBottom: Platform.OS === 'ios' ? 22 : 6,
           paddingTop: 6,
-          ...THEME.shadows.card,
+          ...theme.shadows.card,
         },
         tabBarLabelStyle: {
-          fontSize: THEME.fontSize.xs,
+          fontSize: theme.fontSize.xs,
           fontWeight: '700',
         },
       }}
@@ -43,7 +44,7 @@ export default function TabsLayout() {
             <Icon
               name="clipboard"
               size={22}
-              color={typeof color === 'string' ? color : THEME.colors.primary}
+              color={typeof color === 'string' ? color : theme.colors.primary}
             />
           ),
         }}
@@ -57,7 +58,7 @@ export default function TabsLayout() {
             <Icon
               name="box"
               size={22}
-              color={typeof color === 'string' ? color : THEME.colors.primary}
+              color={typeof color === 'string' ? color : theme.colors.primary}
             />
           ),
         }}
@@ -70,7 +71,7 @@ export default function TabsLayout() {
             <Icon
               name="users"
               size={22}
-              color={typeof color === 'string' ? color : THEME.colors.primary}
+              color={typeof color === 'string' ? color : theme.colors.primary}
             />
           ),
         }}
