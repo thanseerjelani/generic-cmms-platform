@@ -11,7 +11,8 @@ export type IconName =
   | 'mail'
   | 'lock'
   | 'chevronRight'
-  | 'chevronLeft';
+  | 'chevronLeft'
+  | 'box';
 
 interface IconProps {
   name: IconName;
@@ -334,6 +335,51 @@ export const Icon: React.FC<IconProps> = ({
               },
             ]}
           />
+        </View>
+      );
+
+    case 'box':
+      return (
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.78,
+              height: size * 0.24,
+              borderWidth: 1.8,
+              borderColor: color,
+              borderTopLeftRadius: 3,
+              borderTopRightRadius: 3,
+              borderBottomWidth: 0,
+            }}
+          />
+          <View
+            style={{
+              width: size * 0.78,
+              height: size * 0.5,
+              borderWidth: 1.8,
+              borderColor: color,
+              borderBottomLeftRadius: 3,
+              borderBottomRightRadius: 3,
+              alignItems: 'center',
+              paddingTop: size * 0.12,
+            }}
+          >
+            <View
+              style={{
+                width: size * 0.28,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: color,
+              }}
+            />
+          </View>
         </View>
       );
 
