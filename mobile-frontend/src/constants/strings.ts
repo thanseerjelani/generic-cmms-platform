@@ -10,6 +10,7 @@ export const STRINGS = {
   tabs: {
     tasks: 'My Tasks',
     inventory: 'Tools',
+    schedule: 'Schedule',
     team: 'Team',
   },
 

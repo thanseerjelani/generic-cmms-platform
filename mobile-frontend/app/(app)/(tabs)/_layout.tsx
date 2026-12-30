@@ -10,9 +10,13 @@ export default function TabsLayout() {
   const theme = useAppTheme();
   const permissions = useAuthStore((s) => s.permissions);
   const canViewTools = permissions.includes('inventory.materials.view');
+  const canViewSchedule =
+    permissions.includes('pm.assignments.view') ||
+    permissions.includes('pm.occurrences.view');
 
   const tasksTitle = STRINGS.tabs?.tasks || 'My Tasks';
   const inventoryTitle = STRINGS.tabs?.inventory || 'Tools';
+  const scheduleTitle = STRINGS.tabs?.schedule || 'Schedule';
   const teamTitle = STRINGS.tabs?.team || 'Team';
 
   return (
@@ -57,6 +61,20 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => (
             <Icon
               name="box"
+              size={22}
+              color={typeof color === 'string' ? color : theme.colors.primary}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="schedule"
+        options={{
+          title: scheduleTitle,
+          href: canViewSchedule ? undefined : null,
+          tabBarIcon: ({ color }) => (
+            <Icon
+              name="calendar"
               size={22}
               color={typeof color === 'string' ? color : theme.colors.primary}
             />
