@@ -12,7 +12,8 @@ export type IconName =
   | 'lock'
   | 'chevronRight'
   | 'chevronLeft'
-  | 'box';
+  | 'box'
+  | 'calendar';
 
 interface IconProps {
   name: IconName;
@@ -379,6 +380,49 @@ export const Icon: React.FC<IconProps> = ({
                 backgroundColor: color,
               }}
             />
+          </View>
+        </View>
+      );
+
+    case 'calendar':
+      return (
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.8,
+              height: size * 0.74,
+              borderWidth: 1.8,
+              borderColor: color,
+              borderRadius: 4,
+              overflow: 'hidden',
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: '100%',
+                height: size * 0.2,
+                borderBottomWidth: 1.5,
+                borderBottomColor: color,
+              }}
+            />
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: size * 0.12,
+                marginTop: size * 0.12,
+              }}
+            >
+              <View style={{ width: 2.5, height: 2.5, borderRadius: 1.5, backgroundColor: color }} />
+              <View style={{ width: 2.5, height: 2.5, borderRadius: 1.5, backgroundColor: color }} />
+            </View>
           </View>
         </View>
       );
