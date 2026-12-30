@@ -2,10 +2,12 @@ import { apiClient } from '../../../lib/api/client';
 import type {
   BatchSaveCheckpointResponsesRequest,
   BatchSaveCheckpointResponsesResponse,
+  PaginatedWorkOrderSubmissionResponse,
   UploadCheckpointEvidenceInput,
   WorkOrderCheckpointEvidence,
   WorkOrderExecutionCompleteness,
   WorkOrderExecutionDetail,
+  WorkOrderSubmissionListParams,
 } from '../types/execution.types';
 import type {
   PaginatedWorkOrderListResponse,
@@ -139,6 +141,27 @@ export const workOrdersApi = {
     const res = await apiClient.post<WorkOrderDetail>(
       `/work-orders/${workOrderId}/execution/submit`,
       notes ? { notes } : undefined
+    );
+    return res.data;
+  },
+
+  listSubmissions: async (
+    params: WorkOrderSubmissionListParams,
+    signal?: AbortSignal
+  ): Promise<PaginatedWorkOrderSubmissionResponse> => {
+    const query = new URLSearchParams();
+    if (params.search?.trim()) query.set('search', params.search.trim());
+    if (params.submitted_by_user_id) {
+      query.set('submitted_by_user_id', params.submitted_by_user_id);
+    }
+    if (params.submitted_from) query.set('submitted_from', params.submitted_from);
+    if (params.submitted_to) query.set('submitted_to', params.submitted_to);
+    query.set('page', String(params.page ?? 1));
+    query.set('page_size', String(params.page_size ?? 15));
+
+    const res = await apiClient.get<PaginatedWorkOrderSubmissionResponse>(
+      `/work-orders/submissions?${query.toString()}`,
+      { signal }
     );
     return res.data;
   },

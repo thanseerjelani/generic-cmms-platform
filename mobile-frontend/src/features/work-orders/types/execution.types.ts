@@ -105,3 +105,43 @@ export interface UploadCheckpointEvidenceInput {
   fileName: string;
   mimeType: string;
 }
+
+export interface WorkOrderSubmissionSummary {
+  work_order_id: string;
+  work_order_number: string;
+  title: string;
+  asset_id: string;
+  asset_code: string | null;
+  asset_name: string | null;
+  submitted_by_user_id: string | null;
+  submitted_by_name: string | null;
+  assignee_type: 'USER' | 'TEAM' | null;
+  assignee_user_id: string | null;
+  assignee_team_id: string | null;
+  assignee_name: string | null;
+  submitted_at: string;
+  status: string;
+  source_type: string;
+  checklist_count: number;
+  checkpoint_count: number;
+  required_checkpoints: number;
+  required_answered: number;
+  evidence_count: number;
+  is_conforming?: boolean;
+}
+
+export interface WorkOrderSubmissionListParams {
+  search?: string;
+  submitted_by_user_id?: string;
+  submitted_from?: string;
+  submitted_to?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface PaginatedWorkOrderSubmissionResponse {
+  items: WorkOrderSubmissionSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
