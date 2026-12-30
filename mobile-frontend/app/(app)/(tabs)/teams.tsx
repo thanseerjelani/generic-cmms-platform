@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DrawerMenuButton } from '../../../src/components/navigation/SideDrawer';
 import { Badge } from '../../../src/components/ui/Badge';
 import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
@@ -247,12 +248,17 @@ export default function TeamsTabScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={[styles.screenTitle, { color: theme.colors.textPrimary }]}>
-          {STRINGS.team.title}
-        </Text>
-        <Text style={[styles.screenSubtitle, { color: theme.colors.textMuted }]}>
-          Operational maintenance teams & personnel
-        </Text>
+        <View style={styles.headerRow}>
+          <DrawerMenuButton />
+          <View style={styles.headerTextCol}>
+            <Text style={[styles.screenTitle, { color: theme.colors.textPrimary }]}>
+              {STRINGS.team.title}
+            </Text>
+            <Text style={[styles.screenSubtitle, { color: theme.colors.textMuted }]}>
+              Operational maintenance teams & personnel
+            </Text>
+          </View>
+        </View>
       </View>
 
       {/* Search Bar */}
@@ -326,6 +332,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.lg,
     paddingTop: THEME.spacing.md,
     paddingBottom: THEME.spacing.sm,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+  },
+  headerTextCol: {
+    flex: 1,
   },
   screenTitle: {
     fontSize: THEME.fontSize.xl,

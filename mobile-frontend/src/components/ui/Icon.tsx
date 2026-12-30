@@ -13,7 +13,9 @@ export type IconName =
   | 'chevronRight'
   | 'chevronLeft'
   | 'box'
-  | 'calendar';
+  | 'calendar'
+  | 'file'
+  | 'menu';
 
 interface IconProps {
   name: IconName;
@@ -424,6 +426,52 @@ export const Icon: React.FC<IconProps> = ({
               <View style={{ width: 2.5, height: 2.5, borderRadius: 1.5, backgroundColor: color }} />
             </View>
           </View>
+        </View>
+      );
+
+    case 'file':
+      return (
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: size * 0.68,
+              height: size * 0.82,
+              borderWidth: 1.8,
+              borderColor: color,
+              borderRadius: 3,
+              paddingHorizontal: size * 0.11,
+              justifyContent: 'center',
+              gap: size * 0.11,
+            }}
+          >
+            <View style={{ width: '100%', height: 1.6, borderRadius: 1, backgroundColor: color }} />
+            <View style={{ width: '100%', height: 1.6, borderRadius: 1, backgroundColor: color }} />
+            <View style={{ width: '65%', height: 1.6, borderRadius: 1, backgroundColor: color }} />
+          </View>
+        </View>
+      );
+
+    case 'menu':
+      return (
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: size * 0.17,
+          }}
+        >
+          <View style={{ width: size * 0.78, height: 2, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: size * 0.78, height: 2, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: size * 0.78, height: 2, borderRadius: 1, backgroundColor: color }} />
         </View>
       );
 

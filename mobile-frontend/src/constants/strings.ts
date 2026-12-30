@@ -8,9 +8,10 @@
  */
 export const STRINGS = {
   tabs: {
-    tasks: 'My Tasks',
+    tasks: 'Tasks',
     inventory: 'Tools',
     schedule: 'Schedule',
+    documents: 'Docs',
     team: 'Team',
   },
 

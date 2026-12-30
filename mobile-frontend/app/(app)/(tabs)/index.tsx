@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import { MaintOpsLogo } from '../../../src/components/branding/MaintOpsLogo';
+import { DrawerMenuButton } from '../../../src/components/navigation/SideDrawer';
 import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
 import { SearchInput } from '../../../src/components/ui/SearchInput';
@@ -296,9 +297,12 @@ export default function TechnicianDashboardScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Fixed Top Bar: Logo + Profile Icon */}
+      {/* Fixed Top Bar: Menu + Logo + Profile Icon */}
       <View style={styles.topHeader}>
-        <MaintOpsLogo size="sm" showDescriptor={false} />
+        <View style={styles.topHeaderLeft}>
+          <DrawerMenuButton />
+          <MaintOpsLogo size="sm" showDescriptor={false} />
+        </View>
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={() => setProfileOpen(true)}
@@ -653,6 +657,11 @@ const createStyles = (theme: Theme) => StyleSheet.create({
     borderBottomColor: theme.colors.cardBorder,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+  },
+  topHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
   },
   profileIconBtn: {
     width: 40,

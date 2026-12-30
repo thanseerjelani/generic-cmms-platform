@@ -11,11 +11,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
+import { DrawerMenuButton } from '../../../src/components/navigation/SideDrawer';
 import { Badge } from '../../../src/components/ui/Badge';
 import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
 import { useAppTheme } from '../../../src/constants/theme';
 import { PmItemDetailModal } from '../../../src/features/preventive-maintenance/components/PmItemDetailModal';
+import { SubmissionHistorySection } from '../../../src/features/preventive-maintenance/components/SubmissionHistorySection';
 import { WeekStripCalendar } from '../../../src/features/preventive-maintenance/components/WeekStripCalendar';
 import { usePmCalendarQuery } from '../../../src/features/preventive-maintenance/hooks/usePmQueries';
 import type { PmCalendarItem } from '../../../src/features/preventive-maintenance/types/pm.types';
@@ -38,6 +40,7 @@ export default function PmScheduleScreen() {
     permissions.includes('pm.occurrences.view');
   const canReadWorkOrders = permissions.includes('work_orders.read');
 
+  const [scheduleTab, setScheduleTab] = useState<'upcoming' | 'history'>('upcoming');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() =>
     toDateKey(new Date())
@@ -113,9 +116,66 @@ export default function PmScheduleScreen() {
           },
         ]}
       >
-        <Text style={[styles.headerTitle, { color: theme.colors.textPrimary }]}>
-          PM Schedule
-        </Text>
+        <View style={styles.headerTitleRow}>
+          <DrawerMenuButton />
+          <Text style={[styles.headerTitle, { color: theme.colors.textPrimary }]}>
+            PM Schedule
+          </Text>
+        </View>
+        {canViewPm && canReadWorkOrders ? (
+          <View
+            style={[
+              styles.segmentWrap,
+              {
+                backgroundColor: theme.colors.background,
+                borderColor: theme.colors.cardBorder,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setScheduleTab('upcoming')}
+              style={[
+                styles.segmentBtn,
+                scheduleTab === 'upcoming' && { backgroundColor: theme.colors.primary },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  {
+                    color:
+                      scheduleTab === 'upcoming'
+                        ? theme.colors.primaryText
+                        : theme.colors.textSecondary,
+                  },
+                ]}
+              >
+                Upcoming
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setScheduleTab('history')}
+              style={[
+                styles.segmentBtn,
+                scheduleTab === 'history' && { backgroundColor: theme.colors.primary },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  {
+                    color:
+                      scheduleTab === 'history'
+                        ? theme.colors.primaryText
+                        : theme.colors.textSecondary,
+                  },
+                ]}
+              >
+                History
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
 
       {!canViewPm ? (
@@ -127,6 +187,12 @@ export default function PmScheduleScreen() {
             You do not have permission to view preventive maintenance schedules.
           </Text>
         </View>
+      ) : scheduleTab === 'history' && canReadWorkOrders ? (
+        <SubmissionHistorySection
+          onOpenWorkOrder={(workOrderId) => {
+            router.push(`/work-orders/${workOrderId}/execute`);
+          }}
+        />
       ) : (
         <View style={styles.flexBody}>
           <WeekStripCalendar
@@ -388,9 +454,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 12,
+    gap: 10,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   headerTitle: {
     fontSize: 24,
+    fontWeight: '700',
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 3,
+    gap: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentText: {
+    fontSize: 13,
     fontWeight: '700',
   },
   flexBody: {

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DrawerMenuButton } from '../../../src/components/navigation/SideDrawer';
 import { Badge } from '../../../src/components/ui/Badge';
 import { Button } from '../../../src/components/ui/Button';
 import { Icon } from '../../../src/components/ui/Icon';
@@ -250,7 +251,10 @@ export default function TechnicianInventoryScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.fixedHeader}>
-        <Text style={styles.headerTitle}>Tools & Parts</Text>
+        <View style={styles.headerTitleRow}>
+          <DrawerMenuButton />
+          <Text style={styles.headerTitle}>Tools & Parts</Text>
+        </View>
 
         {canViewMaterials ? (
           <View style={styles.segmentWrap}>
@@ -561,6 +565,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.lg,
     paddingTop: THEME.spacing.md,
     paddingBottom: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: THEME.spacing.sm,
   },
   headerTitle: {
